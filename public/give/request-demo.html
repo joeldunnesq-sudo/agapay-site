@@ -236,7 +236,7 @@
     .product-grid { position: relative; display: grid; grid-template-columns: .82fr 1.18fr; gap: clamp(3rem, 8vw, 7rem); align-items: center; }
     .phone-stage { position: relative; min-height: 570px; display: grid; place-items: center; }
     .phone-stage::before { content: ""; position: absolute; width: 78%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(211,174,88,.23), transparent 66%); filter: blur(6px); }
-    .phone-stage img { position: relative; z-index: 1; max-height: 560px; width: auto; filter: drop-shadow(0 30px 36px rgba(0,0,0,.4)); }
+    .phone-stage .preview-device-frame { width: min(100%,244px); }
     .product-copy .eyebrow { color: var(--gold); }
     .product-copy h2 { margin-top: .85rem; font-family: var(--serif); font-size: clamp(3rem, 5.5vw, 5rem); font-weight: 500; line-height: .93; text-wrap: balance; }
     .product-copy > p { max-width: 620px; margin-top: 1.1rem; color: rgba(248,243,233,.68); line-height: 1.75; }
@@ -299,7 +299,6 @@
       .trust-item:first-of-type { border-left: 0; padding-left: 0; }
       .product-grid { grid-template-columns: 1fr; }
       .phone-stage { order: 2; min-height: 500px; }
-      .phone-stage img { max-height: 500px; }
       .faq-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 700px) {
@@ -325,7 +324,6 @@
       .step { padding-right: 0; }
       .step:not(:last-child) { border-right: 0; border-bottom: 1px solid var(--line); margin-right: 0; padding-bottom: 2rem; }
       .phone-stage { min-height: 420px; }
-      .phone-stage img { max-height: 420px; }
       .footer-inner, .footer-inner nav { flex-direction: column; align-items: center; text-align: center; }
     }
     @media (max-width: 430px) {
@@ -334,6 +332,7 @@
     }
   </style>
   <script src="/marketing-funnel.js?v=ae4331b304f50b1a" defer></script>
+  <link rel="stylesheet" href="/styles/koinonia-preview.css?v=d8804815d245" />
 </head>
 <body>
   <noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1065546639329281&amp;ev=PageView&amp;noscript=1" alt="" /></noscript>
@@ -516,7 +515,7 @@
     <section class="section product-section">
       <div class="section-inner product-grid">
         <figure class="phone-stage reveal">
-          <img src="/images/giving/app-phone-mockup.png" alt="AGAPAY Give mobile dashboard showing parish giving tools" loading="lazy" />
+          <span class="preview-device-frame"><img class="preview-device-screen" src="/images/app/screenshots/preview/give.jpg?v=a407d9bd7a46" alt="My AGAPAY Giving showing the home parish pledge balance, recurring gift shortcut, and next festal offering" width="720" height="1560" loading="lazy" decoding="async" /></span>
         </figure>
         <div class="product-copy reveal">
           <div class="eyebrow">Not generic giving software</div>
