@@ -170,8 +170,17 @@ try {
         await open();
         await ready(page);
         assert.ok(!requests.includes('/parish/commerce-refresh.css'));
+        assert.ok(!requests.some((path) => path.includes('/parish/features/commerce')));
+        let attempts = 0;
+        await page.route('**/parish/features/commerce.js?*', (route) =>
+          ++attempts === 1 ? route.abort('failed') : route.fallback()
+        );
+        await page.evaluate(() => window.switchTab('commerce'));
+        await page.getByText('This section could not load. Select it again to retry.').waitFor();
+        assert.ok(await page.locator('#tab-giving.active').isVisible());
         await page.evaluate(() => window.switchTab('commerce'));
         await page.getByText('No Commerce sales yet').waitFor();
+        assert.equal(attempts, 2);
         assert.equal(requests.filter((path) => path === '/parish/commerce-refresh.css').length, 1);
         assert.equal(
           await page.evaluate(() =>
@@ -619,8 +628,11 @@ try {
     'quiet billing and Stripe refresh failures retain diagnostics without exposing server text',
     () => ({ parish: { ...parish, subscriptionStatus: 'checkout_created', stripeAccountStatus: 'not_started' } }),
     async (fixture) => {
+      const billing = fixture.page.waitForEvent('console', (message) => message.text().includes('billing.refresh'));
+      const stripe = fixture.page.waitForEvent('console', (message) => message.text().includes('stripe.refresh'));
       await fixture.open();
       await ready(fixture.page);
+      await Promise.all([billing, stripe]);
       assert.equal(fixture.diagnostics.length, 2);
       assert.ok(fixture.diagnostics.some((entry) => entry.includes('billing.refresh')));
       assert.ok(fixture.diagnostics.some((entry) => entry.includes('stripe.refresh')));
@@ -634,6 +646,40 @@ try {
       '/stripe-refresh': { status: 503, body: { error: 'secret-token' } },
     }
   );
+  {
+    const status = Promise.withResolvers();
+    await scenario(
+      'ordinary startup renders before billing and Library status and applies their later results',
+      () => ({
+        parish: {
+          ...parish,
+          subscriptionStatus: 'checkout_created',
+          entitlements: { modules: { library: { included: true } } },
+        },
+      }),
+      async ({ page, open }) => {
+        try {
+          await open();
+          await ready(page);
+          assert.equal(await page.evaluate(() => currentParish.subscriptionStatus), 'checkout_created');
+          assert.equal(await page.locator('#sidebarParishName').textContent(), parish.parishName);
+        } finally {
+          status.resolve();
+        }
+        await page.waitForFunction(() => currentParish.subscriptionStatus === 'active' && currentParish.libraryEnabled);
+      },
+      {
+        '/subscription-refresh': async () => {
+          await status.promise;
+          return { body: { subscriptionStatus: 'active' } };
+        },
+        '/library/settings': async () => {
+          await status.promise;
+          return { body: { settings: { enabled: true } } };
+        },
+      }
+    );
+  }
   await scenario(
     'typed Directory retains escaped household browsing, staff privacy labels and household access details',
     () => ({
@@ -720,8 +766,10 @@ try {
       },
     }),
     async (fixture) => {
-      await fixture.open();
+      await fixture.page.goto(`${origin}/parish/dashboard?googleCalendar=connected`);
       await ready(fixture.page);
+      await fixture.page.waitForURL('**/parish/dashboard?tab=sacraments');
+      assert.ok(await fixture.page.locator('#tab-sacraments.active').isVisible());
       await fixture.page.evaluate(async () => {
         await loadSacramentsPanel(true);
         await loadSacramentsAvailability(true);

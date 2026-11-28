@@ -1,4 +1,18 @@
 (function () {
+  const stylesheet = document
+    .querySelector<HTMLTemplateElement>('#koinonia-preview-styles')
+    ?.content.querySelector<HTMLLinkElement>('link');
+  let styleLoad: Promise<void> | undefined;
+  function loadStyles() {
+    if (!stylesheet) return;
+    return (styleLoad ??= new Promise((resolve, reject) => {
+      const link = stylesheet.cloneNode(true) as HTMLLinkElement;
+      link.addEventListener('load', () => resolve(), { once: true });
+      link.addEventListener('error', () => reject(new Error('Preview styles unavailable')), { once: true });
+      document.head.append(link);
+    }));
+  }
+
   document.querySelectorAll('[data-koinonia-preview]').forEach((preview) => {
     const track = preview.querySelector<HTMLElement>('.give-koinonia-track')!;
     const slides = Array.from(track.children) as HTMLElement[];
@@ -38,7 +52,7 @@
       images.forEach((image) => {
         image.loading = 'eager';
       });
-      const results = await Promise.allSettled(images.map((image) => image.decode()));
+      const results = await Promise.allSettled([loadStyles(), ...images.map((image) => image.decode())]);
       if (results.some((result) => result.status === 'rejected')) {
         caption.textContent = 'Preview unavailable. Please reload to try again.';
         return;

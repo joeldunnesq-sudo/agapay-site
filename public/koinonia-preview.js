@@ -1,5 +1,16 @@
 // Generated from src/browser/koinonia-preview.ts by npm run build:browser. Do not edit.
 (function () {
+  const stylesheet = document.querySelector('#koinonia-preview-styles')?.content.querySelector('link');
+  let styleLoad;
+  function loadStyles() {
+    if (!stylesheet) return;
+    return (styleLoad ??= new Promise((resolve, reject) => {
+      const link = stylesheet.cloneNode(true);
+      link.addEventListener('load', () => resolve(), { once: true });
+      link.addEventListener('error', () => reject(new Error('Preview styles unavailable')), { once: true });
+      document.head.append(link);
+    }));
+  }
   document.querySelectorAll('[data-koinonia-preview]').forEach((preview) => {
     const track = preview.querySelector('.give-koinonia-track');
     const slides = Array.from(track.children);
@@ -36,7 +47,7 @@
       images.forEach((image) => {
         image.loading = 'eager';
       });
-      const results = await Promise.allSettled(images.map((image) => image.decode()));
+      const results = await Promise.allSettled([loadStyles(), ...images.map((image) => image.decode())]);
       if (results.some((result) => result.status === 'rejected')) {
         caption.textContent = 'Preview unavailable. Please reload to try again.';
         return;

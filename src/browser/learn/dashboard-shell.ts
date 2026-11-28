@@ -258,9 +258,6 @@ declare const wireMoveUnfinishedWork: LearnShell2Part13['wireMoveUnfinishedWork'
 import type { LearnShell2Part14 } from './dashboard-shell-part-15.js';
 declare const wirePlanner: LearnShell2Part14['wirePlanner'];
 import type { LearnShell2Part15 } from './dashboard-shell-part-16.js';
-declare const updateActiveButton: LearnShell2Part15['updateActiveButton'];
-declare const wireCommunityLegacy: LearnShell2Part15['wireCommunityLegacy'];
-declare const wireCommunity: LearnShell2Part15['wireCommunity'];
 declare const wireReports: LearnShell2Part15['wireReports'];
 declare const gradeCourseFromElement: LearnShell2Part15['gradeCourseFromElement'];
 declare const blankGradeCourse: LearnShell2Part15['blankGradeCourse'];
@@ -738,7 +735,6 @@ export type LearnShellBindings = {
   renderReportsComingSoon: typeof renderReportsComingSoon;
   renderPrintCenter: typeof renderPrintCenter;
   renderCommunity: typeof renderCommunity;
-  wireCommunity: typeof wireCommunity;
   renderCoOp: typeof renderCoOp;
   loadSimpleSetupDraft: typeof loadSimpleSetupDraft;
   wireSimpleSetupWizard: typeof wireSimpleSetupWizard;

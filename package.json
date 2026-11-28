@@ -42,6 +42,7 @@
     "test:portability-query-budget": "node scripts/portability-query-budget.mjs",
     "test:portability-volume": "node scripts/portability-volume-gate.mjs",
     "test:parish-browser": "node scripts/parish-dashboard-browser-tests.mjs && node scripts/parish-onboarding-browser-tests.mjs && node scripts/parish-campaign-browser-tests.mjs && node scripts/parish-stewardship-browser-tests.mjs && node scripts/parish-giving-browser-tests.mjs",
+    "check:dashboard-performance": "node scripts/dashboard-performance-browser.mjs",
     "typecheck": "node scripts/typecheck.mjs",
     "build:server": "node scripts/build-server-typescript.mjs",
     "build:server:check": "node scripts/build-server-typescript.mjs --check",

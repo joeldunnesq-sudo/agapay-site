@@ -24,29 +24,25 @@ function loadParishLibraryAdmin(force = false) {
 }
 async function refreshParishLibraryNavigationStatus() {
   const included = moduleIncluded('library');
+  const parish = currentParish;
   syncTierRequirementNavigation('library', 'Give +', included);
-  if (!included || !currentParish?.parishId) {
+  if (!included || !parish?.parishId) {
     syncModuleStatusNavigation('library', false, false);
     return;
   }
   try {
-    const response = await fetch(
-      '/api/parish/dashboard/' + encodeURIComponent(currentParish.parishId) + '/library/settings',
-      {
-        headers: authHeaders(),
-        cache: 'no-store',
-      }
-    );
+    const response = await fetch('/api/parish/dashboard/' + encodeURIComponent(parish.parishId) + '/library/settings', {
+      headers: authHeaders(),
+      cache: 'no-store',
+    });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || 'Unable to load Parish Library visibility.');
-    currentParish.libraryEnabled = Boolean(payload.settings?.enabled);
-    syncModuleStatusNavigation('library', true, currentParish.libraryEnabled);
+    if (currentParish !== parish) return;
+    parish.libraryEnabled = Boolean(payload.settings?.enabled);
+    syncModuleStatusNavigation('library', true, parish.libraryEnabled);
   } catch {
-    syncModuleStatusNavigation(
-      'library',
-      typeof currentParish.libraryEnabled === 'boolean',
-      Boolean(currentParish.libraryEnabled)
-    );
+    if (currentParish !== parish) return;
+    syncModuleStatusNavigation('library', typeof parish.libraryEnabled === 'boolean', Boolean(parish.libraryEnabled));
   }
 }
 window.ParishFeatureRegistry.register('library', {

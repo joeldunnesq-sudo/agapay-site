@@ -222,5 +222,5 @@ export interface ParishAppAccountingFeature extends ParishRegisteredFeature {
   activate?(): unknown;
 }
 declare global {
-  const defaultSacramentServiceTypes: import('./features/sacraments.js').ParishSacDefaultServices;
+  const defaultSacramentServiceTypes: import('./app-settings-and-nonprofit.js').ParishAppPart4['defaultSacramentServiceTypes'];
 }

@@ -744,20 +744,20 @@ function billingStatusDone(status: string) {
 }
 
 async function refreshSubscriptionStatus(options?: ParishAppOptions | undefined) {
+  const parish = currentParish;
   if (
-    !currentParish ||
-    !currentParish.parishId ||
-    !['checkout_created', 'trial_checkout_created'].includes(currentParish.subscriptionStatus as string)
+    !parish?.parishId ||
+    !['checkout_created', 'trial_checkout_created'].includes(parish.subscriptionStatus as string)
   )
     return;
   try {
-    const res = await fetch(
-      '/api/parish/dashboard/' + encodeURIComponent(currentParish.parishId) + '/subscription-refresh',
-      { method: 'POST', headers: authHeaders() }
-    );
+    const res = await fetch('/api/parish/dashboard/' + encodeURIComponent(parish.parishId) + '/subscription-refresh', {
+      method: 'POST',
+      headers: authHeaders(),
+    });
     const data = (await res.json()) as ParishAppPayload;
     if (!res.ok) throw new Error(data.detail || data.error || 'Unable to refresh billing status');
-    if (data.subscriptionStatus) {
+    if (currentParish === parish && data.subscriptionStatus) {
       currentParish.subscriptionStatus = data.subscriptionStatus;
       currentParish.stripeSubscriptionId = data.stripeSubscriptionId || currentParish.stripeSubscriptionId || '';
       currentParish.stripeCustomerId = data.stripeCustomerId || currentParish.stripeCustomerId || '';
@@ -769,6 +769,7 @@ async function refreshSubscriptionStatus(options?: ParishAppOptions | undefined)
         ...(currentParish.setup || {}),
         billingActive: billingStatusDone(data.subscriptionStatus),
       };
+      return true;
     }
   } catch (err) {
     const message =
@@ -778,22 +779,25 @@ async function refreshSubscriptionStatus(options?: ParishAppOptions | undefined)
 }
 
 async function refreshStripeStatus(options?: ParishAppOptions | undefined) {
-  if (!currentParish || !currentParish.parishId) return;
-  const status = currentParish.stripeAccountStatus || '';
+  const parish = currentParish;
+  if (!parish?.parishId) return;
+  const status = parish.stripeAccountStatus || '';
   if (!options?.force && ['charges_enabled', 'payouts_enabled'].includes(status)) return;
   try {
-    const res = await fetch('/api/parish/dashboard/' + encodeURIComponent(currentParish.parishId) + '/stripe-refresh', {
+    const res = await fetch('/api/parish/dashboard/' + encodeURIComponent(parish.parishId) + '/stripe-refresh', {
       method: 'POST',
       headers: authHeaders(),
     });
     const data = (await res.json()) as ParishAppPayload;
     if (!res.ok) throw new Error(data.detail || data.error || 'Unable to refresh Stripe status');
-    if (data.parish) currentParish = { ...currentParish, ...data.parish };
-    if (data.onboarding) currentParish.onboarding = data.onboarding;
+    if (currentParish !== parish) return;
+    if (data.parish) Object.assign(parish, data.parish);
+    if (data.onboarding) parish.onboarding = data.onboarding;
     if (options?.force && !options.quiet) {
       renderSetupWizard();
       if (data.recovered) setStatus('Your existing Stripe connection was found and restored.', 'success');
     }
+    return Boolean(data.parish || data.onboarding);
   } catch (err) {
     const message =
       window.AgapayDiagnostics?.report(err, 'stripe.refresh') || 'Unable to refresh Stripe status. Please try again.';

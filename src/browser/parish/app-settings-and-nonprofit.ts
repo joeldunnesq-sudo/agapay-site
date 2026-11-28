@@ -73,6 +73,10 @@ async function removeParishLogo(btn?: HTMLButtonElement | null) {
   }
 }
 
+function defaultSacramentServiceTypes() {
+  return ['house_blessing', 'confession', 'counseling', 'baptism', 'wedding'];
+}
+
 function formatSacramentPriestsForSettings(priests: ParishAppPriest[]) {
   const rows = Array.isArray(priests) ? priests : [];
   return rows.map((priest) => [priest.name, priest.email].filter(truthyParishSettings).join(' | ')).join('\n');
@@ -499,6 +503,7 @@ async function viewNonprofitPricingDocument(documentId: string) {
   }
 }
 export type ParishAppPart4 = {
+  defaultSacramentServiceTypes: typeof defaultSacramentServiceTypes;
   uploadParishLogo: typeof uploadParishLogo;
   removeParishLogo: typeof removeParishLogo;
   formatSacramentPriestsForSettings: typeof formatSacramentPriestsForSettings;

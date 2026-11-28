@@ -42,7 +42,7 @@ import { loadParishPricingUsage } from '../lib/parish-pricing-usage.js';
 import { submitParishSupportTicket } from '../lib/parish-support-tickets.js';
 import { dismissParishFeatureRequest, loadPendingParishFeatureRequests } from '../lib/parish-feature-requests.js';
 import {
-  loadGivingCatalogFromAccounting,
+  resolveOperationalAccountingDatabase,
   synchronizeGivingCatalogWithAccounting,
 } from '../accounting/source-wiring.js';
 import { accountingCatalogRequiredForParish } from '../lib/accounting-availability.js';
@@ -363,10 +363,11 @@ async function handleParishDashboard(request, env, parishId) {
   }
   if (request.method === 'GET') {
     const { registration } = found;
-    const [catalog, directorySettings, pendingFeatureRequests] = await Promise.all([
-      loadGivingCatalogFromAccounting(env, parishId, registration),
+    const [accountingDatabase, directorySettings, pendingFeatureRequests, parishPayload] = await Promise.all([
+      resolveOperationalAccountingDatabase(env, parishId),
       getDirectorySettings(env, parishId),
       loadPendingParishFeatureRequests(env, parishId),
+      parishDashboardPayloadWithPricingUsage(env, parishId, registration),
     ]);
     const featureRequests = pendingFeatureRequests.filter(
       (item) =>
@@ -376,7 +377,7 @@ async function handleParishDashboard(request, env, parishId) {
         (item.featureId === 'giving-plus' && !givingFeatureAccess(registration, 'campaigns'))
     );
     const dashboardParish = await enrichParishGivingOptions(env, {
-      ...(await parishDashboardPayloadWithPricingUsage(env, parishId, registration)),
+      ...parishPayload,
       id: parishId,
       parishLifeAvailable: parishLifeAvailableFor(env),
       directoryEnabled: directoryEnabledFor(registration, directorySettings),
@@ -385,7 +386,7 @@ async function handleParishDashboard(request, env, parishId) {
       appUrl: env.AGAPAY_APP_URL || new URL(request.url).origin,
       receiptContact: env.AGAPAY_REPLY_TO_EMAIL || 'support@agapay.app',
     });
-    return json({ parish: dashboardParish, accountingCatalogConnected: catalog.available, featureRequests });
+    return json({ parish: dashboardParish, accountingCatalogConnected: Boolean(accountingDatabase), featureRequests });
   }
   if (request.method === 'PATCH') {
     let body;

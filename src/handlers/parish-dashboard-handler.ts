@@ -93,7 +93,7 @@ import { loadParishPricingUsage } from '../lib/parish-pricing-usage.js';
 import { submitParishSupportTicket } from '../lib/parish-support-tickets.js';
 import { dismissParishFeatureRequest, loadPendingParishFeatureRequests } from '../lib/parish-feature-requests.js';
 import {
-  loadGivingCatalogFromAccounting,
+  resolveOperationalAccountingDatabase,
   synchronizeGivingCatalogWithAccounting,
 } from '../accounting/source-wiring.js';
 import { accountingCatalogRequiredForParish } from '../lib/accounting-availability.js';
@@ -440,10 +440,11 @@ export async function handleParishDashboard(request: Request, env: DashboardEnv,
 
   if (request.method === 'GET') {
     const { registration } = found;
-    const [catalog, directorySettings, pendingFeatureRequests] = await Promise.all([
-      loadGivingCatalogFromAccounting(env, parishId, registration),
+    const [accountingDatabase, directorySettings, pendingFeatureRequests, parishPayload] = await Promise.all([
+      resolveOperationalAccountingDatabase(env, parishId),
       getDirectorySettings(env, parishId),
       loadPendingParishFeatureRequests(env, parishId),
+      parishDashboardPayloadWithPricingUsage(env, parishId, registration),
     ]);
     const featureRequests = pendingFeatureRequests.filter(
       (item) =>
@@ -453,7 +454,7 @@ export async function handleParishDashboard(request: Request, env: DashboardEnv,
         (item.featureId === 'giving-plus' && !givingFeatureAccess(registration, 'campaigns'))
     );
     const dashboardParish = await enrichParishGivingOptions(env, {
-      ...(await parishDashboardPayloadWithPricingUsage(env, parishId, registration)),
+      ...parishPayload,
       id: parishId,
       parishLifeAvailable: parishLifeAvailableFor(env),
       directoryEnabled: directoryEnabledFor(registration, directorySettings),
@@ -463,7 +464,7 @@ export async function handleParishDashboard(request: Request, env: DashboardEnv,
       receiptContact: env.AGAPAY_REPLY_TO_EMAIL || 'support@agapay.app',
     });
     // The parish-managed Funds & Alms record is authoritative; Accounting consumes it on save and never overwrites this editor.
-    return json({ parish: dashboardParish, accountingCatalogConnected: catalog.available, featureRequests });
+    return json({ parish: dashboardParish, accountingCatalogConnected: Boolean(accountingDatabase), featureRequests });
   }
 
   if (request.method === 'PATCH') {

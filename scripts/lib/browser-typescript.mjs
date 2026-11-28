@@ -41,6 +41,12 @@ export const browserTypeScriptEntries = Object.freeze([
     ],
   },
   {
+    source: 'src/browser/learn/dashboard-shell-community.ts',
+    output: 'public/learn/dashboard-shell-community.js',
+    module: true,
+    delivery: 'native-module',
+  },
+  {
     source: 'src/browser/learn/dashboard-shell.ts',
     output: 'public/learn/dashboard-shell.js',
     module: true,
@@ -67,6 +73,7 @@ export const browserTypeScriptEntries = Object.freeze([
     runtimeSupportSources: [
       'src/browser/learn/dashboard-shell-setup-calendar.ts',
       'src/browser/learn/dashboard-shell-planner-family.ts',
+      'src/browser/learn/dashboard-shell-community.ts',
     ],
   },
   {

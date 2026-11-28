@@ -118,13 +118,15 @@ function renderSacramentsOfferingsEditor() {
         </div>
         <p class="sac-admin-muted">Choose what parishioners can request online. Added services may begin with parish follow-up or use the booking windows below.</p>
         <div class="sac-admin-offering-checks">
-          ${SAC_EDITABLE_SERVICE_TYPES.map(
-            (type) => `
+          ${defaultSacramentServiceTypes()
+            .map(
+              (type) => `
             <label>
               <input type="checkbox" ${enabled.has(type) ? 'checked' : ''} onchange="toggleSacramentsOffering('${type}', this.checked)" />
               <span><strong>${escapeHtml(sacramentTypeLabel({ sacramentType: type }))}</strong><small>${SAC_SCHEDULABLE_TYPES.includes(type) ? 'Online scheduling' : 'By request'}</small></span>
             </label>`
-          ).join('')}
+            )
+            .join('')}
         </div>
         ${
           custom.length
@@ -718,12 +720,7 @@ const SAC_TIMEZONE_OPTIONS = [
   ['Pacific/Honolulu', 'Hawaii (Honolulu)'],
 ];
 const SAC_DAY_LABELS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const SAC_DEFAULT_SERVICE_TYPES = ['house_blessing', 'confession', 'counseling', 'baptism', 'wedding'];
-const SAC_EDITABLE_SERVICE_TYPES = [...SAC_DEFAULT_SERVICE_TYPES];
 const SAC_SCHEDULABLE_TYPES = ['house_blessing', 'confession', 'home_visit', 'office_visit', 'anointing', 'counseling'];
-function defaultSacramentServiceTypes() {
-  return [...SAC_DEFAULT_SERVICE_TYPES];
-}
 function selectedSacramentServiceTypes() {
   const types = selectedSacramentPriest().serviceTypes;
   return Array.isArray(types) ? types : defaultSacramentServiceTypes();

@@ -1,7 +1,7 @@
 // Generated from src/browser/learn/mobile-gate.ts by npm run build:browser. Do not edit.
 (function () {
   'use strict';
-  var SHELL = '/learn/dashboard-shell.js?v=20260904security1';
+  var SHELL = '/learn/dashboard-shell.js?v=20261128community1';
   var PHONE = '(max-width: 820px)';
   function bootShell() {
     ['/learn/dashboard-shell-setup-calendar.js', '/learn/dashboard-shell-planner-family.js'].forEach(function (href) {

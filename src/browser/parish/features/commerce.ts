@@ -3,16 +3,6 @@
 // Parish dashboard commerce: commerce.
 // Classic script; preserve global names used by the dashboard and inline actions.
 
-let bookstoreCatalogState: ParishBookstoreCatalogState = {
-  loaded: false,
-  products: [],
-  lowStockProducts: [],
-  countSessions: [],
-  starterCatalog: [],
-};
-
-let bookstoreLowStockOnly = false;
-
 (function registerCommerceWorkspace() {
   let commerceProductState = 'overview';
 

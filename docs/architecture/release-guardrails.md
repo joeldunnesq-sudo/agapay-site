@@ -21,6 +21,13 @@ On September 15, 2026, production version `acd30f35-bab2-4418-bee2-7628a0bfd13f`
 
 `Test` runs the complete tagged test manifest. Production deployment requires both jobs.
 
+The browser test suite enforces the Parish Dashboard's initial JavaScript and CSS
+budgets with a synthetic signed-in parish. Run `npm run check:dashboard-performance`
+for the gate, or append `-- --measure` for three-sample desktop and throttled mobile
+medians. The report includes cold and warm startup and first-open latency for
+Directory, Commerce, and Library. Payload and request budgets gate releases.
+Timing is reported for comparison because shared runners vary in speed.
+
 `npm run lint` uses `scripts/lint.mjs` to check all handwritten JavaScript under
 `src`, `public`, and `scripts`, plus `server.mjs`. The ESLint configuration still
 excludes `public/vendor`. Every diagnostic remains visible. Errors always fail;

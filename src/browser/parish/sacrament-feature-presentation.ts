@@ -10,7 +10,6 @@ declare const groupSacramentsRulesByType: ParishSacBindings['groupSacramentsRule
 declare const selectedSchedulableSacramentTypes: ParishSacBindings['selectedSchedulableSacramentTypes'];
 declare const SAC_TIMEZONE_OPTIONS: ParishSacBindings['SAC_TIMEZONE_OPTIONS'];
 declare const selectedSacramentServiceTypes: ParishSacBindings['selectedSacramentServiceTypes'];
-declare const SAC_EDITABLE_SERVICE_TYPES: ParishSacBindings['SAC_EDITABLE_SERVICE_TYPES'];
 declare const sacramentTypeLabel: ParishSacBindings['sacramentTypeLabel'];
 declare const SAC_SCHEDULABLE_TYPES: ParishSacBindings['SAC_SCHEDULABLE_TYPES'];
 declare const selectedSacramentOfferingLabel: ParishSacBindings['selectedSacramentOfferingLabel'];
@@ -162,13 +161,15 @@ function renderSacramentsOfferingsEditor() {
         </div>
         <p class="sac-admin-muted">Choose what parishioners can request online. Added services may begin with parish follow-up or use the booking windows below.</p>
         <div class="sac-admin-offering-checks">
-          ${SAC_EDITABLE_SERVICE_TYPES.map(
-            (type) => `
+          ${defaultSacramentServiceTypes()
+            .map(
+              (type) => `
             <label>
               <input type="checkbox" ${enabled.has(type) ? 'checked' : ''} onchange="toggleSacramentsOffering('${type}', this.checked)" />
               <span><strong>${escapeHtml(sacramentTypeLabel({ sacramentType: type }))}</strong><small>${SAC_SCHEDULABLE_TYPES.includes(type) ? 'Online scheduling' : 'By request'}</small></span>
             </label>`
-          ).join('')}
+            )
+            .join('')}
         </div>
         ${
           custom.length
