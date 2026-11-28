@@ -213,7 +213,7 @@ try {
       await ready(page);
       await page.locator('#sidebarPlanTools').click();
       await page.locator('#nav-communications').click();
-      assert.equal(await page.locator('#communicationsPaywall').isVisible(), true);
+      await page.locator('#communicationsPaywall').waitFor({ state: 'visible' });
       assert.equal(await page.getByRole('button', { name: 'This Week', exact: true }).count(), 0);
     }
   );
