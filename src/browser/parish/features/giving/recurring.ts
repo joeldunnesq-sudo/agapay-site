@@ -22,7 +22,9 @@ interface ParishWorkspaceIdentity {
   readonly patronalFeastName?: string;
   readonly patronalFeastDate?: string;
   readonly funds?: readonly ParishGivingOption[];
-  readonly entitlements?: { readonly givingFeatures?: { readonly annualStatements?: boolean } };
+  readonly entitlements?: {
+    readonly givingFeatures?: { readonly annualStatements?: boolean; readonly giverInsights?: boolean };
+  };
 }
 declare let currentParish: ParishWorkspaceIdentity | null;
 declare function authHeaders(): Record<string, string>;
@@ -31,9 +33,23 @@ declare function money(cents: unknown): string;
 
 // Giving recurring; read shared identity and catalog state only when actions run.
 
+function hasRecurringGivingInsights(): boolean {
+  return currentParish?.entitlements?.givingFeatures?.giverInsights ?? hasGivingPlusAccess();
+}
+
+function syncRecurringGivingInsights(): void {
+  const included = hasRecurringGivingInsights();
+  const recurringKpi = document.getElementById('pdxKpiRecurringCard');
+  const monthKpi = document.getElementById('pdxKpiMonthCard');
+  const healthCard = document.getElementById('recurringHealthCard');
+  if (recurringKpi) recurringKpi.hidden = !included;
+  if (healthCard) healthCard.hidden = !included;
+  if (monthKpi) monthKpi.hidden = included;
+}
+
 async function loadRecurringHealth(btn?: HTMLButtonElement | null): Promise<void> {
   const pane = document.getElementById('recurringHealthPane');
-  if (!currentParish || !pane) return;
+  if (!currentParish || !pane || !hasRecurringGivingInsights()) return;
   if (btn) {
     btn.classList.add('loading');
     btn.disabled = true;

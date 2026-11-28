@@ -1,8 +1,20 @@
 // Generated from src/browser/parish/features/giving/recurring.ts by npm run build:browser. Do not edit.
 'use strict';
+function hasRecurringGivingInsights() {
+  return currentParish?.entitlements?.givingFeatures?.giverInsights ?? hasGivingPlusAccess();
+}
+function syncRecurringGivingInsights() {
+  const included = hasRecurringGivingInsights();
+  const recurringKpi = document.getElementById('pdxKpiRecurringCard');
+  const monthKpi = document.getElementById('pdxKpiMonthCard');
+  const healthCard = document.getElementById('recurringHealthCard');
+  if (recurringKpi) recurringKpi.hidden = !included;
+  if (healthCard) healthCard.hidden = !included;
+  if (monthKpi) monthKpi.hidden = included;
+}
 async function loadRecurringHealth(btn) {
   const pane = document.getElementById('recurringHealthPane');
-  if (!currentParish || !pane) return;
+  if (!currentParish || !pane || !hasRecurringGivingInsights()) return;
   if (btn) {
     btn.classList.add('loading');
     btn.disabled = true;
