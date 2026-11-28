@@ -72,13 +72,10 @@ p { margin: 0; line-height: 1.7; }
 /* Signature: single phone frame, tabbed "rooms" */
 .op-phone-stage { position: relative; display: flex; flex-direction: column; align-items: center; }
 .op-phone-frame {
-  position: relative; width: min(300px, 78vw);
-  border-radius: 38px; padding: 12px; background: linear-gradient(160deg, #12222f, var(--navy));
-  box-shadow: 0 30px 60px -20px rgba(6,21,34,.45), 0 2px 0 rgba(255,255,255,.04) inset;
+  width: min(300px, 78vw);
 }
 .op-phone-screen {
-  position: relative; width: 100%; aspect-ratio: 720 / 1560; border-radius: 0 0 26px 26px; overflow: hidden;
-  background: var(--cream);
+  position: relative; aspect-ratio: 720 / 1560;
 }
 .op-phone-screen img {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top;
@@ -331,9 +328,9 @@ p { margin: 0; line-height: 1.7; }
 .op-install-disclosure .op-install-actions { margin-top: 1rem; }
 .op-install-disclosure .op-install-status { margin-top: 1rem; }
 .op-install-disclosure .op-install-note { color: var(--muted); }
-.op-install-visual { position: relative; min-height: 570px; overflow: hidden; border: 1px solid rgba(169,124,37,.28); border-radius: 24px; background: var(--navy); box-shadow: 0 28px 65px rgba(6,21,34,.2); }
-.op-install-visual > img { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: cover; object-position: center 48%; }
-.op-install-badge { position: absolute; z-index: 2; left: 1rem; right: 1rem; bottom: 1rem; display: flex; align-items: center; gap: .75rem; padding: .75rem; border: 1px solid rgba(255,255,255,.2); border-radius: 13px; color: var(--paper); background: rgba(6,21,34,.9); box-shadow: 0 14px 30px rgba(0,0,0,.28); backdrop-filter: blur(12px); }
+.op-install-visual { display: grid; justify-items: center; gap: 1rem; padding: clamp(1rem,4vw,2rem); border: 1px solid rgba(169,124,37,.28); border-radius: 24px; background: var(--navy); box-shadow: 0 28px 65px rgba(6,21,34,.2); }
+.op-install-visual > .preview-device-frame { width: min(100%,220px); }
+.op-install-badge { display: flex; align-items: center; gap: .75rem; width: min(100%,290px); padding: .75rem; border: 1px solid rgba(255,255,255,.2); border-radius: 13px; color: var(--paper); }
 .op-install-badge img { width: 48px; height: 48px; border-radius: 11px; }
 .op-install-badge span { display: grid; gap: .1rem; color: rgba(246,241,232,.7); font-size: .7rem; }
 .op-install-badge strong { color: var(--paper); font-family: var(--serif); font-size: 1rem; letter-spacing: .05em; }
@@ -367,7 +364,7 @@ p { margin: 0; line-height: 1.7; }
   .op-impact-calculator { grid-template-columns: 1fr; }
   .op-impact-results { border-left: 0; border-top: 1px solid rgba(201,162,91,.25); }
   .op-install-grid { grid-template-columns: 1fr; }
-  .op-install-visual { min-height: 520px; order: -1; }
+  .op-install-visual { order: -1; }
   .op-trust-grid { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 620px) {
@@ -379,7 +376,7 @@ p { margin: 0; line-height: 1.7; }
   .op-system-core { grid-column: 1; width: 190px; height: 190px; }
   .op-system-node { min-height: 170px; }
   .op-install { padding-top: 1rem; }
-  .op-install-visual { min-height: 430px; border-radius: 16px; }
+  .op-install-visual { border-radius: 16px; }
   .op-install-steps { grid-template-columns: 1fr; }
   .op-install-step { min-height: auto; }
   .op-install-actions .op-btn { width: 100%; }

@@ -151,8 +151,8 @@ assert.match(
 );
 assert.match(
   html,
-  /og:image" content="https:\/\/agapay\.app\/images\/app\/screenshots\/preview\/social\.jpg"[\s\S]*?og:image:width" content="1200"[\s\S]*?og:image:height" content="630"/,
-  'homepage should use the supplied landscape social sharing image with accurate dimensions'
+  /og:image" content="https:\/\/agapay\.app\/images\/app\/screenshots\/preview\/social\.jpg\?v=[a-f0-9]{12}"[\s\S]*?og:image:width" content="1200"[\s\S]*?og:image:height" content="630"/,
+  'homepage should use a versioned landscape social sharing image with accurate dimensions'
 );
 assert.match(html, /href="\/give\/request-demo"/, 'homepage should route parish demo requests to the existing form');
 assert.match(

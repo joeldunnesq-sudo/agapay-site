@@ -67,9 +67,9 @@ a { color: inherit; }
 .give-hero-proof { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); max-width: 720px; gap: 1px; margin-top: 2.3rem; overflow: hidden; border: 1px solid rgba(214,175,91,.22); border-radius: 12px; background: rgba(214,175,91,.14); }
 .give-hero-proof span { display: grid; gap: .12rem; padding: 1rem 1.05rem; color: rgba(247,241,229,.72); background: rgba(6,21,34,.74); font-size: .72rem; line-height: 1.35; }
 .give-hero-proof strong { color: #f4d17e; font: 600 1.45rem/1 var(--give-serif); }
-.give-hero-visual { position: relative; min-height: 540px; display: grid; place-items: center; }
-.give-hero-visual > img { position: relative; z-index: 1; width: min(100%, 455px); max-height: 550px; object-fit: contain; filter: drop-shadow(0 35px 45px rgba(0,0,0,.38)); }
-.give-price-float { position: absolute; z-index: 2; right: -8px; bottom: 34px; width: min(285px, 75%); padding: 1rem 1.1rem; border: 1px solid rgba(214,175,91,.48); border-radius: 14px; background: rgba(6,21,34,.92); box-shadow: 0 20px 45px rgba(0,0,0,.3); backdrop-filter: blur(14px); }
+.give-hero-visual { display: grid; justify-items: center; gap: 1rem; }
+.give-hero-visual > .preview-device-frame { width: min(100%,244px); }
+.give-price-float { width: min(285px, 100%); padding: 1rem 1.1rem; border: 1px solid rgba(214,175,91,.48); border-radius: 14px; background: rgba(6,21,34,.92); box-shadow: 0 20px 45px rgba(0,0,0,.3); }
 .give-price-float > span { color: var(--give-gold); font-size: .64rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .give-price-float strong { display: flex; justify-content: space-between; align-items: baseline; gap: .8rem; margin: .45rem 0 .25rem; font: 600 1.5rem/1 var(--give-serif); }
 .give-price-float strong b { color: #f4d17e; font: 800 .98rem/1 var(--give-sans); }
@@ -117,9 +117,8 @@ a { color: inherit; }
 .give-orthodox-actions { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 1.4rem; }
 .give-orthodox-note { color: var(--give-muted); font-size: .75rem; line-height: 1.7; }
 .give-orthodox-screen { width: min(100%,330px); margin: 0 auto; }
-.give-orthodox-screen a { display: block; border-radius: 25px; }
+.give-orthodox-screen a { display: block; border-radius: 32px; }
 .give-orthodox-screen a:focus-visible { outline: 3px solid var(--give-gold-dark); outline-offset: 6px; }
-.give-orthodox-screen img { display: block; width: 100%; height: auto; border: 6px solid var(--give-navy); border-radius: 25px; box-shadow: 0 28px 55px rgba(6,21,34,.22); }
 .give-orthodox-screen figcaption { margin-top: 1rem; color: var(--give-muted); font-size: .78rem; line-height: 1.6; text-align: center; }
 
 .give-campaign-section { background: var(--give-paper); }
@@ -241,9 +240,9 @@ a { color: inherit; }
 .give-app-feature-copy > p:not(.give-eyebrow) { margin: 0; color: var(--give-muted); font-size: .88rem; line-height: 1.7; }
 .give-app-feature-plan { display: block; margin-top: 1.25rem; color: var(--give-gold-dark); font-size: .72rem; font-weight: 800; line-height: 1.5; }
 .give-app-feature-shot { display: block; color: var(--give-gold-dark); text-align: center; text-decoration: none; }
-.give-app-feature-shot img { display: block; width: 100%; height: auto; border: 4px solid var(--give-navy); border-radius: 17px; box-shadow: 0 14px 26px rgba(6,21,34,.17); }
-.give-app-feature-shot > span { display: block; margin-top: .75rem; font-size: .72rem; font-weight: 800; }
-.give-app-feature-shot:hover > span { text-decoration: underline; text-underline-offset: 3px; }
+.give-app-feature-shot .preview-device-frame { --device-bezel: 4px; --device-radius: 18px; --device-top: 16px; --device-camera: 7px; }
+.give-app-feature-shot > .give-app-feature-link { display: block; margin-top: .75rem; font-size: .72rem; font-weight: 800; }
+.give-app-feature-shot:hover > .give-app-feature-link { text-decoration: underline; text-underline-offset: 3px; }
 .give-app-feature-shot:focus-visible { outline: 3px solid var(--give-gold-dark); outline-offset: 6px; border-radius: 17px; }
 .give-app-features-note { margin: 1.2rem 0 0; color: rgba(247,241,229,.72); font-size: .77rem; line-height: 1.65; }
 
@@ -337,9 +336,9 @@ a { color: inherit; }
 .give-install-steps strong { display: block; margin-top: .5rem; font-size: .78rem; line-height: 1.55; }
 .give-install-steps .is-highlighted { border-color: var(--give-gold-dark); background: #fffaf0; }
 .give-install-note { color: var(--give-muted); font-size: .76rem; line-height: 1.7; }
-.give-install-visual { position: relative; overflow: hidden; border: 1px solid rgba(169,121,34,.3); border-radius: 24px; background: var(--give-navy); box-shadow: var(--give-shadow); }
-.give-install-visual > img { display: block; width: 100%; max-height: 580px; object-fit: contain; }
-.give-install-badge { position: absolute; left: 1rem; right: 1rem; bottom: 1rem; display: flex; gap: .8rem; align-items: center; padding: .85rem 1rem; border: 1px solid rgba(214,175,91,.35); border-radius: 12px; background: rgba(6,21,34,.94); }
+.give-install-visual { display: grid; justify-items: center; gap: 1rem; padding: clamp(1rem,4vw,2rem); border: 1px solid rgba(169,121,34,.3); border-radius: 24px; background: var(--give-navy); box-shadow: var(--give-shadow); }
+.give-install-visual > .preview-device-frame { width: min(100%,220px); }
+.give-install-badge { display: flex; gap: .8rem; width: min(100%,290px); align-items: center; padding: .85rem 1rem; border: 1px solid rgba(214,175,91,.35); border-radius: 12px; }
 .give-install-badge img { width: 48px; height: 48px; border-radius: 10px; }
 .give-install-badge span { display: grid; gap: .25rem; color: var(--give-gold); font-size: .76rem; }
 .give-install-badge strong { color: var(--give-cream); font: 600 1.3rem/1 var(--give-serif); }
@@ -363,7 +362,6 @@ a { color: inherit; }
   .give-hero-copy { text-align: center; }
   .give-hero-lead, .give-hero-proof { margin-left: auto; margin-right: auto; }
   .give-hero-actions { justify-content: center; }
-  .give-hero-visual { min-height: 480px; }
   .give-section-head-split, .give-koinonia-grid, .give-council-grid, .give-faq-grid { grid-template-columns: 1fr; }
   .give-plan-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .give-parish-plan { grid-column: 1/-1; }
@@ -405,9 +403,6 @@ a { color: inherit; }
   .give-hero-actions .give-button { width: 100%; }
   .give-hero-proof { grid-template-columns: 1fr; }
   .give-hero-proof span { grid-template-columns: auto 1fr; align-items: center; gap: .7rem; text-align: left; }
-  .give-hero-visual { min-height: 410px; }
-  .give-hero-visual > img { max-height: 410px; }
-  .give-price-float { right: 0; bottom: 0; }
   .give-section, .give-council-section { padding: 4rem 0; }
   .give-priority { padding-top: .5rem; }
   .give-priority-grid { gap: .5rem; }
@@ -423,8 +418,6 @@ a { color: inherit; }
   .give-koinonia-list { grid-template-columns: 1fr; }
   .give-koinonia-screens { min-height: 570px; }
   .give-koinonia-phone { width: min(228px,72vw); }
-  .give-koinonia-phone-shell { padding: 5px; border-radius: 28px; }
-  .give-koinonia-viewport { border-radius: 0 0 23px 23px; }
   .give-koinonia-phone figcaption { font-size: .61rem; }
   .give-council-actions .give-button { width: 100%; }
 }
