@@ -45,6 +45,16 @@ function syncRecurringGivingInsights(): void {
   if (recurringKpi) recurringKpi.hidden = !included;
   if (healthCard) healthCard.hidden = !included;
   if (monthKpi) monthKpi.hidden = included;
+  else if (!included)
+    recurringKpi?.insertAdjacentHTML(
+      'afterend',
+      `<div class="pdx-kpi-card" id="pdxKpiMonthCard">
+        <div class="pdx-kpi-label">This month’s giving</div>
+        <div class="pdx-kpi-value" id="pdxKpiMonth">—</div>
+        <div class="pdx-kpi-meta" id="pdxKpiMonthMeta">Loading giving totals…</div>
+        <div class="pdx-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19h16M6 15v-3m6 3V8m6 7V4"/></svg></div>
+      </div>`
+    );
 }
 
 async function loadRecurringHealth(btn?: HTMLButtonElement | null): Promise<void> {
