@@ -356,6 +356,7 @@ function renderDashboard(preserveSettings = false) {
   const billingActive = Boolean((p.setup || {}).billingActive);
   const demoActive = subscriptionDemoActive(p);
   const demoEligible = Boolean(p.subscriptionIntroDemoEligible);
+  const choosingFirstPlan = demoEligible && !billingActive;
   const demoEndLabel = subscriptionDemoDateLabel(p);
   const canCancelSubscription = Boolean(
     p.stripeSubscriptionId && ['active', 'trialing'].includes(String(p.subscriptionStatus || '').toLowerCase())
@@ -453,15 +454,17 @@ function renderDashboard(preserveSettings = false) {
         <div class="form-group full"><label class="form-label" for="sacramentPriestsText">Sacraments &amp; Services priests</label><textarea id="sacramentPriestsText" rows="4" placeholder="Fr. Michael | fr.michael@example.org&#10;Fr. Andrew | fr.andrew@example.org">${escapeHtml(formatSacramentPriestsForSettings(p.sacramentPriests || []))}</textarea></div>
       </div>
       <p class="section-note">These addresses route Sacraments &amp; Services assignments and notifications; they do not create logins. Add personal access above for every person who signs in.</p>
-      </section><section class="settings-panel" id="settings-billing" hidden aria-labelledby="settings-billing-title"><header class="settings-panel-heading"><h2 id="settings-billing-title">Plan &amp; billing</h2><p>Manage your subscription, payment account, and tax exemption.</p></header><div class="section-divider"><span>AGAPAY sales tax</span></div>
-      <p class="section-note">A parish's nonprofit status does not automatically make every purchase tax-free. Submit the applicable exemption certificate here; AGAPAY will review it before changing subscription billing in Stripe.</p>
-      <div id="taxExemptionPane" class="tax-exemption-pane"><p class="section-note">Loading sales-tax status…</p></div>
+      </section><section class="settings-panel" id="settings-billing" hidden aria-labelledby="settings-billing-title"><header class="settings-panel-heading"><h2 id="settings-billing-title">Plan &amp; billing</h2><p>Manage your subscription, payment account, and tax exemption.</p></header>
       <div class="section-divider"><span>AGAPAY subscription</span></div>
-      ${parishPricingUsageMarkup()}
+      ${choosingFirstPlan ? '' : parishPricingUsageMarkup()}
       <div class="form-grid">
-        <div class="form-group"><label class="form-label">Current tier</label><input value="${escapeHtml(p.subscriptionTierLabel || p.subscriptionTier || 'Not selected')}" disabled /></div>
-        <div class="form-group"><label class="form-label">Billing status</label><input value="${escapeHtml(statusLabel(p.subscriptionStatus || 'not_started'))}" disabled /></div>
-        <div class="form-group full"><label class="form-label" for="subscriptionTierUpgrade">Change AGAPAY tier</label><select id="subscriptionTierUpgrade" onchange="syncParishHouseholdPricing('subscriptionTierUpgrade','subscriptionHouseholdBandUpgrade','subscriptionHouseholdBandGroup','subscriptionHouseholdBandPrice');syncSubscriptionAddOnVisibility('subscriptionTierUpgrade','subscriptionAddOnUpgradeGroup')">${tierOptions}</select></div>
+        ${
+          choosingFirstPlan
+            ? ''
+            : `<div class="form-group"><label class="form-label">Current tier</label><input value="${escapeHtml(p.subscriptionTierLabel || p.subscriptionTier || 'Not selected')}" disabled /></div>
+        <div class="form-group"><label class="form-label">Billing status</label><input value="${escapeHtml(statusLabel(p.subscriptionStatus || 'not_started'))}" disabled /></div>`
+        }
+        <div class="form-group full"><label class="form-label" for="subscriptionTierUpgrade">${billingActive ? 'Change AGAPAY tier' : 'Choose your AGAPAY plan'}</label><select id="subscriptionTierUpgrade" onchange="syncParishHouseholdPricing('subscriptionTierUpgrade','subscriptionHouseholdBandUpgrade','subscriptionHouseholdBandGroup','subscriptionHouseholdBandPrice');syncSubscriptionAddOnVisibility('subscriptionTierUpgrade','subscriptionAddOnUpgradeGroup')">${tierOptions}</select></div>
         ${parishHouseholdPickerMarkup({ tierSelectId: 'subscriptionTierUpgrade', bandSelectId: 'subscriptionHouseholdBandUpgrade', groupId: 'subscriptionHouseholdBandGroup', summaryId: 'subscriptionHouseholdBandPrice' })}
         ${subscriptionAddOnPickerMarkup({ tierSelectId: 'subscriptionTierUpgrade', groupId: 'subscriptionAddOnUpgradeGroup' })}
       </div>
@@ -490,6 +493,9 @@ function renderDashboard(preserveSettings = false) {
             : `<button class="btn btn-ghost" disabled title="Complete Stripe onboarding to access your Stripe account">Stripe account not yet active</button>`
         }
       </div>
+      <div class="section-divider"><span>AGAPAY sales tax</span></div>
+      <p class="section-note">A parish's nonprofit status does not automatically make every purchase tax-free. Submit the applicable exemption certificate here; AGAPAY will review it before changing subscription billing in Stripe.</p>
+      <div id="taxExemptionPane" class="tax-exemption-pane"><p class="section-note">Loading sales-tax status…</p></div>
       </section><section class="settings-panel" id="settings-giving" hidden aria-labelledby="settings-giving-title"><header class="settings-panel-heading"><h2 id="settings-giving-title">Giving preferences</h2><p>Control your public giving page and available features.</p></header><div class="form-grid">        <div class="form-group"><label class="form-label" for="givingStatus">Giving page status</label><select id="givingStatus"><option value="active" ${p.givingStatus === 'active' ? 'selected' : ''} ${p.onboarding?.enabled && p.onboarding?.state !== 'LIVE' ? 'disabled' : ''}>Active${p.onboarding?.enabled && p.onboarding?.state !== 'LIVE' ? ' — requires treasurer signoff' : ''}</option><option value="paused" ${p.givingStatus === 'paused' ? 'selected' : ''}>Paused</option><option value="hidden" ${p.givingStatus === 'hidden' ? 'selected' : ''}>Hidden</option></select>${p.onboarding?.enabled && p.onboarding?.state !== 'LIVE' ? '<p class="section-note">AGAPAY activates the page automatically when the treasurer completes Go Live.</p>' : ''}</div>
         <div class="form-group"><label class="form-label">Stripe onboarding</label><input value="${escapeHtml(p.stripeAccountStatus || 'not_started')}" disabled /></div></div><div class="section-divider"><span>Available features</span></div>
       <div class="toggle-row">

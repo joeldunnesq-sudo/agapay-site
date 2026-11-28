@@ -1,12 +1,5 @@
-import type {
-  ParishAppPriest,
-  ParishAppVolume,
-  ParishAppPayload,
-  ParishAppError,
-  ParishAppAccountingFeature,
-} from './app-contracts.js';
+import type { ParishAppPriest, ParishAppVolume, ParishAppPayload, ParishAppError } from './app-contracts.js';
 import type { ParishAppBindings } from './app.js';
-declare const selectParishSettings: ParishAppBindings['selectParishSettings'];
 
 // Match Boolean filtering while exposing its non-null result to TypeScript.
 function truthyParishSettings<T>(value: T | null | undefined | false): value is NonNullable<T> {
@@ -18,7 +11,6 @@ declare let currentParish: ParishAppBindings['currentParish'];
 declare const authHeaders: ParishAppBindings['authHeaders'];
 declare const payload: ParishAppBindings['payload'];
 declare const saveSession: ParishAppBindings['saveSession'];
-declare const selectedSubscriptionAddOns: ParishAppBindings['selectedSubscriptionAddOns'];
 declare const escapeHtml: ParishAppBindings['escapeHtml'];
 declare const money: ParishAppBindings['money'];
 declare const escapeAttr: ParishAppBindings['escapeAttr'];
@@ -173,159 +165,6 @@ function copyPayload() {
   }
   navigator.clipboard.writeText(JSON.stringify(payload(), null, 2));
   setStatus('Current settings copied.', 'success');
-}
-
-// ── STRIPE ONBOARDING ─────────────────────────────────────
-async function startStripeOnboarding(btn?: HTMLButtonElement | null) {
-  if (!currentParish) return;
-  const win = window.open('', '_blank');
-  if (win) win.opener = null;
-  if (btn) {
-    btn.classList.add('loading');
-    btn.disabled = true;
-  }
-  try {
-    const res = await fetch(
-      '/api/parish/dashboard/' + encodeURIComponent(currentParish.parishId) + '/stripe-onboarding',
-      { method: 'POST', headers: authHeaders() }
-    );
-    const data = (await res.json()) as ParishAppPayload;
-    if (!res.ok) throw new Error(data.detail || data.error || 'Unable to create onboarding link');
-    const lb = document.getElementById('stripeLinkBox');
-    const ll = document.getElementById('stripeOnboardingLink') as HTMLAnchorElement | null;
-    if (lb && ll) {
-      ll.href = data.onboardingUrl!;
-      lb.classList.add('visible');
-    }
-    const sb = document.getElementById('setupLinkBox');
-    const sl = document.getElementById('setupActionLink');
-    const sh = document.getElementById('setupLinkHelp');
-    if (sb && sl) {
-      (sl as HTMLAnchorElement).href = data.onboardingUrl!;
-      sl.textContent = 'Open Stripe onboarding';
-      sb.classList.add('visible');
-      if (sh)
-        sh.textContent = win
-          ? 'Stripe onboarding opened in a new tab.'
-          : 'Your browser blocked the new tab. Use this link.';
-    }
-    if (win) win.location.href = data.onboardingUrl!;
-    setStatus(win ? 'Stripe onboarding opened in a new tab.' : 'Stripe onboarding link created.', 'success');
-  } catch (err) {
-    if (win) win.close();
-    setStatus((err as ParishAppError).message, 'error');
-  } finally {
-    if (btn) {
-      btn.classList.remove('loading');
-      btn.disabled = false;
-    }
-  }
-}
-
-function reviewSubscriptionUpgrade() {
-  switchTab('settings');
-  selectParishSettings('billing');
-  const tier = document.getElementById('subscriptionTierUpgrade') as HTMLSelectElement | null;
-  if (!tier) return;
-  tier.value = 'giving';
-  tier.dispatchEvent(new Event('change', { bubbles: true }));
-  tier.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  tier.focus({ preventScroll: true });
-}
-
-// ── SUBSCRIPTION CHECKOUT ─────────────────────────────────
-async function startSubscriptionCheckout(btn?: HTMLButtonElement | null, tierSelectId?: string) {
-  if (!currentParish) return;
-  const startingFreeDemo =
-    Boolean(currentParish.subscriptionIntroDemoEligible) ||
-    currentParish.subscriptionStatus === 'trial_checkout_created';
-  const win = window.open('', '_blank');
-  if (win) win.opener = null;
-  if (btn) {
-    btn.classList.add('loading');
-    btn.disabled = true;
-  }
-  try {
-    const tier = document.getElementById(tierSelectId || 'setupSubscriptionTier');
-    const householdBandId =
-      tierSelectId === 'subscriptionTierUpgrade' ? 'subscriptionHouseholdBandUpgrade' : 'setupParishHouseholdBand';
-    const householdBand = document.getElementById(householdBandId);
-    const addOnGroupId =
-      tierSelectId === 'subscriptionTierUpgrade' ? 'subscriptionAddOnUpgradeGroup' : 'setupSubscriptionAddOnGroup';
-    if (
-      ((tier as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement)?.value ||
-        currentParish.subscriptionTier) === 'parish' &&
-      !(householdBand as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement)?.value
-    ) {
-      throw new Error('Choose the parish active-household range before continuing.');
-    }
-    const res = await fetch(
-      '/api/parish/dashboard/' + encodeURIComponent(currentParish.parishId) + '/subscription-checkout',
-      {
-        method: 'POST',
-        headers: { ...authHeaders(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          subscriptionTier: tier
-            ? (tier as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).value
-            : currentParish.subscriptionTier,
-          parishHouseholdBand:
-            (householdBand as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement)?.value || '',
-          subscriptionAddOns: selectedSubscriptionAddOns(addOnGroupId),
-        }),
-      }
-    );
-    const data = (await res.json()) as ParishAppPayload;
-    if (!res.ok) throw new Error(data.detail || data.error || 'Unable to create checkout');
-    if (data.registration) currentParish = { ...currentParish, ...data.registration };
-    if (!data.checkoutUrl) {
-      if (win) win.close();
-      await loadDashboard();
-      setStatus('Subscription updated. No checkout required.', 'success');
-      await (window.ParishFeatureRegistry?.get('accounting') as ParishAppAccountingFeature | null)?.activate?.();
-      return;
-    }
-    const sb = tierSelectId
-      ? document.getElementById('subscriptionUpgradeLinkBox') || document.getElementById('setupLinkBox')
-      : document.getElementById('setupLinkBox') || document.getElementById('subscriptionUpgradeLinkBox');
-    const sl = tierSelectId
-      ? (document.getElementById('subscriptionUpgradeLink') as HTMLAnchorElement | null) ||
-        document.getElementById('setupActionLink')
-      : document.getElementById('setupActionLink') ||
-        (document.getElementById('subscriptionUpgradeLink') as HTMLAnchorElement | null);
-    const sh = tierSelectId
-      ? document.getElementById('subscriptionUpgradeHelp') || document.getElementById('setupLinkHelp')
-      : document.getElementById('setupLinkHelp') || document.getElementById('subscriptionUpgradeHelp');
-    if (sb && sl) {
-      (sl as HTMLAnchorElement).href = data.checkoutUrl;
-      sl.textContent = startingFreeDemo ? 'Open free demo setup' : 'Open billing checkout';
-      sb.classList.add('visible');
-      if (sh)
-        sh.textContent = win
-          ? startingFreeDemo
-            ? 'Free demo setup opened in a new tab. No card is required.'
-            : 'Billing checkout opened in a new tab.'
-          : 'Your browser blocked the new tab. Use this link.';
-    }
-    if (win) win.location.href = data.checkoutUrl;
-    setStatus(
-      win
-        ? startingFreeDemo
-          ? 'Free demo setup opened in a new tab.'
-          : 'Subscription checkout opened in a new tab.'
-        : startingFreeDemo
-          ? 'Free demo setup is ready.'
-          : 'Checkout created.',
-      'success'
-    );
-  } catch (err) {
-    if (win) win.close();
-    setStatus((err as ParishAppError).message, 'error');
-  } finally {
-    if (btn) {
-      btn.classList.remove('loading');
-      btn.disabled = false;
-    }
-  }
 }
 
 async function loadStripeVolume(btn?: HTMLButtonElement | null) {
@@ -666,9 +505,6 @@ export type ParishAppPart4 = {
   parseSacramentPriestsFromSettings: typeof parseSacramentPriestsFromSettings;
   saveDashboard: typeof saveDashboard;
   copyPayload: typeof copyPayload;
-  startStripeOnboarding: typeof startStripeOnboarding;
-  startSubscriptionCheckout: typeof startSubscriptionCheckout;
-  reviewSubscriptionUpgrade: typeof reviewSubscriptionUpgrade;
   loadStripeVolume: typeof loadStripeVolume;
   renderStripeVolume: typeof renderStripeVolume;
   nonprofitPricingFetch: typeof nonprofitPricingFetch;

@@ -130,8 +130,7 @@ function brandQrSvg(svg: string, logoHref: string): string {
   return svg.replace('</svg>', `${badge}</svg>`);
 }
 
-async function copyGivingLink(): Promise<void> {
-  const url = givingQrUrl();
+async function copyGivingLink(url = givingQrUrl()): Promise<void> {
   if (!url) {
     setStatus('Load a parish first.', 'error');
     return;

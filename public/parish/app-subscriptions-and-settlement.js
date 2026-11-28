@@ -464,6 +464,155 @@ function selectedSubscriptionAddOns(groupId) {
 function setupCheckMarkup() {
   return '<span class="setup-check"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span>';
 }
+async function startStripeOnboarding(btn) {
+  if (!currentParish) return;
+  const workflow = currentParish.onboarding;
+  const returnToSetup = workflow?.enabled && !['LIVE', 'PAUSED'].includes(workflow.state || '');
+  const win = returnToSetup ? null : window.open('', '_blank');
+  if (win) win.opener = null;
+  if (btn) {
+    btn.classList.add('loading');
+    btn.disabled = true;
+  }
+  try {
+    const res = await fetch(
+      '/api/parish/dashboard/' + encodeURIComponent(currentParish.parishId) + '/stripe-onboarding',
+      { method: 'POST', headers: authHeaders() }
+    );
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || data.error || 'Unable to create onboarding link');
+    if (!data.onboardingUrl) throw new Error('Stripe did not return an onboarding link. Please try again.');
+    if (returnToSetup) {
+      window.location.assign(data.onboardingUrl);
+      return;
+    }
+    const lb = document.getElementById('stripeLinkBox');
+    const ll = document.getElementById('stripeOnboardingLink');
+    if (lb && ll) {
+      ll.href = data.onboardingUrl;
+      lb.classList.add('visible');
+    }
+    const sb = document.getElementById('setupLinkBox');
+    const sl = document.getElementById('setupActionLink');
+    const sh = document.getElementById('setupLinkHelp');
+    if (sb && sl) {
+      sl.href = data.onboardingUrl;
+      sl.textContent = 'Open Stripe onboarding';
+      sb.classList.add('visible');
+      if (sh)
+        sh.textContent = win
+          ? 'Stripe onboarding opened in a new tab.'
+          : 'Your browser blocked the new tab. Use this link.';
+    }
+    if (win) win.location.href = data.onboardingUrl;
+    setStatus(win ? 'Stripe onboarding opened in a new tab.' : 'Stripe onboarding link created.', 'success');
+  } catch (err) {
+    if (win) win.close();
+    setStatus(err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.classList.remove('loading');
+      btn.disabled = false;
+    }
+  }
+}
+function openParishPlanPicker(tierId = '') {
+  switchTab('settings');
+  selectParishSettings('billing');
+  const picker = document.getElementById('subscriptionTierUpgrade');
+  if (!picker) return;
+  if (tierId) {
+    picker.value = tierId;
+    picker.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  requestAnimationFrame(() => {
+    const centerPicker = tierId || window.matchMedia('(max-width: 760px)').matches;
+    picker.scrollIntoView({ block: centerPicker ? 'center' : 'nearest', behavior: 'instant' });
+    picker.focus({ preventScroll: true });
+  });
+}
+function reviewSubscriptionUpgrade() {
+  openParishPlanPicker('giving');
+}
+async function startSubscriptionCheckout(btn, tierSelectId) {
+  if (!currentParish) return;
+  const startingFreeDemo =
+    Boolean(currentParish.subscriptionIntroDemoEligible) ||
+    currentParish.subscriptionStatus === 'trial_checkout_created';
+  const returnToSetup =
+    startingFreeDemo || Boolean(currentParish.onboarding?.enabled && !currentParish.setup?.billingActive);
+  const win = returnToSetup ? null : window.open('', '_blank');
+  if (win) win.opener = null;
+  if (btn) {
+    btn.classList.add('loading');
+    btn.disabled = true;
+  }
+  try {
+    const tier = document.getElementById(tierSelectId || 'setupSubscriptionTier');
+    const householdBandId =
+      tierSelectId === 'subscriptionTierUpgrade' ? 'subscriptionHouseholdBandUpgrade' : 'setupParishHouseholdBand';
+    const householdBand = document.getElementById(householdBandId);
+    const addOnGroupId =
+      tierSelectId === 'subscriptionTierUpgrade' ? 'subscriptionAddOnUpgradeGroup' : 'setupSubscriptionAddOnGroup';
+    if ((tier?.value || currentParish.subscriptionTier) === 'parish' && !householdBand?.value) {
+      throw new Error('Choose the parish active-household range before continuing.');
+    }
+    const res = await fetch(
+      '/api/parish/dashboard/' + encodeURIComponent(currentParish.parishId) + '/subscription-checkout',
+      {
+        method: 'POST',
+        headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subscriptionTier: tier ? tier.value : currentParish.subscriptionTier,
+          parishHouseholdBand: householdBand?.value || '',
+          subscriptionAddOns: selectedSubscriptionAddOns(addOnGroupId),
+        }),
+      }
+    );
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || data.error || 'Unable to create checkout');
+    if (data.registration) currentParish = { ...currentParish, ...data.registration };
+    if (!data.checkoutUrl) {
+      if (win) win.close();
+      await loadDashboard();
+      setStatus('Subscription updated. No checkout required.', 'success');
+      await window.ParishFeatureRegistry?.get('accounting')?.activate?.();
+      return;
+    }
+    if (returnToSetup) {
+      window.location.assign(data.checkoutUrl);
+      return;
+    }
+    const sb = tierSelectId
+      ? document.getElementById('subscriptionUpgradeLinkBox') || document.getElementById('setupLinkBox')
+      : document.getElementById('setupLinkBox') || document.getElementById('subscriptionUpgradeLinkBox');
+    const sl = tierSelectId
+      ? document.getElementById('subscriptionUpgradeLink') || document.getElementById('setupActionLink')
+      : document.getElementById('setupActionLink') || document.getElementById('subscriptionUpgradeLink');
+    const sh = tierSelectId
+      ? document.getElementById('subscriptionUpgradeHelp') || document.getElementById('setupLinkHelp')
+      : document.getElementById('setupLinkHelp') || document.getElementById('subscriptionUpgradeHelp');
+    if (sb && sl) {
+      sl.href = data.checkoutUrl;
+      sl.textContent = 'Open billing checkout';
+      sb.classList.add('visible');
+      if (sh)
+        sh.textContent = win
+          ? 'Billing checkout opened in a new tab.'
+          : 'Your browser blocked the new tab. Use this link.';
+    }
+    if (win) win.location.href = data.checkoutUrl;
+    setStatus(win ? 'Subscription checkout opened in a new tab.' : 'Checkout created.', 'success');
+  } catch (err) {
+    if (win) win.close();
+    setStatus(err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.classList.remove('loading');
+      btn.disabled = false;
+    }
+  }
+}
 function billingStatusDone(status) {
   return ['active', 'trialing', 'free_forever'].includes(status);
 }
@@ -513,9 +662,10 @@ async function refreshStripeStatus(options) {
     if (!res.ok) throw new Error(data.detail || data.error || 'Unable to refresh Stripe status');
     if (data.parish) currentParish = { ...currentParish, ...data.parish };
     if (data.onboarding) currentParish.onboarding = data.onboarding;
-    if (options?.force) renderSetupWizard();
-    if (options?.force && data.recovered)
-      setStatus('Your existing Stripe connection was found and restored.', 'success');
+    if (options?.force && !options.quiet) {
+      renderSetupWizard();
+      if (data.recovered) setStatus('Your existing Stripe connection was found and restored.', 'success');
+    }
   } catch (err) {
     const message =
       window.AgapayDiagnostics?.report(err, 'stripe.refresh') || 'Unable to refresh Stripe status. Please try again.';

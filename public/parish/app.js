@@ -1247,145 +1247,6 @@ function copyPayload() {
   navigator.clipboard.writeText(JSON.stringify(payload(), null, 2));
   setStatus('Current settings copied.', 'success');
 }
-async function startStripeOnboarding(btn) {
-  if (!currentParish) return;
-  const win = window.open('', '_blank');
-  if (win) win.opener = null;
-  if (btn) {
-    btn.classList.add('loading');
-    btn.disabled = true;
-  }
-  try {
-    const res = await fetch(
-      '/api/parish/dashboard/' + encodeURIComponent(currentParish.parishId) + '/stripe-onboarding',
-      { method: 'POST', headers: authHeaders() }
-    );
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || data.error || 'Unable to create onboarding link');
-    const lb = document.getElementById('stripeLinkBox');
-    const ll = document.getElementById('stripeOnboardingLink');
-    if (lb && ll) {
-      ll.href = data.onboardingUrl;
-      lb.classList.add('visible');
-    }
-    const sb = document.getElementById('setupLinkBox');
-    const sl = document.getElementById('setupActionLink');
-    const sh = document.getElementById('setupLinkHelp');
-    if (sb && sl) {
-      sl.href = data.onboardingUrl;
-      sl.textContent = 'Open Stripe onboarding';
-      sb.classList.add('visible');
-      if (sh)
-        sh.textContent = win
-          ? 'Stripe onboarding opened in a new tab.'
-          : 'Your browser blocked the new tab. Use this link.';
-    }
-    if (win) win.location.href = data.onboardingUrl;
-    setStatus(win ? 'Stripe onboarding opened in a new tab.' : 'Stripe onboarding link created.', 'success');
-  } catch (err) {
-    if (win) win.close();
-    setStatus(err.message, 'error');
-  } finally {
-    if (btn) {
-      btn.classList.remove('loading');
-      btn.disabled = false;
-    }
-  }
-}
-function reviewSubscriptionUpgrade() {
-  switchTab('settings');
-  selectParishSettings('billing');
-  const tier = document.getElementById('subscriptionTierUpgrade');
-  if (!tier) return;
-  tier.value = 'giving';
-  tier.dispatchEvent(new Event('change', { bubbles: true }));
-  tier.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  tier.focus({ preventScroll: true });
-}
-async function startSubscriptionCheckout(btn, tierSelectId) {
-  if (!currentParish) return;
-  const startingFreeDemo =
-    Boolean(currentParish.subscriptionIntroDemoEligible) ||
-    currentParish.subscriptionStatus === 'trial_checkout_created';
-  const win = window.open('', '_blank');
-  if (win) win.opener = null;
-  if (btn) {
-    btn.classList.add('loading');
-    btn.disabled = true;
-  }
-  try {
-    const tier = document.getElementById(tierSelectId || 'setupSubscriptionTier');
-    const householdBandId =
-      tierSelectId === 'subscriptionTierUpgrade' ? 'subscriptionHouseholdBandUpgrade' : 'setupParishHouseholdBand';
-    const householdBand = document.getElementById(householdBandId);
-    const addOnGroupId =
-      tierSelectId === 'subscriptionTierUpgrade' ? 'subscriptionAddOnUpgradeGroup' : 'setupSubscriptionAddOnGroup';
-    if ((tier?.value || currentParish.subscriptionTier) === 'parish' && !householdBand?.value) {
-      throw new Error('Choose the parish active-household range before continuing.');
-    }
-    const res = await fetch(
-      '/api/parish/dashboard/' + encodeURIComponent(currentParish.parishId) + '/subscription-checkout',
-      {
-        method: 'POST',
-        headers: { ...authHeaders(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          subscriptionTier: tier ? tier.value : currentParish.subscriptionTier,
-          parishHouseholdBand: householdBand?.value || '',
-          subscriptionAddOns: selectedSubscriptionAddOns(addOnGroupId),
-        }),
-      }
-    );
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || data.error || 'Unable to create checkout');
-    if (data.registration) currentParish = { ...currentParish, ...data.registration };
-    if (!data.checkoutUrl) {
-      if (win) win.close();
-      await loadDashboard();
-      setStatus('Subscription updated. No checkout required.', 'success');
-      await window.ParishFeatureRegistry?.get('accounting')?.activate?.();
-      return;
-    }
-    const sb = tierSelectId
-      ? document.getElementById('subscriptionUpgradeLinkBox') || document.getElementById('setupLinkBox')
-      : document.getElementById('setupLinkBox') || document.getElementById('subscriptionUpgradeLinkBox');
-    const sl = tierSelectId
-      ? document.getElementById('subscriptionUpgradeLink') || document.getElementById('setupActionLink')
-      : document.getElementById('setupActionLink') || document.getElementById('subscriptionUpgradeLink');
-    const sh = tierSelectId
-      ? document.getElementById('subscriptionUpgradeHelp') || document.getElementById('setupLinkHelp')
-      : document.getElementById('setupLinkHelp') || document.getElementById('subscriptionUpgradeHelp');
-    if (sb && sl) {
-      sl.href = data.checkoutUrl;
-      sl.textContent = startingFreeDemo ? 'Open free demo setup' : 'Open billing checkout';
-      sb.classList.add('visible');
-      if (sh)
-        sh.textContent = win
-          ? startingFreeDemo
-            ? 'Free demo setup opened in a new tab. No card is required.'
-            : 'Billing checkout opened in a new tab.'
-          : 'Your browser blocked the new tab. Use this link.';
-    }
-    if (win) win.location.href = data.checkoutUrl;
-    setStatus(
-      win
-        ? startingFreeDemo
-          ? 'Free demo setup opened in a new tab.'
-          : 'Subscription checkout opened in a new tab.'
-        : startingFreeDemo
-          ? 'Free demo setup is ready.'
-          : 'Checkout created.',
-      'success'
-    );
-  } catch (err) {
-    if (win) win.close();
-    setStatus(err.message, 'error');
-  } finally {
-    if (btn) {
-      btn.classList.remove('loading');
-      btn.disabled = false;
-    }
-  }
-}
 async function loadStripeVolume(btn) {
   const body = document.getElementById('stripeVolumeBody');
   if (!currentParish || !body) return;
@@ -1984,6 +1845,7 @@ function renderDashboard(preserveSettings = false) {
   const billingActive = Boolean((p.setup || {}).billingActive);
   const demoActive = subscriptionDemoActive(p);
   const demoEligible = Boolean(p.subscriptionIntroDemoEligible);
+  const choosingFirstPlan = demoEligible && !billingActive;
   const demoEndLabel = subscriptionDemoDateLabel(p);
   const canCancelSubscription = Boolean(
     p.stripeSubscriptionId && ['active', 'trialing'].includes(String(p.subscriptionStatus || '').toLowerCase())
@@ -2081,15 +1943,17 @@ function renderDashboard(preserveSettings = false) {
         <div class="form-group full"><label class="form-label" for="sacramentPriestsText">Sacraments &amp; Services priests</label><textarea id="sacramentPriestsText" rows="4" placeholder="Fr. Michael | fr.michael@example.org&#10;Fr. Andrew | fr.andrew@example.org">${escapeHtml(formatSacramentPriestsForSettings(p.sacramentPriests || []))}</textarea></div>
       </div>
       <p class="section-note">These addresses route Sacraments &amp; Services assignments and notifications; they do not create logins. Add personal access above for every person who signs in.</p>
-      </section><section class="settings-panel" id="settings-billing" hidden aria-labelledby="settings-billing-title"><header class="settings-panel-heading"><h2 id="settings-billing-title">Plan &amp; billing</h2><p>Manage your subscription, payment account, and tax exemption.</p></header><div class="section-divider"><span>AGAPAY sales tax</span></div>
-      <p class="section-note">A parish's nonprofit status does not automatically make every purchase tax-free. Submit the applicable exemption certificate here; AGAPAY will review it before changing subscription billing in Stripe.</p>
-      <div id="taxExemptionPane" class="tax-exemption-pane"><p class="section-note">Loading sales-tax status…</p></div>
+      </section><section class="settings-panel" id="settings-billing" hidden aria-labelledby="settings-billing-title"><header class="settings-panel-heading"><h2 id="settings-billing-title">Plan &amp; billing</h2><p>Manage your subscription, payment account, and tax exemption.</p></header>
       <div class="section-divider"><span>AGAPAY subscription</span></div>
-      ${parishPricingUsageMarkup()}
+      ${choosingFirstPlan ? '' : parishPricingUsageMarkup()}
       <div class="form-grid">
-        <div class="form-group"><label class="form-label">Current tier</label><input value="${escapeHtml(p.subscriptionTierLabel || p.subscriptionTier || 'Not selected')}" disabled /></div>
-        <div class="form-group"><label class="form-label">Billing status</label><input value="${escapeHtml(statusLabel(p.subscriptionStatus || 'not_started'))}" disabled /></div>
-        <div class="form-group full"><label class="form-label" for="subscriptionTierUpgrade">Change AGAPAY tier</label><select id="subscriptionTierUpgrade" onchange="syncParishHouseholdPricing('subscriptionTierUpgrade','subscriptionHouseholdBandUpgrade','subscriptionHouseholdBandGroup','subscriptionHouseholdBandPrice');syncSubscriptionAddOnVisibility('subscriptionTierUpgrade','subscriptionAddOnUpgradeGroup')">${tierOptions}</select></div>
+        ${
+          choosingFirstPlan
+            ? ''
+            : `<div class="form-group"><label class="form-label">Current tier</label><input value="${escapeHtml(p.subscriptionTierLabel || p.subscriptionTier || 'Not selected')}" disabled /></div>
+        <div class="form-group"><label class="form-label">Billing status</label><input value="${escapeHtml(statusLabel(p.subscriptionStatus || 'not_started'))}" disabled /></div>`
+        }
+        <div class="form-group full"><label class="form-label" for="subscriptionTierUpgrade">${billingActive ? 'Change AGAPAY tier' : 'Choose your AGAPAY plan'}</label><select id="subscriptionTierUpgrade" onchange="syncParishHouseholdPricing('subscriptionTierUpgrade','subscriptionHouseholdBandUpgrade','subscriptionHouseholdBandGroup','subscriptionHouseholdBandPrice');syncSubscriptionAddOnVisibility('subscriptionTierUpgrade','subscriptionAddOnUpgradeGroup')">${tierOptions}</select></div>
         ${parishHouseholdPickerMarkup({ tierSelectId: 'subscriptionTierUpgrade', bandSelectId: 'subscriptionHouseholdBandUpgrade', groupId: 'subscriptionHouseholdBandGroup', summaryId: 'subscriptionHouseholdBandPrice' })}
         ${subscriptionAddOnPickerMarkup({ tierSelectId: 'subscriptionTierUpgrade', groupId: 'subscriptionAddOnUpgradeGroup' })}
       </div>
@@ -2104,6 +1968,9 @@ function renderDashboard(preserveSettings = false) {
       <div class="btn-row">
         ${p.stripeAccountId && p.stripeChargesEnabled ? `<a class="btn btn-gold" href="https://dashboard.stripe.com" target="_blank" rel="noopener">Manage Stripe account ↗</a>` : `<button class="btn btn-ghost" disabled title="Complete Stripe onboarding to access your Stripe account">Stripe account not yet active</button>`}
       </div>
+      <div class="section-divider"><span>AGAPAY sales tax</span></div>
+      <p class="section-note">A parish's nonprofit status does not automatically make every purchase tax-free. Submit the applicable exemption certificate here; AGAPAY will review it before changing subscription billing in Stripe.</p>
+      <div id="taxExemptionPane" class="tax-exemption-pane"><p class="section-note">Loading sales-tax status…</p></div>
       </section><section class="settings-panel" id="settings-giving" hidden aria-labelledby="settings-giving-title"><header class="settings-panel-heading"><h2 id="settings-giving-title">Giving preferences</h2><p>Control your public giving page and available features.</p></header><div class="form-grid">        <div class="form-group"><label class="form-label" for="givingStatus">Giving page status</label><select id="givingStatus"><option value="active" ${p.givingStatus === 'active' ? 'selected' : ''} ${p.onboarding?.enabled && p.onboarding?.state !== 'LIVE' ? 'disabled' : ''}>Active${p.onboarding?.enabled && p.onboarding?.state !== 'LIVE' ? ' — requires treasurer signoff' : ''}</option><option value="paused" ${p.givingStatus === 'paused' ? 'selected' : ''}>Paused</option><option value="hidden" ${p.givingStatus === 'hidden' ? 'selected' : ''}>Hidden</option></select>${p.onboarding?.enabled && p.onboarding?.state !== 'LIVE' ? '<p class="section-note">AGAPAY activates the page automatically when the treasurer completes Go Live.</p>' : ''}</div>
         <div class="form-group"><label class="form-label">Stripe onboarding</label><input value="${escapeHtml(p.stripeAccountStatus || 'not_started')}" disabled /></div></div><div class="section-divider"><span>Available features</span></div>
       <div class="toggle-row">

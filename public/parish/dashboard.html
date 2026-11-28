@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=Lora:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/parish/style.css?v=ecdbaf604a6af0ad" />
-  <link rel="stylesheet" href="/parish/redesign.css?v=c9acd05957727b7f" />
+  <link rel="stylesheet" href="/parish/redesign.css?v=ed6406f5f36fda6a" />
   <link rel="stylesheet" href="/parish/this-week.css?v=4a93ce2f34e72562" />
   <link rel="stylesheet" href="/parish/library.css?v=20260829fullscreen1" />
   <link rel="stylesheet" href="/styles/privileged-mfa.css?v=20261122mfaqr1" />
@@ -237,8 +237,9 @@
             <h2 id="givingToolsHeading">Giving tools</h2>
             <div class="pdx-giving-shortcut-grid">
               <button type="button" onclick="switchTab('history')"><strong>Review gifts <span aria-hidden="true">→</span></strong><small>Find donations and refunds.</small></button>
-              <button type="button" onclick="switchTab('givers')"><strong>Givers &amp; records <span aria-hidden="true">→</span></strong><small>View giver records and export monthly activity.</small></button>
+              <button type="button" data-gv-shortcut="records"><strong>Givers &amp; records <span aria-hidden="true">→</span></strong><small>View donor records and giving statements.</small></button>
               <button type="button" onclick="switchTab('options')"><strong>Manage funds <span aria-hidden="true">→</span></strong><small>Set up designated funds and offerings.</small></button>
+              <button type="button" data-gv-shortcut="exports"><strong>Monthly Giving Export <span aria-hidden="true">→</span></strong><small>Download gifts for your books.</small></button>
             </div>
           </div>
           <div class="pdx-giving-share">
@@ -1946,7 +1947,7 @@ Generate Monthly Financial Report
 <script src="/parish/features/koinonia/prayers.js?v=d81365565bca034f"></script>
 <script src="/parish/features/koinonia/media.js?v=239eeeeaeea363d1"></script>
 <script src="/parish/features/koinonia.js?v=5f5d31d4dc5ff792"></script>
-<script src="/parish/features/onboarding.js?v=911a96ca93008912"></script>
+<script src="/parish/features/onboarding.js?v=ba6dba826e1649c0"></script>
 <script src="/parish/features/campaigns/website-embed.js?v=0c8bcf3af3b84659"></script>
 <script src="/parish/features/campaigns.js?v=c3c1cf2e54ddd9c3"></script>
 <script src="/parish/features/stewardship/reports.js?v=4b361c1bf0175d0f"></script>
@@ -1969,7 +1970,7 @@ Generate Monthly Financial Report
 <script src="/parish/features/giving/reconciliation-reports.js?v=33c331f038679b4d"></script>
 <script src="/parish/features/giving/reconciliation.js?v=9e612d00025d704d"></script>
 <script src="/parish/features/giving/recurring.js?v=56b68ececf1f6027"></script>
-<script src="/parish/features/giving/sharing.js?v=933a03302a3f37df"></script>
+<script src="/parish/features/giving/sharing.js?v=1d7fab9e72a7167b"></script>
 <script src="/parish/features/giving/embed-theme.js?v=bc431b0c4c7afa7c"></script>
 <script src="/parish/features/giving/statements.js?v=97cea8d162ff6e7d"></script>
 <script src="/parish/features/giving/transfers.js?v=c4c120c8886b8769"></script>
@@ -1977,12 +1978,12 @@ Generate Monthly Financial Report
 <script src="/parish/features/giving.js?v=47a087c782872d35"></script>
 <script src="/parish/features/this-week.js?v=7c7fe4e349ed30eb"></script>
 <script src="/parish/diagnostics.js?v=dac605ace7b48aa8"></script>
-<script src="/parish/dashboard-runtime.js?v=20bd7badf02bdb4c"></script>
-<script src="/parish/app-subscriptions-and-settlement.js?v=a99b1d28edbd0bb1"></script>
+<script src="/parish/dashboard-runtime.js?v=ed989df07bc4773e"></script>
+<script src="/parish/app-subscriptions-and-settlement.js?v=41f09303aa27053b"></script>
 <script src="/parish/settings-autosave.js?v=d92237959d86033f"></script>
 <script src="/parish/overview-tasks.js?v=3b5de1ddd0f3db43"></script>
-<script src="/parish/app.js?v=6695566435676449"></script>
+<script src="/parish/app.js?v=8495a516ade425d4"></script>
 <script src="/parish/stewardship-sections.js?v=2"></script>
-<script src="/parish/givers-sections.js"></script>
+<script src="/parish/givers-sections.js?v=f95de08b78577ff5"></script>
 </body>
 </html>

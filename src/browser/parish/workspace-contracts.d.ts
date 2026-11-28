@@ -131,7 +131,7 @@ interface ParishCommerceOrder {
 declare let dashboardLoadPromise: Promise<void> | null;
 declare let parishFeatureRequests: Record<string, unknown>[];
 declare function refreshSubscriptionStatus(options: { quiet: boolean }): Promise<unknown>;
-declare function refreshStripeStatus(options: { quiet: boolean }): Promise<unknown>;
+declare function refreshStripeStatus(options: { quiet: boolean; force?: boolean }): Promise<unknown>;
 declare function saveSession(): void;
 declare function renderDashboard(): void;
 type ParishDashboardSection =

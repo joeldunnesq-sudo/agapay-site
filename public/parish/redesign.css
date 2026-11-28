@@ -2991,7 +2991,7 @@ textarea {
 .pdx-giving-shortcuts h2, .pdx-giving-share .pdx-hero-qr-label {
   margin:0; color:var(--ink); font:650 21px/1.15 var(--serif); letter-spacing:normal; text-transform:none;
 }
-.pdx-giving-shortcut-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:13px; }
+.pdx-giving-shortcut-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:13px; }
 .pdx-giving-shortcut-grid button {
   min-height:76px; padding:10px; border:1px solid #e9dfca; border-radius:10px; background:#faf5e9;
   color:var(--ink); font:inherit; text-align:left; cursor:pointer;
@@ -3012,6 +3012,19 @@ textarea {
 .pdx-giving-share .pdx-hero-qr-hint a { text-decoration:underline; text-underline-offset:2px; }
 .pdx-giving-share-more { font:600 12px/1.5 var(--sans); }
 .pdx-giving-share-more summary { cursor:pointer; }
+.parish-giving-live {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px 24px;
+  margin-bottom:16px; padding:16px 20px; border:1px solid #cbdac7; border-radius:16px; background:#f3f7ee;
+}
+.parish-giving-live-message { display:flex; align-items:center; gap:12px; }
+.parish-giving-live-check {
+  display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:50%;
+  background:#e0ebdb; color:#28583c; font:700 21px var(--sans);
+}
+.parish-giving-live h2 { margin:0; color:var(--ink); font:650 23px/1.15 var(--serif); }
+.parish-giving-live p { margin:4px 0 0; color:#415747; font-size:13px; line-height:1.4; }
+.parish-giving-live-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.parish-giving-live-actions .btn { min-height:40px; justify-content:center; text-decoration:none; }
 .give-dashboard .pdx-sub-body { grid-template-columns:1fr; }
 .give-dashboard .pdx-sub-modules { display:none; }
 .pdx-status-strip:has(#overviewCampaignsTile[hidden]) { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -3045,6 +3058,8 @@ textarea {
   #pdxHero .pdx-hero-figure { gap:14px; }
   #pdxHero .pdx-hero-total { font-size:clamp(34px, 12vw, 48px); }
   .pdx-giving-shortcuts { padding:13px; }
+  .parish-giving-live { padding:14px; }
+  .parish-giving-live-actions .btn { min-height:44px; }
   .pdx-giving-shortcut-grid button { padding:8px; }
   .pdx-giving-shortcut-grid strong { font-size:12px; }
   .pdx-giving-shortcut-grid small { font-size:11px; }

@@ -172,9 +172,7 @@ function onboardingSignoffMarkup(workflow: ParishOnboardingWorkflow) {
 function renderSimpleParishSetupWizard(workflow: ParishOnboardingWorkflow) {
   const pane = document.getElementById('setupWizardPane') as HTMLElement;
   if (!pane) return;
-  const live = workflow.state === 'LIVE';
   const stripeVerificationPending = workflow.stripe?.verificationPending === true;
-  const givingUrl = workflow.summary?.givingUrl || `/give/${encodeURIComponent(currentParish!.parishId || '')}`;
   const stages = workflow.parishStages || [
     { key: 'access', title: 'Accept access', detail: 'Create your personal password.', passed: true },
     {
@@ -187,7 +185,7 @@ function renderSimpleParishSetupWizard(workflow: ParishOnboardingWorkflow) {
       key: 'launch',
       title: 'Review and launch',
       detail: 'Confirm the parish details and approve launch.',
-      passed: live,
+      passed: false,
     },
   ];
   const stageMarkup = stages
@@ -207,22 +205,20 @@ function renderSimpleParishSetupWizard(workflow: ParishOnboardingWorkflow) {
     : blockerKeys.has('givingHidden')
       ? 'AGAPAY needs to prepare the giving page for a fresh launch approval.'
       : 'AGAPAY is completing parish verification and preparing your launch review.';
-  const action = live
-    ? `<div class="onboarding-live-mark" aria-hidden="true">&#10003;</div><strong>Giving is live</strong><p class="setup-copy setup-action-copy">Open your giving page, then share the link or download your QR code for the parish bulletin.</p><a class="btn btn-gold onboarding-link-button" href="${escapeHtml(givingUrl)}" target="_blank" rel="noopener">Open giving page</a><button class="btn btn-ghost" type="button" onclick="copyGivingLink()">Copy giving link</button><button class="btn btn-ghost" type="button" onclick="downloadQrPng()">Download giving QR code</button>`
-    : workflow.canGoLive
-      ? `<strong>Review and launch</strong><p class="setup-copy setup-action-copy">Everything is ready. The treasurer reviews the parish details once and approves giving.</p><button class="btn btn-gold" type="button" onclick="document.getElementById('treasurerSignoff')?.scrollIntoView({behavior:'smooth',block:'start'})">Review and launch</button>`
-      : blockerKeys.has('credential') && currentParish?.parishDashboardTokenTemporary === true
-        ? '<strong>Set your permanent dashboard password</strong><p class="setup-copy setup-action-copy">Your parish is still using its temporary invitation password. Set a permanent password before reviewing and launching giving. Your authenticator stays connected.</p><button class="btn btn-gold" type="button" onclick="window.ParishSettings.showPasswordPrompt()">Set permanent password</button>'
-        : needsPlan
-          ? `<strong>Choose your AGAPAY plan</strong><p class="setup-copy setup-action-copy">Confirm your plan and start the free 30-day demo if eligible. No card is required for the demo. Then connect Stripe for donations.</p><button class="btn btn-gold" type="button" onclick="switchTab('settings');selectParishSettings('billing')">Choose plan</button>`
-          : needsStripe
-            ? stripeVerificationPending
-              ? `<strong>Stripe setup is complete</strong><p class="setup-copy setup-action-copy">Verification is pending. Stripe is reviewing the submitted information before enabling payments and payouts. No additional information is currently due.</p><button class="btn btn-gold" type="button" onclick="refreshStripeStatus({force:true})">Check Stripe status</button>`
-              : `<strong>${workflow.stripe?.connected ? 'Finish connecting Stripe' : 'Connect the parish Stripe account'}</strong><p class="setup-copy setup-action-copy">Stripe securely collects the parish and payout-bank details. AGAPAY never sees the full bank account number.</p>${workflow.stripe?.connected ? '<button class="btn btn-gold" type="button" onclick="refreshStripeStatus({force:true})">Check Stripe status</button><button class="btn btn-gold" type="button" onclick="startStripeOnboarding(this)">Continue Stripe setup</button>' : '<button class="btn btn-gold" type="button" onclick="startStripeOnboarding(this)">Connect Stripe</button>'}`
-            : needsGivingReview
-              ? `<strong>Review the giving setup</strong><p class="setup-copy setup-action-copy">A short wizard will show only the giving choices included with ${escapeHtml(currentParish!.subscriptionTierLabel || 'your plan')}.</p>${workflow.accountingSetupRequired ? '<p class="setup-copy setup-action-copy">Your plan includes Accounting. Complete Accounting setup first, then return here to review and save giving setup so the General Operating Fund is linked to your books.</p><button class="btn btn-gold" type="button" onclick="switchTab(\'accounting\')">Open Accounting setup</button>' : ''}<button class="btn btn-gold" type="button" onclick="openGivingSetupWizard()">Review giving setup</button>`
-              : `<strong>Next step: ${blockerKeys.has('credential') ? 'secure parish access' : 'AGAPAY review'}</strong><p class="setup-copy setup-action-copy">${escapeHtml(waiting)}</p><a href="mailto:onboarding@agapay.app">Contact onboarding support</a><button class="btn btn-ghost" type="button" onclick="loadDashboard()">Check for updates</button>`;
-  pane.innerHTML = `<div class="setup-wizard-card deterministic-onboarding parish-simple-setup"><div class="setup-wizard-body"><div><div class="onboarding-kicker">Parish setup</div><div class="setup-title">Three steps to start giving</div><p class="setup-copy">${live ? 'Launch is complete.' : 'AGAPAY handles the internal checks. Your parish only completes the three steps below.'}</p><div class="parish-setup-stages">${stageMarkup}</div></div><div class="setup-action-panel">${action}${workflow.updatedAt ? `<p class="setup-copy">Last updated ${escapeHtml(new Date(workflow.updatedAt).toLocaleString())}</p>` : ''}<div class="setup-link-box" id="setupLinkBox"><a id="setupActionLink" href="#" target="_blank" rel="noopener">Open Stripe setup</a><p id="setupLinkHelp"></p></div></div></div>${workflow.canGoLive ? onboardingSignoffMarkup(workflow) : ''}</div>`;
+  const action = workflow.canGoLive
+    ? `<strong>Review and launch</strong><p class="setup-copy setup-action-copy">Everything is ready. The treasurer reviews the parish details once and approves giving.</p><button class="btn btn-gold" type="button" onclick="document.getElementById('treasurerSignoff')?.scrollIntoView({behavior:'smooth',block:'start'})">Review and launch</button>`
+    : blockerKeys.has('credential') && currentParish?.parishDashboardTokenTemporary === true
+      ? '<strong>Set your permanent dashboard password</strong><p class="setup-copy setup-action-copy">Your parish is still using its temporary invitation password. Set a permanent password before reviewing and launching giving. Your authenticator stays connected.</p><button class="btn btn-gold" type="button" onclick="window.ParishSettings.showPasswordPrompt()">Set permanent password</button>'
+      : needsPlan
+        ? `<strong>Choose your AGAPAY plan</strong><p class="setup-copy setup-action-copy">Confirm your plan and start the free 30-day demo if eligible. No card is required for the demo. Then connect Stripe for donations.</p><button class="btn btn-gold" type="button" onclick="openParishPlanPicker()">Choose plan</button>`
+        : needsStripe
+          ? stripeVerificationPending
+            ? `<strong>Stripe setup is complete</strong><p class="setup-copy setup-action-copy">Verification is pending. Stripe is reviewing the submitted information before enabling payments and payouts. No additional information is currently due.</p><button class="btn btn-gold" type="button" onclick="refreshStripeStatus({force:true})">Check Stripe status</button>`
+            : `<strong>${workflow.stripe?.connected ? 'Finish connecting Stripe' : 'Connect the parish Stripe account'}</strong><p class="setup-copy setup-action-copy">Stripe securely collects the parish and payout-bank details. AGAPAY never sees the full bank account number.</p>${workflow.stripe?.connected ? '<button class="btn btn-gold" type="button" onclick="refreshStripeStatus({force:true})">Check Stripe status</button><button class="btn btn-gold" type="button" onclick="startStripeOnboarding(this)">Continue Stripe setup</button>' : '<button class="btn btn-gold" type="button" onclick="startStripeOnboarding(this)">Connect Stripe</button>'}`
+          : needsGivingReview
+            ? `<strong>Review the giving setup</strong><p class="setup-copy setup-action-copy">A short wizard will show only the giving choices included with ${escapeHtml(currentParish!.subscriptionTierLabel || 'your plan')}.</p>${workflow.accountingSetupRequired ? '<p class="setup-copy setup-action-copy">Your plan includes Accounting. Complete Accounting setup first, then return here to review and save giving setup so the General Operating Fund is linked to your books.</p><button class="btn btn-gold" type="button" onclick="switchTab(\'accounting\')">Open Accounting setup</button>' : ''}<button class="btn btn-gold" type="button" onclick="openGivingSetupWizard()">Review giving setup</button>`
+            : `<strong>Next step: ${blockerKeys.has('credential') ? 'secure parish access' : 'AGAPAY review'}</strong><p class="setup-copy setup-action-copy">${escapeHtml(waiting)}</p><a href="mailto:onboarding@agapay.app">Contact onboarding support</a><button class="btn btn-ghost" type="button" onclick="loadDashboard()">Check for updates</button>`;
+  pane.innerHTML = `<div class="setup-wizard-card deterministic-onboarding parish-simple-setup"><div class="setup-wizard-body"><div><div class="onboarding-kicker">Parish setup</div><div class="setup-title">Three steps to start giving</div><p class="setup-copy">AGAPAY handles the internal checks. Your parish only completes the three steps below.</p><div class="parish-setup-stages">${stageMarkup}</div></div><div class="setup-action-panel">${action}${workflow.updatedAt ? `<p class="setup-copy">Last updated ${escapeHtml(new Date(workflow.updatedAt).toLocaleString())}</p>` : ''}<div class="setup-link-box" id="setupLinkBox"><a id="setupActionLink" href="#" target="_blank" rel="noopener">Open Stripe setup</a><p id="setupLinkHelp"></p></div></div></div>${workflow.canGoLive ? onboardingSignoffMarkup(workflow) : ''}</div>`;
 }
 
 function renderDeterministicOnboardingWizard(workflow: ParishOnboardingWorkflow) {
@@ -698,6 +694,7 @@ async function submitTreasurerGoLive(button: HTMLButtonElement) {
     if (data.parish) currentParish = { ...currentParish!, ...data.parish };
     if (data.onboarding) currentParish!.onboarding = data.onboarding;
     renderDashboard();
+    document.getElementById('parishGivingLiveTitle')?.focus();
     setStatus('Treasurer signoff recorded. The parish giving page is live.', 'success');
   } catch (err) {
     if (errorEl) errorEl.textContent = (err as Error).message;
@@ -706,6 +703,22 @@ async function submitTreasurerGoLive(button: HTMLButtonElement) {
     button.textContent = 'Go Live';
   }
 }
+
+function liveGivingShareMarkup(workflow: ParishOnboardingWorkflow) {
+  const givingUrl = workflow.summary?.givingUrl || `/give/${encodeURIComponent(currentParish!.parishId || '')}`;
+  return `<section class="parish-giving-live" aria-labelledby="parishGivingLiveTitle">
+    <div class="parish-giving-live-message">
+      <span class="parish-giving-live-check" aria-hidden="true">&#10003;</span>
+      <div><h2 id="parishGivingLiveTitle" tabindex="-1">Giving is live</h2><p>Share your parish link or add the QR code to your bulletin.</p></div>
+    </div>
+    <div class="parish-giving-live-actions">
+      <button class="btn btn-gold" type="button" onclick="copyGivingLink(dedicatedGivingUrl())">Copy giving link</button>
+      <a class="btn btn-ghost" href="${escapeHtml(givingUrl)}" target="_blank" rel="noopener">Open giving page</a>
+      <button class="btn btn-ghost" type="button" onclick="downloadQrPng()">Download QR code</button>
+    </div>
+  </section>`;
+}
+
 function renderOnboardingSetup() {
   const pane = document.getElementById('setupWizardPane') as HTMLElement;
   if (!pane || !currentParish) return;
@@ -716,9 +729,11 @@ function renderOnboardingSetup() {
         String(currentParish!.subscriptionStatus || '').toLowerCase() === 'active' &&
         credentialStep &&
         !credentialStep.passed;
-      pane.innerHTML = paidTreasurerAccessNeeded
-        ? `<div class="setup-wizard-card"><div class="setup-wizard-body"><div><div class="onboarding-kicker">Paid account security</div><div class="setup-title">Treasurer access needs one final step</div><p class="setup-copy">Your giving page remains live. We sent the treasurer an individual access link now that the parish subscription is paid.</p></div><div class="setup-action-panel"><strong>Check the treasurer email</strong><p class="setup-copy setup-action-copy">The treasurer creates a personal password once. Trial setup and Go Live never require this second login.</p></div></div></div>`
-        : '';
+      pane.innerHTML =
+        liveGivingShareMarkup(currentParish!.onboarding) +
+        (paidTreasurerAccessNeeded
+          ? `<div class="setup-wizard-card"><div class="setup-wizard-body"><div><div class="onboarding-kicker">Paid account security</div><div class="setup-title">Treasurer access needs one final step</div><p class="setup-copy">Your giving page remains live. We sent the treasurer an individual access link now that the parish subscription is paid.</p></div><div class="setup-action-panel"><strong>Check the treasurer email</strong><p class="setup-copy setup-action-copy">The treasurer creates a personal password once. Trial setup and Go Live never require this second login.</p></div></div></div>`
+          : '');
       return;
     }
     renderDeterministicOnboardingWizard(currentParish!.onboarding);
