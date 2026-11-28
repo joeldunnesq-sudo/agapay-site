@@ -1,19 +1,23 @@
 'use strict';
 
-// Parish dashboard Directory feature.
-// Loaded before app.js so existing inline dashboard actions keep their global names.
-
 function directoryAdminApi(path: string = '') {
   if (!currentParish?.parishId) return '';
   return '/api/parish/dashboard/' + encodeURIComponent(currentParish.parishId) + '/directory/admin' + path;
 }
 
-function openDirectoryImport() {
-  window.DirectoryImport.open({
-    api: directoryAdminApi,
-    headers: authHeaders,
-    onChange: () => loadDirectoryAdminTab(true),
-  });
+async function openDirectoryImport() {
+  const parishId = currentParish?.parishId;
+  try {
+    await window.ParishFeatureRegistry.loadAssets('parish-directory-import-assets');
+    if (!parishId || currentParish?.parishId !== parishId || activeTab !== 'directory') return;
+    await window.DirectoryImport.open({
+      api: directoryAdminApi,
+      headers: authHeaders,
+      onChange: () => loadDirectoryAdminTab(true),
+    });
+  } catch {
+    setStatus('Directory Import could not open. Select Import directory to try again.', 'error');
+  }
 }
 
 async function loadDirectoryAdminTab(force: boolean = false) {
@@ -1096,10 +1100,8 @@ async function downloadDirectoryAdminExport(path: string) {
   try {
     const res = await fetch(directoryAdminApi(path), { headers: authHeaders() });
     if (!res.ok) throw new Error('Export is unavailable.');
-    const blob = await res.blob();
-    const disposition = res.headers.get('Content-Disposition') || '';
-    const match = disposition.match(/filename="([^"]+)"/);
-    downloadBlob(match?.[1] || 'directory-export.csv', blob);
+    const filename = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1];
+    downloadBlob(filename || 'directory-export.csv', await res.blob());
   } catch (err) {
     alert((err as Error).message || 'Unable to download this export.');
   }

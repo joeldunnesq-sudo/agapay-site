@@ -33,12 +33,11 @@ const checks = [
   [
     'Commerce overview is the active default product tab',
     dashboard.includes('class="commerce-product-tab is-active"') &&
-      dashboard.includes('data-commerce-product="overview" onclick="switchCommerceProduct(\'overview\')"'),
+      dashboard.includes('data-commerce-product="overview"'),
   ],
   [
     'Bookstore is a separate selectable Commerce product',
-    dashboard.includes('data-commerce-product="bookstore" onclick="switchCommerceProduct(\'bookstore\')"') &&
-      dashboard.includes('id="commerceBookstorePanel"'),
+    dashboard.includes('data-commerce-product="bookstore"') && dashboard.includes('id="commerceBookstorePanel"'),
   ],
   [
     'Commerce route selects the Parish overview or Stewardship Bookstore from entitlements',
@@ -67,7 +66,8 @@ const checks = [
   [
     'Commerce overview supports shared reporting ranges',
     ['30d', '90d', 'ytd', 'all'].every((range) => dashboard.includes(`data-commerce-range="${range}"`)) &&
-      app.includes('function setCommerceOverviewRange(range)'),
+      app.includes('setCommerceOverviewRange(control.dataset.commerceRange)') &&
+      !/onclick="(?:switchCommerceProduct|setCommerceOverviewRange|refreshCommerceOverview)\(/.test(dashboard),
   ],
   [
     'future Commerce products have reserved horizontal tabs',
@@ -80,14 +80,14 @@ const checks = [
   ],
   [
     'Events is a live parish-admin workspace with its own creation flow',
-    dashboard.includes('data-commerce-product="events" onclick="switchCommerceProduct(\'events\')"') &&
+    dashboard.includes('data-commerce-product="events"') &&
       dashboard.includes('id="commerceEventsPanel"') &&
       dashboard.includes("loadEventsOversightPanel('event', true)") &&
       app.includes("submitParishCommerceOffering(event,'${kind}')"),
   ],
   [
     'Meals is a separate live parish-admin workspace over the shared Events commerce API',
-    dashboard.includes('data-commerce-product="meals" onclick="switchCommerceProduct(\'meals\')"') &&
+    dashboard.includes('data-commerce-product="meals"') &&
       dashboard.includes('id="commerceMealsPanel"') &&
       dashboard.includes("loadEventsOversightPanel('meal', true)") &&
       app.includes(`new Set(['overview', 'bookstore', 'events', 'meals'])`) &&

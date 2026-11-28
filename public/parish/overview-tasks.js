@@ -1,6 +1,6 @@
 'use strict';
 
-/* global currentParish, moduleIncluded, authHeaders, isOverdue, escapeAttr, escapeHtml, sacramentsDashboardTab:writable, switchTab, activeTab, setParishPrayerFilter, setKoinoniaStudioView, switchCommerceProduct, setBookstoreOrderAttention, accountingReconciliationView:writable, openAccountingHomeTask, accountingOverviewBillFilter:writable, accountingPayablesView:writable, directoryQueueFocusRequested:writable, directoryAdminApi, switchDirectoryAdminTab */
+/* global currentParish, moduleIncluded, authHeaders, isOverdue, escapeAttr, escapeHtml, sacramentsDashboardTab:writable, switchTab, activeTab, setParishPrayerFilter, setKoinoniaStudioView, setBookstoreOrderAttention, accountingReconciliationView:writable, openAccountingHomeTask, accountingOverviewBillFilter:writable, accountingPayablesView:writable, directoryQueueFocusRequested:writable, directoryAdminApi, switchDirectoryAdminTab */
 
 // Each summary uses the destination feature's existing access checks.
 let parishOverviewTasksRequest = 0;
@@ -145,13 +145,15 @@ async function openParishOverviewTask(action) {
     if (activeTab !== 'sacraments') return;
     document.querySelector('[data-sac-tab="requests"]')?.focus();
   } else if (action === 'prayers') {
-    switchTab('communications');
+    await switchTab('communications');
+    if (activeTab !== 'communications') return;
     setParishPrayerFilter('review', document.querySelector('[data-prayer-admin-filter="review"]'));
     setKoinoniaStudioView('prayers');
     document.querySelector('[data-prayer-admin-filter="review"]')?.focus();
   } else if (action === 'ready' || action === 'inventory') {
-    switchTab('bookstore');
-    switchCommerceProduct('bookstore', false);
+    await switchTab('bookstore');
+    if (activeTab !== 'bookstore') return;
+    window.ParishFeatureRegistry?.get('commerce')?.selectProduct('bookstore', false);
     await setBookstoreOrderAttention(action);
     if (activeTab === 'bookstore') document.getElementById('bookstoreSalesPanel')?.focus();
   } else if (['approvals', 'overdue', 'banking'].includes(action)) {

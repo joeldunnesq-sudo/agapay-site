@@ -275,6 +275,7 @@ const sources = Object.fromEntries(
     'public/parish/dashboard.html',
     'public/parish/app.js',
     'public/parish/style.css',
+    'public/parish/koinonia.css',
     'public/myagapay/parish-life.html',
     'public/myagapay/parish-life.js',
     'public/myagapay/media.html',
@@ -407,19 +408,19 @@ assert.match(
   'the pin control must keep its checkbox directly beside its text'
 );
 assert.match(
-  sources['public/parish/style.css'],
+  sources['public/parish/koinonia.css'],
   /\.koinonia-studio\s*\{\s*font-family:var\(--sans\)/,
   "Koinonia body typography must inherit the dashboard's sans family"
 );
 assert.match(
-  sources['public/parish/style.css'],
+  sources['public/parish/koinonia.css'],
   /\.communications-admin-header\.koinonia-studio-hero h1[^}]*var\(--serif\)/,
   "Koinonia headings must use the dashboard's serif family"
 );
 assert.doesNotMatch(
-  sources['public/parish/style.css'].slice(
-    sources['public/parish/style.css'].indexOf('.koinonia-studio-hero'),
-    sources['public/parish/style.css'].indexOf('@media (max-width:1120px)')
+  sources['public/parish/koinonia.css'].slice(
+    sources['public/parish/koinonia.css'].indexOf('.koinonia-studio-hero'),
+    sources['public/parish/koinonia.css'].indexOf('@media (max-width:1120px)')
   ),
   /Georgia|Inter|Arial/,
   'Koinonia must not hardcode typography outside the shared site tokens'

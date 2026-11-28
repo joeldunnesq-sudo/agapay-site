@@ -6,10 +6,18 @@ interface ParishFeatureDefinition {
 interface ParishRegisteredFeature extends ParishFeatureDefinition {
   readonly id: string;
 }
+interface ParishCommerceFeature extends ParishRegisteredFeature {
+  selectProduct(product: string, focus?: boolean): void;
+  syncProductAccess(): void;
+  renderOverview(): void;
+}
 interface ParishFeatureRegistryApi {
   register(id: string, definition: ParishFeatureDefinition): Readonly<ParishRegisteredFeature>;
+  get(id: 'commerce'): Readonly<ParishCommerceFeature> | null;
   get(id: unknown): Readonly<ParishRegisteredFeature> | null;
   list(): Readonly<ParishRegisteredFeature>[];
+  loadAssets(id: string): Promise<void>;
+  prepareTab(tab: string): Promise<boolean> | null;
 }
 interface ParishDiagnosticEntry {
   operation: string;
@@ -32,7 +40,6 @@ interface ParishMfaResult extends Record<string, unknown> {
 }
 interface Window {
   ParishFeatureRegistry: ParishFeatureRegistryApi;
-  ParishDashboardFeatures?: Record<string, Readonly<ParishRegisteredFeature>>;
   AgapayDiagnostics: { report(error: unknown, operation: unknown): string; recent(): ParishDiagnosticEntry[] };
   AgapayMfa: {
     installFetchStepUp(): void;

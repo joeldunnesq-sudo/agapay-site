@@ -247,9 +247,82 @@ function accountingEmpty(title: unknown, copy: unknown) {
   return `<div class="acct-empty"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(copy)}</span></div>`;
 }
 
+// Giving uses the same fund restriction labels before Accounting is opened.
+function restrictionLabel(value: string) {
+  return (
+    {
+      unrestricted: 'Unrestricted',
+      board_designated: 'Board designated',
+      donor_restricted_temporary: 'Donor restricted · temporary',
+      donor_restricted_permanent: 'Donor restricted · permanent',
+    }[value] || value
+  );
+}
+
+let accountingWorkspaceReady: Promise<void> | undefined;
+let accountingWorkspaceLoadRequest = 0;
+
+async function loadParishAccounting(force = false) {
+  const pane = document.getElementById('accountingPane');
+  const parishId = currentParish?.parishId;
+  if (!pane || !parishId) return;
+  const request = ++accountingWorkspaceLoadRequest;
+  const isCurrent = () =>
+    request === accountingWorkspaceLoadRequest && activeTab === 'accounting' && currentParish?.parishId === parishId;
+  if (!accountingWorkspaceReady) {
+    pane.innerHTML = '<p class="sw-tool-loading" role="status">Loading Accounting…</p>';
+    accountingWorkspaceReady = window.ParishFeatureRegistry.loadAssets('parish-accounting-workspace-assets')
+      .then(() => {
+        pane
+          .closest('.acct-suite-shell')
+          ?.querySelectorAll<HTMLElement>('.acct-suite-rail, .acct-experience-toggle, .acct-overview-section-nav')
+          .forEach((control) => {
+            control.inert = false;
+          });
+      })
+      .catch((error: unknown) => {
+        accountingWorkspaceReady = undefined;
+        throw error;
+      });
+  }
+  try {
+    await accountingWorkspaceReady;
+  } catch {
+    if (isCurrent())
+      pane.innerHTML =
+        accountingEmpty('Accounting could not open', 'Try loading the workspace again.') +
+        '<button type="button" class="acct-primary" onclick="loadParishAccounting(true)">Try again</button>';
+    return;
+  }
+  if (isCurrent()) await loadAccountingTab(force);
+}
+
+function loadAccountingAssetTools() {
+  return window.ParishFeatureRegistry.loadAssets('parish-accounting-fixed-asset-tools');
+}
+
+let accountingMigrationOpening = false;
+
+async function openAccountingMigration() {
+  if (accountingMigrationOpening) return;
+  const parishId = currentParish?.parishId;
+  const view = accountingView;
+  accountingMigrationOpening = true;
+  try {
+    if (typeof openAccountingMigrationWizard !== 'function')
+      await window.ParishFeatureRegistry.loadAssets('parish-accounting-migration-tools');
+    if (currentParish?.parishId === parishId && accountingView === view && activeTab === 'accounting')
+      await openAccountingMigrationWizard();
+  } catch {
+    setStatus('The migration wizard could not open. Try opening it again.', 'error');
+  } finally {
+    accountingMigrationOpening = false;
+  }
+}
+
 window.ParishFeatureRegistry.register('accounting', {
-  load: loadAccountingTab,
-  refresh: () => loadAccountingTab(true),
+  load: (force) => loadParishAccounting(force === true),
+  refresh: () => loadParishAccounting(true),
   activate: async () => {
     if (!currentParish?.accountingAvailable) return;
     const status = await accountingActivationStatus().catch(() => null);

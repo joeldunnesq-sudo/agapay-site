@@ -199,6 +199,7 @@ function renderAccountingReadiness(
 }
 
 let accountingHomeTask = '';
+let accountingViewRequest = 0;
 let accountingHomeTrigger = '';
 let accountingSelectedWorkspace = '';
 
@@ -286,7 +287,11 @@ const ACCOUNTING_WORKSPACES = {
         "setAccountingView('council')",
         'council',
       ],
-      ['Departments & projects', 'Review activity and prepare council report packages.', 'openAccountingReadiness()'],
+      [
+        'Departments & projects',
+        'Review activity and prepare council report packages.',
+        'openParishAccountingReadiness()',
+      ],
       ['Budgets', 'Review budget versions, approvals, and variances.', "setAccountingView('budgets')", 'budgets'],
     ],
   },
@@ -400,6 +405,7 @@ async function openAccountingHomeTask(view: string, trigger?: string) {
   const onHome =
     accountingExperienceMode === 'treasurer' && (accountingView === 'overview' || Boolean(accountingHomeTask));
   const pending = setAccountingView(view, onHome);
+  if (view === 'assets' && typeof loadAccountingAssets !== 'function') await pending;
   const heading = document.getElementById('accountingHomeTaskTitle');
   if (heading && !heading.parentElement?.hidden) heading.focus();
   await pending;
@@ -735,13 +741,27 @@ function applyAccountingRegisterDefaultFund(accountSelect: HTMLSelectElement) {
   if (defaultFundId && fundSelect) fundSelect.value = defaultFundId;
 }
 
-function setAccountingView(view: string, onHome = false) {
+function setAccountingView(view: string, onHome = false): void | Promise<void> {
+  const request = ++accountingViewRequest;
   if (view !== 'payables') accountingOverviewBillFilter = '';
   if (accountingPreviewOnly()) {
     renderAccountingPaywall();
     return;
   }
   if (document.getElementById('accountingPane')?.dataset.loaded !== 'true') return;
+  if (view === 'assets' && typeof loadAccountingAssets !== 'function') {
+    const parishId = currentParish?.parishId;
+    const isCurrent = () =>
+      request === accountingViewRequest && activeTab === 'accounting' && currentParish?.parishId === parishId;
+    return loadAccountingAssetTools().then(
+      () => {
+        if (isCurrent()) return setAccountingView(view, onHome);
+      },
+      () => {
+        if (isCurrent()) setStatus('Fixed assets could not open. Try opening them again.', 'error');
+      }
+    );
+  }
   const previousView = accountingView;
   if (view === 'close') {
     if (previousView !== 'close' && !accountingCloseTaskCode) accountingCloseDetail = null;
@@ -830,7 +850,7 @@ async function loadAccountingTab(force = false) {
     accountingView = 'overview';
     syncAccountingHomeTask();
     accountingWorkspaceParishId = currentParish.parishId;
-    resetAccountingAssets();
+    if (typeof resetAccountingAssets === 'function') resetAccountingAssets();
     accountingReportView = 'library';
     accountingCustomReport = null;
     accountingReportDateRange = null;

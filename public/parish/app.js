@@ -54,6 +54,12 @@ function switchTab(tab, recordHistory = true) {
     setStatus('That dashboard section is unavailable. Your current page was left open.', 'error');
     return;
   }
+  const styles = window.ParishFeatureRegistry?.prepareTab(tab);
+  if (styles)
+    return styles.then(
+      (selected) => selected && switchTab(tab, recordHistory),
+      () => setStatus('This section could not load. Select it again to retry.', 'error')
+    );
   document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
   document.querySelectorAll('.sidebar-nav-item, .mobile-tab-link').forEach((n) => n.classList.remove('active'));
   const nav = document.getElementById('nav-' + tab);

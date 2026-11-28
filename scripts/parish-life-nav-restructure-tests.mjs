@@ -102,13 +102,14 @@ const [landing, landingScript, shell, donorApp, calendar, feed, groups, teaching
         : readFile(new URL(`../public/myagapay/${file}`, import.meta.url), 'utf8')
   )
 );
-const [parishDashboard, parishDashboardApp, parishDashboardStyles] = await Promise.all(
-  ['dashboard.html', 'app.js', 'style.css'].map((file) =>
+const [parishDashboard, parishDashboardApp, parishShellStyles, parishLifeStyles] = await Promise.all(
+  ['dashboard.html', 'app.js', 'style.css', 'koinonia.css'].map((file) =>
     file === 'app.js'
       ? readParishDashboardSource()
       : readFile(new URL(`../public/parish/${file}`, import.meta.url), 'utf8')
   )
 );
+const parishDashboardStyles = [parishShellStyles, parishLifeStyles].join('\n');
 const donorStyles = await readFile(new URL('../public/donor/style.css', import.meta.url), 'utf8');
 const readingRowsStart = donorApp.indexOf('function liturgicalReadingRows');
 const readingRowsEnd = donorApp.indexOf('function renderDonorTodayInChurch', readingRowsStart);

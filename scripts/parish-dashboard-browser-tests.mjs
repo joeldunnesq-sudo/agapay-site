@@ -34,6 +34,177 @@ async function scenario(name, response, run, apiResponses) {
 }
 
 try {
+  for (const width of [1440, 393]) {
+    let importPosts = 0;
+    const row = { rowNumber: 1, name: 'Alex Example', status: 'imported', emailStatus: 'not_requested' };
+    const batch = {
+      id: 'fixture-batch',
+      filename: 'directory.csv',
+      hasPending: false,
+      rows: [row],
+      summary: { imported: 1, ready: 0, skipped: 0, invalid: 0, sent: 0, failed: 0, uncertain: 0 },
+    };
+    await scenario(
+      `Directory Import loads on demand, retries once, and completes a CSV import at ${width}px`,
+      () => ({
+        parish: {
+          ...parish,
+          subscriptionTier: 'parish',
+          entitlements: { modules: { directory: { included: true, enabled: true } } },
+        },
+      }),
+      async ({ page, open }) => {
+        await page.setViewportSize({ width, height: 900 });
+        const requests = [];
+        let scriptAttempts = 0;
+        let stylesheetAttempts = 0;
+        page.on('request', (request) => requests.push(new URL(request.url()).pathname));
+        await page.route('**/parish/directory-import.js?*', (route) =>
+          ++scriptAttempts === 1 ? route.abort('failed') : route.fallback()
+        );
+        await page.route('**/parish/directory.css?*', (route) =>
+          ++stylesheetAttempts === 1 ? route.abort('failed') : route.fallback()
+        );
+        await open();
+        await ready(page);
+        assert.ok(
+          !requests.some((path) => path.startsWith('/parish/features/accounting/') && !path.endsWith('/activation.js'))
+        );
+        assert.equal(stylesheetAttempts, 0, 'Giving does not download the Directory stylesheet');
+        await page.evaluate(() => window.switchTab('directory'));
+        await page.getByText('This section could not load. Select it again to retry.').waitFor();
+        assert.ok(await page.locator('#tab-giving').evaluate((panel) => panel.classList.contains('active')));
+        await page.evaluate(() => window.switchTab('directory'));
+        assert.equal(stylesheetAttempts, 2);
+        const button = page.getByRole('button', { name: 'Import directory', exact: true }).first();
+        await button.waitFor();
+        assert.ok(!requests.some((path) => path.startsWith('/parish/directory-import')));
+
+        await button.click();
+        await page.getByText('Directory Import could not open. Select Import directory to try again.').waitFor();
+        await button.evaluate((element) => {
+          element.click();
+          element.click();
+        });
+        const dialog = page.getByRole('dialog', { name: 'Import your directory' });
+        await dialog.getByText('Choose a file or open a recent import.').waitFor();
+        assert.equal(scriptAttempts, 2, 'rapid double click must share one retry');
+        assert.equal(requests.filter((path) => path === '/parish/directory-import.css').length, 1);
+
+        await dialog.locator('#dirImportFile').setInputFiles({
+          name: 'directory.csv',
+          mimeType: 'text/csv',
+          buffer: Buffer.from('Full name,Household\nAlex Example,Example Household\n'),
+        });
+        await dialog.getByRole('button', { name: 'Review import', exact: true }).click();
+        await dialog.locator('#dirImportConfirm').check();
+        await dialog.getByRole('button', { name: 'Import reviewed contacts' }).click();
+        await dialog.getByText(/Processing finished/).waitFor();
+        assert.equal(importPosts, 1);
+        await dialog.getByRole('button', { name: 'Close directory import' }).click();
+        await page.getByRole('button', { name: 'Import directory', exact: true }).first().click();
+        await dialog.waitFor();
+        assert.equal(scriptAttempts, 2, 'reopening must reuse loaded assets');
+        await dialog.getByRole('button', { name: 'Close directory import' }).click();
+        const stylesheetAllowed = Promise.withResolvers();
+        await page.route('**/parish/koinonia.css?*', async (route) => {
+          await stylesheetAllowed.promise;
+          return route.fallback();
+        });
+        const stylesheetStarted = page.waitForRequest('**/parish/koinonia.css?*');
+        const pendingTab = page.evaluate(() => window.switchTab('communications'));
+        try {
+          await stylesheetStarted;
+          await page.evaluate(() => window.switchTab('giving'));
+        } finally {
+          stylesheetAllowed.resolve();
+          await pendingTab;
+        }
+        assert.ok(await page.locator('#tab-giving').evaluate((panel) => panel.classList.contains('active')));
+      },
+      {
+        '/directory/admin/settings': { body: { settings: {} } },
+        '/directory/admin/dashboard': { body: { dashboard: {} } },
+        '/directory/admin/queue': { body: { items: [] } },
+        '/directory/admin/people': { body: { items: [] } },
+        '/directory/admin/households': { body: { items: [] } },
+        '/directory/admin/skills/listings': { body: { skills: { listings: [] } } },
+        '/directory/admin/maintenance': { body: { maintenance: {} } },
+        '/directory/admin/print/directory': { body: {} },
+        '/directory/admin/imports': (request) => {
+          if (request.method() === 'GET') return { body: { imports: [] } };
+          importPosts++;
+          assert.equal(request.postDataJSON().rows[0].name, 'Alex Example');
+          assert.equal(request.postDataJSON().sendInvitations, false);
+          return { body: { batch } };
+        },
+        '/directory/admin/imports/preview': {
+          body: {
+            preview: {
+              hash: 'fixture-preview',
+              summary: { ready: 1, skipped: 0, invalid: 0, invitations: 0 },
+              rows: [{ rowNumber: 1, data: { name: 'Alex Example', household: 'Example Household' } }],
+            },
+          },
+        },
+        '/directory/admin/imports/fixture-batch/process': { body: { batch } },
+      }
+    );
+  }
+
+  for (const width of [1440, 393]) {
+    const requests = [];
+    await scenario(
+      'Commerce selects products and refreshes ranges through its own controls at ' + width + 'px',
+      () => ({
+        parish: {
+          ...parish,
+          subscriptionTier: 'parish',
+          bookstoreEnabled: true,
+          entitlements: { modules: { bookstore: { included: true }, commerceSuite: { included: true } } },
+        },
+      }),
+      async ({ page, open }) => {
+        await page.setViewportSize({ width, height: 900 });
+        page.on('request', (request) => requests.push(new URL(request.url()).pathname));
+        await open();
+        await ready(page);
+        assert.ok(!requests.includes('/parish/commerce-refresh.css'));
+        await page.evaluate(() => window.switchTab('commerce'));
+        await page.getByText('No Commerce sales yet').waitFor();
+        assert.equal(requests.filter((path) => path === '/parish/commerce-refresh.css').length, 1);
+        assert.equal(
+          await page.evaluate(() =>
+            ['switchCommerceProduct', 'setCommerceOverviewRange', 'refreshCommerceOverview'].some(
+              (name) => name in window
+            )
+          ),
+          false
+        );
+        const rangeRequest = page.waitForRequest((request) => request.url().includes('/bookstore/sales?range=30d'));
+        await page.locator('[data-commerce-range="30d"]').click();
+        await rangeRequest;
+        await page.getByRole('button', { name: 'View events' }).click();
+        await page.locator('[data-commerce-panel="events"]').waitFor();
+        await page.getByRole('tab', { name: 'Meals' }).click();
+        await page.locator('[data-commerce-panel="meals"]').waitFor();
+        await page.getByRole('tab', { name: 'Overview' }).click();
+        const refresh = page.waitForRequest((request) => request.url().includes('/bookstore/products'));
+        await page.getByRole('button', { name: 'Refresh Commerce overview' }).click();
+        await refresh;
+      },
+      {
+        '/bookstore/products': { body: { products: [] } },
+        '/bookstore/products/low-stock': { body: { products: [] } },
+        '/bookstore/count-sessions': { body: { sessions: [] } },
+        '/bookstore/starter-catalog': { body: { catalog: [] } },
+        '/bookstore/sales': { body: { kpis: {}, orders: [] } },
+        '/events': { body: { items: [] } },
+        '/events/sales': { body: { kpis: {}, orders: [] } },
+      }
+    );
+  }
+
   await scenario(
     'Give parishes see the Parish Life plan requirement and have no week view',
     () => ({ parish: { ...parish, parishLifeAvailable: true } }),

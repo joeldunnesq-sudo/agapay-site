@@ -330,6 +330,7 @@
   }
   window.DirectoryImport = {
     async open(options) {
+      if (dialog?.open) return;
       config = options;
       if (!dialog) buildDialog();
       dialog.showModal();

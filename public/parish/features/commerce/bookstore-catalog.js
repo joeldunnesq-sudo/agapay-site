@@ -21,7 +21,7 @@ async function loadBookstoreLowStockBadge() {
     if (!res.ok) throw new Error(data.error || 'Unable to load low-stock items.');
     bookstoreCatalogState.lowStockProducts = data.products || [];
     syncBookstoreLowStockNavigation();
-    renderCommerceOverview();
+    window.ParishFeatureRegistry?.get('commerce')?.renderOverview();
   } catch (error) {
     console.warn('Unable to load bookstore low-stock badge.', error);
   }
@@ -180,7 +180,7 @@ async function loadBookstoreCatalogTab(force = false) {
   }
   if (upsell) upsell.hidden = true;
   if (live) live.hidden = false;
-  switchCommerceProduct(moduleIncluded('commerceSuite') ? commerceProductState : 'bookstore', false);
+  window.ParishFeatureRegistry?.get('commerce')?.syncProductAccess();
   renderBookstoreFeatureToggle();
   if (status) {
     status.textContent = currentParish.bookstoreEnabled ? 'Live in My AGAPAY' : 'Hidden until enabled';
@@ -196,7 +196,7 @@ async function loadBookstoreCatalogTab(force = false) {
     renderBookstoreCountSessions(bookstoreCatalogState.countSessions);
     renderBookstoreStarterCatalogUI(bookstoreCatalogState.starterCatalog);
     syncBookstoreLowStockNavigation();
-    renderCommerceOverview();
+    window.ParishFeatureRegistry?.get('commerce')?.renderOverview();
     return;
   }
   const itemsPane = document.getElementById('bookstoreCurrentItems');
@@ -229,7 +229,7 @@ async function loadBookstoreCatalogTab(force = false) {
     renderBookstoreCountSessions(bookstoreCatalogState.countSessions);
     renderBookstoreStarterCatalogUI(bookstoreCatalogState.starterCatalog);
     syncBookstoreLowStockNavigation();
-    renderCommerceOverview();
+    window.ParishFeatureRegistry?.get('commerce')?.renderOverview();
   } catch (err) {
     if (itemsPane) itemsPane.innerHTML = `<div class="notice error">${escapeHtml(err.message)}</div>`;
     if (starterPane) starterPane.innerHTML = '';

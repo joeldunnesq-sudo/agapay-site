@@ -3,20 +3,12 @@
 // Parish dashboard accounting: migration.
 // Classic script; preserve global names used by the dashboard and inline actions.
 
-async function accountingMigrationRequest(path: string, body: unknown = null) {
-  const response = await fetch(accountingApi(`/migration${path}`), {
-    method: body === null ? 'GET' : 'POST',
-    headers: body === null ? authHeaders() : { ...authHeaders(), 'Content-Type': 'application/json' },
-    body: body === null ? undefined : JSON.stringify(body),
-  });
-  const payload = (await response.json().catch(() => ({}))) as AccountingMigrationResponse;
-  if (!response.ok) throw new Error(payload.message || payload.error || 'Migration request failed.');
-  return payload;
-}
-
-async function openAccountingMigration() {
+async function openAccountingMigrationWizard() {
+  const parishId = currentParish?.parishId;
+  const view = accountingView;
   try {
     const payload = await accountingMigrationRequest('/sessions');
+    if (currentParish?.parishId !== parishId || accountingView !== view) return;
     accountingMigration = {
       ...accountingMigration,
       active: true,

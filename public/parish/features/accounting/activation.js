@@ -17,6 +17,16 @@ async function accountingActivationStatus() {
   if (!response.ok) throw new Error(payload.error || 'Unable to check Accounting setup.');
   return payload;
 }
+async function accountingMigrationRequest(path, body = null) {
+  const response = await fetch(accountingApi(`/migration${path}`), {
+    method: body === null ? 'GET' : 'POST',
+    headers: body === null ? authHeaders() : { ...authHeaders(), 'Content-Type': 'application/json' },
+    body: body === null ? void 0 : JSON.stringify(body),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.message || payload.error || 'Migration request failed.');
+  return payload;
+}
 async function accountingActivationGuard(pane) {
   if (accountingActivation.parishId !== currentParish.parishId) {
     clearTimeout(accountingActivation.timer);

@@ -977,7 +977,7 @@ export default [
       '@typescript-eslint/no-unused-vars': [
         'error',
         {
-          varsIgnorePattern: '^(bookstoreLowStockOnly|setCommerceOverviewRange|refreshCommerceOverview)$',
+          varsIgnorePattern: '^bookstoreLowStockOnly$',
         },
       ],
     },
@@ -1200,7 +1200,7 @@ export default [
         'error',
         {
           varsIgnorePattern:
-            '^(accountingOverviewSummaries|accountingOverviewFinancials|accountingWorkspaceParishId|accountingView|accountingReportView|accountingCustomReport|accountingDepthComparative|accountingData|accountingBankPreview|accountingFundCatalog|accountingShowInactiveFunds|accountingFundAccountSections|accountingExpenseAccountEditor|accountingVendorLifecycleConfirm|accountingAccountLifecycleConfirm|accountingLifecycleMessage|accountingReconciliationView|accountingCloseDetail|accountingJournalEditor|accountingLedgerNewestFirst|accountingLedgerAccountNumber|accountingLedgerSearch|accountingRegisterEntryMode|accountingRecurringEditor|accountingPayablesView|accountingBudgetReport|accountingBudgetEditor|accountingMigration|accountingSimpleIncomeMessage|accountingSimpleEntryMode|accountingInKindGiftMessage|accountingExperienceMode|ACCOUNTING_SIMPLE_REVENUE_LABELS|bootstrapAccountingStaff|verifyAccountingStaff|addAccountingStaff|changeAccountingPin|lockAccountingWorkspace|accountingApi|accountingMoney|accountingDate)$',
+            '^(accountingOverviewSummaries|accountingOverviewFinancials|accountingWorkspaceParishId|accountingView|accountingReportView|accountingCustomReport|accountingDepthComparative|accountingData|accountingBankPreview|accountingFundCatalog|accountingShowInactiveFunds|accountingFundAccountSections|accountingExpenseAccountEditor|accountingVendorLifecycleConfirm|accountingAccountLifecycleConfirm|accountingLifecycleMessage|accountingReconciliationView|accountingCloseDetail|accountingJournalEditor|accountingLedgerNewestFirst|accountingLedgerAccountNumber|accountingLedgerSearch|accountingRegisterEntryMode|accountingRecurringEditor|accountingPayablesView|accountingBudgetReport|accountingBudgetEditor|accountingMigration|accountingSimpleIncomeMessage|accountingSimpleEntryMode|accountingInKindGiftMessage|accountingExperienceMode|ACCOUNTING_SIMPLE_REVENUE_LABELS|bootstrapAccountingStaff|verifyAccountingStaff|addAccountingStaff|changeAccountingPin|lockAccountingWorkspace|accountingApi|accountingMoney|accountingDate|restrictionLabel|loadAccountingAssetTools|openAccountingMigration)$',
         },
       ],
       'prefer-const': 'off',
@@ -1277,7 +1277,7 @@ export default [
         'error',
         {
           varsIgnorePattern:
-            '^(openAccountingMigration|closeAccountingMigration|createAccountingMigrationSession|resumeAccountingMigration|setAccountingMigrationStep|previewAccountingMigrationCsv|commitAccountingMigrationStep|renderAccountingMigrationWizard)$',
+            '^(openAccountingMigrationWizard|closeAccountingMigration|createAccountingMigrationSession|resumeAccountingMigration|setAccountingMigrationStep|previewAccountingMigrationCsv|commitAccountingMigrationStep|renderAccountingMigrationWizard)$',
         },
       ],
       'prefer-const': 'off',
@@ -1761,7 +1761,7 @@ export default [
         'error',
         {
           varsIgnorePattern:
-            '^(accountingTransactionPage|accountingTransactionSearch|accountingTransactionJournal|accountingAvailableBudgets|ACCOUNTING_REPORT_LIBRARY|accountingReportDateRange|accountingReportPeriod|accountingReportLedgerRows|accountingTabularReport|renderAccountingOverviewReports|filterAccountingOverviewReports|renderAccountingReportLibrary|filterAccountingReportLibrary|openAccountingReport|loadAccountingDepthReport|toggleAccountingDepthComparative|loadAccountingBudgetLibraryReport|renderAccountingReports|openAccountingIncomeReport|accountingIncomeSummary|setAccountingReportView|downloadAccountingReport|printAccountingReport|downloadAccountingFile|downloadAccountingLedger|printAccountingLedger|accountingReportDateForm|applyAccountingReportDates|renderAccountingExpenses)$',
+            '^(accountingTransactionPage|accountingTransactionSearch|accountingTransactionJournal|accountingAvailableBudgets|ACCOUNTING_REPORT_LIBRARY|accountingReportDateRange|accountingReportPeriod|accountingReportLedgerRows|accountingTabularReport|renderAccountingOverviewReports|filterAccountingOverviewReports|renderAccountingReportLibrary|filterAccountingReportLibrary|openParishAccountingReadiness|openAccountingReport|loadAccountingDepthReport|toggleAccountingDepthComparative|loadAccountingBudgetLibraryReport|renderAccountingReports|openAccountingIncomeReport|accountingIncomeSummary|setAccountingReportView|downloadAccountingReport|printAccountingReport|downloadAccountingFile|downloadAccountingLedger|printAccountingLedger|accountingReportDateForm|applyAccountingReportDates|renderAccountingExpenses)$',
           argsIgnorePattern: '^(err|claim|registration|sync)$',
           caughtErrorsIgnorePattern: '^err$',
         },

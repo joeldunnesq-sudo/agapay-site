@@ -7,7 +7,9 @@ const coreApp = fs.readFileSync(new URL('../public/parish/app.js', import.meta.u
 const directoryFeature = fs.readFileSync(new URL('../public/parish/features/directory.js', import.meta.url), 'utf8');
 const sacramentsFeature = fs.readFileSync(new URL('../public/parish/features/sacraments.js', import.meta.url), 'utf8');
 const app = `${readParishDashboardSource()}\n${directoryFeature}\n${sacramentsFeature}`;
-const css = fs.readFileSync(new URL('../public/parish/redesign.css', import.meta.url), 'utf8');
+const css = ['redesign.css', 'directory.css']
+  .map((file) => fs.readFileSync(new URL('../public/parish/' + file, import.meta.url), 'utf8'))
+  .join('\n');
 const stewardshipCss = fs.readFileSync(new URL('../public/styles/stewardship.css', import.meta.url), 'utf8');
 const adminService = readServerContractSourceSync('src/directory/admin.js');
 const memberService = fs.readFileSync(new URL('../src/directory/member-directory.js', import.meta.url), 'utf8');

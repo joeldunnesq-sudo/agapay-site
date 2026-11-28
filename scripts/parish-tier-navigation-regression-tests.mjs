@@ -101,7 +101,7 @@ for (const asset of featureAssetVersions) {
 assert.ok(
   dashboard.includes(appAssetUrl('/parish/style.css')) &&
     dashboard.includes(appAssetUrl('/parish/redesign.css')) &&
-    dashboard.includes('/parish/library.css?v=20260829fullscreen1') &&
+    dashboard.includes(appAssetUrl('/parish/library.css')) &&
     dashboard.includes('/styles/stewardship.css?v=20260902access1'),
   'the loading-state assets must use current, synchronized cache versions'
 );
