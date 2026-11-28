@@ -52,7 +52,7 @@ async function loadBookstoreSalesPanel(force = false) {
     bookstoreSalesState.nextCursor = data.nextCursor || null;
     bookstoreSalesState.loaded = true;
     renderBookstoreSalesPanel();
-    renderCommerceOverview();
+    window.ParishFeatureRegistry?.get('commerce')?.renderOverview();
   } catch (err) {
     body.innerHTML = `<div class="notice error">${escapeHtml(err.message)}</div>`;
   } finally {

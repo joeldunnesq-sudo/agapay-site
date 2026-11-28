@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { openParishFixture, parish } from './lib/parish-browser-fixture.mjs';
+import { openParishFixture, origin, parish } from './lib/parish-browser-fixture.mjs';
 const browser = await chromium.launch({ headless: true });
 try {
   let saved = false,
@@ -119,8 +119,16 @@ try {
     }
   );
   try {
-    await accounting.open();
-    await accounting.page.locator('#nav-accounting').click();
+    let workspaceAttempts = 0;
+    let migrationDownloads = 0;
+    accounting.page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/parish/features/accounting/migration.js') migrationDownloads++;
+    });
+    await accounting.page.route('**/parish/features/accounting/workspace.js?*', (route) =>
+      ++workspaceAttempts === 1 ? route.abort('failed') : route.fallback()
+    );
+    await accounting.page.goto(`${origin}/parish/dashboard?tab=accounting`);
+    await accounting.page.locator('#accountingPane').getByRole('button', { name: 'Try again', exact: true }).click();
     await accounting.page.getByRole('button', { name: 'Check access and continue', exact: true }).waitFor();
     assert.match(
       await accounting.page.locator('#accountingPane').textContent(),
@@ -137,6 +145,12 @@ try {
     await accounting.page.getByRole('button', { name: 'Activate Accounting access', exact: true }).click();
     await accounting.page.getByRole('heading', { name: 'Bring your chart of accounts.' }).waitFor();
     assert.equal(accounting.requests(), 1, 'step 2 advances without reloading the parish dashboard');
+    assert.equal(workspaceAttempts, 2, 'a failed workspace download can be retried in place');
+    assert.equal(
+      migrationDownloads,
+      0,
+      'chart activation uses the shared request without downloading the migration wizard'
+    );
     accounting.assertClean();
     console.log(
       'PASS - Accounting step 2 retries profile lookup and advances to step 3 after PIN setup without page refresh'

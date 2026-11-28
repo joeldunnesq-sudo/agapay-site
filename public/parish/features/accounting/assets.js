@@ -1,8 +1,5 @@
 // Generated from src/browser/parish/features/accounting/assets.ts by npm run build:browser. Do not edit.
 'use strict';
-function accountingReadinessLink() {
-  return `<div class="acct-asset-toolbar"><button class="acct-primary" onclick="openAccountingReadiness()">Departments, projects & council packages</button><button class="acct-refresh" onclick="setAccountingView('close')">Month-end checklist</button></div>`;
-}
 async function accountingReadinessFetch(path, method = 'GET', body) {
   const response = await fetch(accountingApi(path), {
     method,

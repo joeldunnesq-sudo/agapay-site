@@ -81,7 +81,8 @@ async function download(page, name) {
 try {
   await scenario('Accounting renders and refreshes never remove the Monthly reconciliation workspace', async (page) => {
     await openReport(page);
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
+      await window.ParishFeatureRegistry.loadAssets('parish-accounting-workspace-assets');
       accountingView = 'banking';
       accountingReconciliationView = 'giving';
       renderAccountingPane();

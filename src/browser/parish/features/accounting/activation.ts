@@ -21,6 +21,17 @@ async function accountingActivationStatus() {
   return payload;
 }
 
+async function accountingMigrationRequest(path: string, body: unknown = null) {
+  const response = await fetch(accountingApi(`/migration${path}`), {
+    method: body === null ? 'GET' : 'POST',
+    headers: body === null ? authHeaders() : { ...authHeaders(), 'Content-Type': 'application/json' },
+    body: body === null ? undefined : JSON.stringify(body),
+  });
+  const payload = (await response.json().catch(() => ({}))) as AccountingMigrationResponse;
+  if (!response.ok) throw new Error(payload.message || payload.error || 'Migration request failed.');
+  return payload;
+}
+
 async function accountingActivationGuard(pane: HTMLElement) {
   if (accountingActivation.parishId !== currentParish!.parishId) {
     clearTimeout(accountingActivation.timer!);

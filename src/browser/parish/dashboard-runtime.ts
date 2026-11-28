@@ -157,7 +157,7 @@ async function loadDashboardInner(btn: HTMLButtonElement | null | undefined) {
         window.history.replaceState(null, '', returnUrl);
       }
       const tab = new URLSearchParams(window.location.search).get('tab') as ParishDashboardSection | null;
-      if (tab && document.getElementById('nav-' + tab)) switchTab(tab);
+      if (tab && document.getElementById('nav-' + tab)) await switchTab(tab);
     }
     parishFeatureRequests = data.featureRequests || [];
     showParishFeatureRequestPopup(data.featureRequests || []);

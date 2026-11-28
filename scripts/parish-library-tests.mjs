@@ -206,7 +206,12 @@ assert.match(donorScript, /fetch\(["']\/api\/donor\/library["']/);
 assert.match(donorScript, /data-library-pdf/);
 assert.match(adminPage, /id="nav-library"/);
 assert.match(adminPage, /id="tab-library"/);
-assert.match(adminPage, /library\.css\?v=20260829fullscreen1/);
+assert.ok(
+  adminPage.includes(
+    '<template data-parish-tab-styles="library"><link rel="stylesheet" href="' + appAssetUrl('/parish/library.css')
+  ),
+  'Library styles stay versioned and load when the Library opens'
+);
 assert.ok(adminPage.includes(appAssetUrl('/parish/library.js')));
 assert.match(handler, /PARISH_LIBRARY_ASSETS|parish-library\/|Parish Library file storage/);
 assert.match(handler, /parts\[0\] === ['"]settings['"] && request\.method === ['"]GET['"]/);

@@ -67,15 +67,25 @@ login.storage.set(
 assert.equal(login.run("authHeaders()['X-AGAPAY-Accounting-Token']"), 'test-accounting-token');
 assert.equal(login.run("authHeaders()['X-AGAPAY-Accounting-Profile']"), 'treasurer');
 
-// Execute separate classic scripts in the actual HTML order to catch duplicate
-// lexical declarations, registration ordering errors, and premature global reads.
+// Execute eager scripts first, then deferred classic scripts in their HTML order.
 const dashboard = createPage();
-const scripts = [
-  ...read('public/parish/dashboard.html').matchAll(
-    /<script src="(\/parish\/(?:diagnostics|dashboard-runtime|feature-registry|features\/[^"?]+|app(?:-[^/"?]+)?)\.js)\?[^\"]+"><\/script>/g
-  ),
-].map((match) => `public${match[1]}`);
-for (const file of scripts) dashboard.load(file);
+const dashboardHtml = read('public/parish/dashboard.html');
+function classicScripts(html) {
+  return [
+    ...html.matchAll(
+      /<script src="(\/parish\/(?:diagnostics|dashboard-runtime|feature-registry|features\/[^"?]+|app(?:-[^/"?]+)?)\.js)\?[^\"]+"><\/script>/g
+    ),
+  ].map((match) => `public${match[1]}`);
+}
+const eagerScripts = classicScripts(dashboardHtml.replace(/<template\b[^>]*>[\s\S]*?<\/template>/g, ''));
+const deferredScripts = [...dashboardHtml.matchAll(/<template\b[^>]*>([\s\S]*?)<\/template>/g)].flatMap(([, content]) =>
+  classicScripts(content)
+);
+const scripts = [...eagerScripts, ...deferredScripts];
+for (const file of eagerScripts) dashboard.load(file);
+assert.equal(dashboard.run('typeof loadAccountingTab'), 'undefined');
+assert.equal(dashboard.run("restrictionLabel('board_designated')"), 'Board designated');
+for (const file of deferredScripts) dashboard.load(file);
 for (const feature of dashboard.context.ParishFeatureRegistry.list()) {
   await dashboard.run(`loadRegisteredParishFeature('${feature.id}')`);
 }
@@ -138,29 +148,42 @@ assert.deepEqual(givingCalls.splice(0), ['loadReconciliation']);
 // This protects tier defaults, old links, and Events/Meals dispatch when products
 // are added beneath Commerce without making network requests in the test.
 const calls = [];
-dashboard.context.renderCommerceOverview = () => calls.push(['overview']);
+const commercePanels = ['overview', 'bookstore', 'events', 'meals'].map((name) => ({
+  dataset: { commercePanel: name },
+  classList: { toggle() {} },
+}));
+dashboard.context.document.querySelectorAll = (selector) =>
+  selector === '.commerce-workspace-panel' ? commercePanels : [];
+dashboard.elements.set('commerceOverviewBody', {
+  set innerHTML(_value) {
+    calls.push(['overview']);
+  },
+});
+const selectedProduct = () => commercePanels.find((panel) => !panel.hidden)?.dataset.commercePanel;
+assert.equal(dashboard.run('typeof switchCommerceProduct'), 'undefined');
+assert.equal(dashboard.run('typeof ParishDashboardFeatures'), 'undefined');
 dashboard.context.loadEventsOversightPanel = (kind) => calls.push(['offering', kind]);
 dashboard.context.loadBookstoreCatalogTab = (force) => calls.push(['catalog', force]);
 dashboard.context.moduleIncluded = () => true;
 await dashboard.run("loadRegisteredParishFeature('commerce')");
-assert.equal(dashboard.run('commerceProductState'), 'overview');
+assert.equal(selectedProduct(), 'overview');
 assert.deepEqual(calls.splice(0), [['overview'], ['catalog', false]]);
 for (const [product, kind] of [
   ['events', 'event'],
   ['meals', 'meal'],
 ]) {
-  dashboard.run(`switchCommerceProduct('${product}')`);
-  assert.equal(dashboard.run('commerceProductState'), product);
+  dashboard.run(`ParishFeatureRegistry.get('commerce').selectProduct('${product}')`);
+  assert.equal(selectedProduct(), product);
   assert.deepEqual(calls.splice(0), [['offering', kind]]);
 }
-dashboard.run("switchCommerceProduct('bookstore')");
+dashboard.run("ParishFeatureRegistry.get('commerce').selectProduct('bookstore')");
 await dashboard.run("ParishFeatureRegistry.get('commerce').refresh()");
-assert.equal(dashboard.run('commerceProductState'), 'bookstore', 'refresh must preserve the selected product');
+assert.equal(selectedProduct(), 'bookstore', 'refresh must preserve the selected product');
 assert.deepEqual(calls.splice(0), [['catalog', true]]);
 for (const product of ['retreats', 'camp', 'tuition']) {
   assert.match(read('public/parish/dashboard.html'), new RegExp(`disabled data-commerce-product="${product}"`));
-  dashboard.run(`switchCommerceProduct('${product}')`);
-  assert.equal(dashboard.run('commerceProductState'), 'overview', 'unimplemented products must remain unavailable');
+  dashboard.run(`ParishFeatureRegistry.get('commerce').selectProduct('${product}')`);
+  assert.equal(selectedProduct(), 'overview', 'unimplemented products must remain unavailable');
 }
 calls.length = 0;
 dashboard.elements.set('tab-bookstore', { classList: { add() {} } });
@@ -169,13 +192,13 @@ for (const fullSuite of [true, false]) {
   dashboard.context.moduleIncluded = (id) => id !== 'commerceSuite' || fullSuite;
   for (const alias of ['commerce', 'bookstore', 'parishplus']) {
     dashboard.run(`switchTab('${alias}')`);
-    assert.equal(dashboard.run('commerceProductState'), fullSuite ? 'overview' : 'bookstore');
+    assert.equal(selectedProduct(), fullSuite ? 'overview' : 'bookstore');
     assert.equal(dashboard.run('activeTab'), 'bookstore');
     assert.deepEqual(calls.splice(0), fullSuite ? [['overview'], ['catalog', false]] : [['catalog', false]]);
   }
 }
-dashboard.run("switchCommerceProduct('events')");
-assert.equal(dashboard.run('commerceProductState'), 'bookstore', 'bookstore-only tiers cannot select Events');
+dashboard.run("ParishFeatureRegistry.get('commerce').selectProduct('events')");
+assert.equal(selectedProduct(), 'bookstore', 'bookstore-only tiers cannot select Events');
 assert.deepEqual(calls, []);
 
 // Real Koinonia loading should cache data, refresh on demand, and keep the
@@ -205,6 +228,12 @@ assert.equal(dashboard.run('koinoniaStudioView'), 'audio');
 // the parallel workspace requests, rather than failing due to a missing global.
 const accountingPane = { dataset: {}, innerHTML: '', closest: () => null };
 dashboard.elements.set('accountingPane', accountingPane);
+dashboard.run("activeTab = 'accounting'");
+dashboard.context.ParishFeatureRegistry = {
+  ...dashboard.context.ParishFeatureRegistry,
+  // The VM already executed the deferred scripts above. Chromium verifies the actual downloads.
+  loadAssets: async (id) => assert.equal(id, 'parish-accounting-workspace-assets'),
+};
 dashboard.context.fetch = async (url) => ({
   ok: !url.endsWith('/accounting/setup'),
   status: url.endsWith('/accounting/setup') ? 401 : 200,

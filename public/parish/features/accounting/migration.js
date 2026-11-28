@@ -1,18 +1,11 @@
 // Generated from src/browser/parish/features/accounting/migration.ts by npm run build:browser. Do not edit.
 'use strict';
-async function accountingMigrationRequest(path, body = null) {
-  const response = await fetch(accountingApi(`/migration${path}`), {
-    method: body === null ? 'GET' : 'POST',
-    headers: body === null ? authHeaders() : { ...authHeaders(), 'Content-Type': 'application/json' },
-    body: body === null ? void 0 : JSON.stringify(body),
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.message || payload.error || 'Migration request failed.');
-  return payload;
-}
-async function openAccountingMigration() {
+async function openAccountingMigrationWizard() {
+  const parishId = currentParish?.parishId;
+  const view = accountingView;
   try {
     const payload = await accountingMigrationRequest('/sessions');
+    if (currentParish?.parishId !== parishId || accountingView !== view) return;
     accountingMigration = {
       ...accountingMigration,
       active: true,

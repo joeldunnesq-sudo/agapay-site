@@ -396,6 +396,22 @@ function filterAccountingReportLibrary(query: string) {
         : '';
 }
 
+function accountingReadinessLink() {
+  return '<div class="acct-asset-toolbar"><button class="acct-primary" onclick="openParishAccountingReadiness()">Departments, projects & council packages</button><button class="acct-refresh" onclick="setAccountingView(\'close\')">Month-end checklist</button></div>';
+}
+
+async function openParishAccountingReadiness() {
+  const parishId = currentParish?.parishId;
+  const view = accountingView;
+  try {
+    if (typeof openAccountingReadiness !== 'function') await loadAccountingAssetTools();
+    if (currentParish?.parishId === parishId && accountingView === view && activeTab === 'accounting')
+      await openAccountingReadiness();
+  } catch {
+    setStatus('The reporting workspace could not open. Try opening it again.', 'error');
+  }
+}
+
 async function openAccountingReport(id: string) {
   if (accountingReportLoading) return;
   const definition = ACCOUNTING_REPORT_LIBRARY.find((report) => report.id === id);
@@ -407,6 +423,16 @@ async function openAccountingReport(id: string) {
   accountingReportLoading = true;
   accountingTransactionDetail = null;
   try {
+    if (id === 'assetRegister' && typeof loadAccountingAssetReport !== 'function') {
+      const parishId = currentParish?.parishId;
+      try {
+        await loadAccountingAssetTools();
+      } catch {
+        setStatus('The asset register report could not open. Try opening it again.', 'error');
+        return;
+      }
+      if (currentParish?.parishId !== parishId || activeTab !== 'accounting' || accountingView !== 'reports') return;
+    }
     accountingReportView = id;
     accountingCustomReport = null;
     if (id === 'assetRegister') {

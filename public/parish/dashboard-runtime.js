@@ -138,7 +138,7 @@ async function loadDashboardInner(btn) {
         window.history.replaceState(null, '', returnUrl);
       }
       const tab = new URLSearchParams(window.location.search).get('tab');
-      if (tab && document.getElementById('nav-' + tab)) switchTab(tab);
+      if (tab && document.getElementById('nav-' + tab)) await switchTab(tab);
     }
     parishFeatureRequests = data.featureRequests || [];
     showParishFeatureRequestPopup(data.featureRequests || []);

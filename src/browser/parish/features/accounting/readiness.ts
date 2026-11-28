@@ -1,7 +1,4 @@
 // Functions only: included in the assets feature's classic-script response.
-function accountingReadinessLink() {
-  return '<div class="acct-asset-toolbar"><button class="acct-primary" onclick="openAccountingReadiness()">Departments, projects & council packages</button><button class="acct-refresh" onclick="setAccountingView(\'close\')">Month-end checklist</button></div>';
-}
 async function accountingReadinessFetch(path: string, method = 'GET', body?: unknown) {
   const response = await fetch(accountingApi(path), {
     method,

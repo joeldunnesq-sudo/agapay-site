@@ -32,12 +32,15 @@ Rules:
 - Register exactly once and provide `load()`.
 - Keep feature API calls, state, rendering, and event behavior in the feature file.
 - Do not move authentication tokens or parish identity into module-level mutable state.
-- Load `feature-registry.js` before feature scripts and load feature scripts before `app.js` until the legacy global compatibility layer is retired.
+- Load `feature-registry.js` and eager feature entry scripts before `app.js` until the legacy global compatibility layer is retired.
+- Declare deferred classic scripts and styles in an inert dashboard template. The feature entry uses `ParishFeatureRegistry.loadAssets` to load that group at its first point of use. Keep dependent scripts in their original order and preserve the asset versions in the HTML.
+- Declare tab-specific styles in `template[data-parish-tab-styles]` at their cascade position. The dashboard waits for those styles before activating the tab. Keep styles used by Giving, login, or other tabs in the shared stylesheets.
 
 Large features have one lifecycle entry (`features/accounting.js`, for example)
 and supporting classic scripts in their own subdirectory (`features/accounting/`).
-Supporting scripts do not register independent features. Load them exactly once,
-before their parent entry and before `app.js`. The recursive architecture check
+Supporting scripts do not register independent features. Load eager supporting
+scripts once, before their parent entry and before `app.js`. Deferred scripts
+load once before the entry invokes their workflow. The recursive architecture check
 enforces these rules and the existing file-size ceilings. Do not access core
 state during feature script initialization; use it only inside functions called
 after the dashboard core has loaded.
@@ -50,7 +53,9 @@ not load dashboard features. Shared Giving catalogs remain in the core.
 
 Commerce is the parent feature (`features/commerce.js`) for all current and future
 commerce products. It owns product navigation, entitlement-based defaults, the
-shared overview, and reporting ranges. Bookstore catalog, checkout, sales,
+shared overview, and reporting ranges. Its controls dispatch through its own
+container, and other dashboard features use its registered lifecycle methods.
+Bookstore catalog, checkout, sales,
 inventory, and physical counts live under `features/commerce/`; Events and Meals
 share `offerings.js`. Add future commerce implementations under this same parent,
 not as separate dashboard features or new code in `app.js`. Retreats, Camp, and

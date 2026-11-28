@@ -374,6 +374,7 @@ try {
         },
       };
     };
+    api['/accounting/migration/sessions'] = { body: { sessions: [] } };
     const fixture = await openParishFixture(
       browser,
       () => ({
@@ -383,6 +384,8 @@ try {
     );
     try {
       const { page, context } = fixture;
+      const assetRequests = [];
+      page.on('request', (request) => assetRequests.push(new URL(request.url()).pathname));
       await context.addInitScript(() => {
         sessionStorage.setItem(
           'agapay.accountingStaff.synthetic-parish',
@@ -413,6 +416,8 @@ try {
         );
       };
       await pane.getByRole('heading', { name: 'Record activity' }).waitFor();
+      assert.ok(!assetRequests.includes('/parish/features/accounting/assets.js'));
+      assert.ok(!assetRequests.includes('/parish/features/accounting/migration.js'));
       await assertSingleActionRow('.acct-treasurer-start .acct-command-actions > button');
       assert.equal(await pane.getByRole('heading', { name: 'Posting periods', exact: true }).count(), 0);
       assert.equal(await page.locator('[data-accounting-view]:visible').count(), 1);
@@ -664,7 +669,14 @@ try {
       await pane.locator('input[name="start"]').waitFor();
 
       await workspaceNav.getByRole('button', { name: 'Funds & assets' }).click();
-      await pane.getByRole('button', { name: 'Fixed assets & depreciation' }).waitFor();
+      await pane.getByRole('button', { name: 'Fixed assets & depreciation' }).click();
+      await pane.getByRole('heading', { name: 'Assets, clearly accounted for.' }).waitFor();
+      assert.equal(assetRequests.filter((path) => path === '/parish/features/accounting/assets.js').length, 1);
+      await workspaceNav.getByRole('button', { name: 'Setup & controls' }).click();
+      await page.evaluate(() => window.setAccountingView('setup'));
+      await pane.getByRole('button', { name: 'Open migration wizard' }).click();
+      await pane.getByRole('heading', { name: 'Choose the source system' }).waitFor();
+      assert.equal(assetRequests.filter((path) => path === '/parish/features/accounting/migration.js').length, 1);
       await workspaceNav.getByRole('button', { name: 'Money in & out' }).click();
       await page.locator('[data-accounting-view="ledger"]').click();
       await pane.locator('.acct-register-hero').waitFor();

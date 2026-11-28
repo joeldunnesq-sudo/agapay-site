@@ -85,7 +85,7 @@ function setPaymentStatus(msg: string, tone: string) {
 }
 
 // ── TAB NAV ──────────────────────────────────────────────
-function switchTab(tab: string, recordHistory = true) {
+function switchTab(tab: string, recordHistory = true): unknown {
   if (tab === 'parishplus') tab = 'bookstore';
   if (tab === 'commerce') tab = 'bookstore';
   if (tab === 'funds') tab = 'options';
@@ -94,6 +94,12 @@ function switchTab(tab: string, recordHistory = true) {
     setStatus('That dashboard section is unavailable. Your current page was left open.', 'error');
     return;
   }
+  const styles = window.ParishFeatureRegistry?.prepareTab(tab);
+  if (styles)
+    return styles.then(
+      (selected) => selected && switchTab(tab, recordHistory),
+      () => setStatus('This section could not load. Select it again to retry.', 'error')
+    );
   document.querySelectorAll<HTMLElement>('.tab-panel').forEach((p) => p.classList.remove('active'));
   document
     .querySelectorAll<HTMLElement>('.sidebar-nav-item, .mobile-tab-link')

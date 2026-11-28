@@ -8,7 +8,7 @@ const [migration, service, admin, selfHandler, parishApp, parishCss, memberUi] =
   Promise.resolve(readServerContractSourceSync('src/directory/admin.js')),
   readFile(new URL('../src/handlers/directory-self-service.js', import.meta.url), 'utf8'),
   readFile(new URL('../public/parish/features/directory.js', import.meta.url), 'utf8'),
-  readFile(new URL('../public/parish/redesign.css', import.meta.url), 'utf8'),
+  readFile(new URL('../public/parish/directory.css', import.meta.url), 'utf8'),
   readFile(new URL('../public/myagapay/directory.html', import.meta.url), 'utf8'),
 ]);
 

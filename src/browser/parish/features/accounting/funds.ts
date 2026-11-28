@@ -3,17 +3,6 @@
 // Parish dashboard accounting: funds.
 // Classic script; preserve global names used by the dashboard and inline actions.
 
-function restrictionLabel(value: string) {
-  return (
-    {
-      unrestricted: 'Unrestricted',
-      board_designated: 'Board designated',
-      donor_restricted_temporary: 'Donor restricted · temporary',
-      donor_restricted_permanent: 'Donor restricted · permanent',
-    }[value] || value
-  );
-}
-
 function toggleAccountingFundAccountSection(category: string) {
   accountingFundAccountSections.has(category)
     ? accountingFundAccountSections.delete(category)

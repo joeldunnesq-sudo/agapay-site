@@ -1,15 +1,5 @@
 // Generated from src/browser/parish/features/accounting/funds.ts by npm run build:browser. Do not edit.
 'use strict';
-function restrictionLabel(value) {
-  return (
-    {
-      unrestricted: 'Unrestricted',
-      board_designated: 'Board designated',
-      donor_restricted_temporary: 'Donor restricted · temporary',
-      donor_restricted_permanent: 'Donor restricted · permanent',
-    }[value] || value
-  );
-}
 function toggleAccountingFundAccountSection(category) {
   accountingFundAccountSections.has(category)
     ? accountingFundAccountSections.delete(category)
