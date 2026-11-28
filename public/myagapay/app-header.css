@@ -388,11 +388,12 @@
 }
 
 /* Compact preview-style header used by the signed-in destinations. */
+.app-shared-header-page { --app-header-navy: #0c1d25; }
 .app-shared-header-page .app-header-bar {
   --app-header-inline-padding: 20px;
   min-height: 65px;
   padding: 10px var(--app-header-inline-padding);
-  background: #0c1d25;
+  background: var(--app-header-navy);
 }
 .app-header-brand { min-width:0; flex:1 1 auto; font-size:18px; font-weight:700; letter-spacing:.095em; color:#fff7e7; }
 .app-header-brand > span { min-width:0; }
@@ -421,10 +422,17 @@
   padding-left: max(var(--app-header-inline-padding), env(safe-area-inset-left, 0px));
   padding-right: max(var(--app-header-inline-padding), env(safe-area-inset-right, 0px));
 }
+.app-home-status-strip { display: none; }
 @media (orientation: portrait) {
-  .app-shared-header-page .app-home-ios-standalone .app-header-bar {
-    /* The iOS Home Screen app can blur content below the status-bar inset. */
-    --app-home-header-top-inset: calc(env(safe-area-inset-top, 0px) + 48px);
+  .app-home-status-strip {
+    /* iOS samples an opaque fixed element at the top of the viewport. */
+    display: block;
+    position: fixed;
+    inset: 0 0 auto;
+    height: 8px;
+    z-index: 31;
+    background-color: var(--app-header-navy);
+    pointer-events: none;
   }
 }
 .app-shared-header-page .app-home-header .koinonia-mobile-menu {

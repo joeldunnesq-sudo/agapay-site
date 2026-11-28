@@ -213,6 +213,8 @@ try {
   await page.locator('.app-home-header').waitFor();
   await page.locator('.refined-liturgical-hero').waitFor();
   const homeBar = page.locator('.app-home-header .app-header-bar');
+  const statusStrip = page.locator('body > .app-home-status-strip');
+  assert.equal(await statusStrip.count(), 0, 'A Safari tab uses its normal browser chrome');
   assert.match(await page.locator('meta[name="viewport"]').getAttribute('content'), /viewport-fit=cover/);
   for (const width of [390, 402, 448, 540, 756]) {
     await page.setViewportSize({ width, height: 844 });
@@ -235,21 +237,39 @@ try {
     await homeBar.waitFor();
     const bar = await homeBar.boundingBox();
     assert.equal(bar.y, 0, 'The Home bar background should cover the status area');
-    // The iOS portrait overlay can extend to about 112px from the top of the screen.
-    assert.ok((await homeBrand.boundingBox()).y >= 112, 'The Home brand should clear the portrait overlay');
+    assert.equal(bar.height, browserBar.height, 'Installed Home uses only the normal safe-area spacing');
+    await statusStrip.waitFor();
+    assert.deepEqual(await statusStrip.boundingBox(), { x: 0, y: 0, width: 402, height: 8 });
+    const stripStyles = await statusStrip.evaluate((el) => {
+      const styles = getComputedStyle(el);
+      return [styles.position, styles.backgroundColor, styles.pointerEvents];
+    });
+    assert.deepEqual(stripStyles, [
+      'fixed',
+      await homeBar.evaluate((el) => getComputedStyle(el).backgroundColor),
+      'none',
+    ]);
+    assert.equal(await statusStrip.getAttribute('aria-hidden'), 'true');
+    assert.ok((await homeBrand.boundingBox()).y >= 72, 'The Home brand should clear the safe area');
     assert.ok(
-      (await homeBar.locator('[data-app-switch-church]').boundingBox()).y >= 112,
-      'The church switcher should clear the portrait overlay'
+      (await homeBar.locator('[data-app-switch-church]').boundingBox()).y >= 72,
+      'The church switcher should clear the safe area'
     );
-    assert.ok((await homeMenuButton.boundingBox()).y >= 112, 'The menu button should clear the portrait overlay');
+    assert.ok((await homeMenuButton.boundingBox()).y >= 72, 'The menu button should clear the safe area');
 
     await homeMenuButton.click();
     await homeSafeAreaMenu.waitFor({ state: 'visible' });
     assert.ok(
       (await homeSafeAreaMenu.boundingBox()).y >= bar.y + bar.height,
-      'The menu should open below the taller bar'
+      'The menu should open below the Home bar'
     );
     await page.keyboard.press('Escape');
+    await page
+      .locator('.refined-liturgical-hero')
+      .evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    assert.ok((await homeBar.boundingBox()).y < 0, 'The Home bar scrolls with the page');
+    assert.deepEqual(await statusStrip.boundingBox(), { x: 0, y: 0, width: 402, height: 8 });
+    await homeBar.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
 
     await page.setViewportSize({ width: 756, height: 352 });
     await homeDevtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 62, right: 62, bottom: 21 } });
@@ -260,6 +280,7 @@ try {
     assert.ok(menuButton.x + menuButton.width <= 756 - 62, 'The Home menu button should clear the landscape cutout');
     assert.equal(landscapeBar.width, 756, 'The landscape bar background should span the viewport');
     assert.equal(landscapeBar.height, browserBar.height - 62, 'Landscape should use the compact bar');
+    assert.equal(await statusStrip.isVisible(), false, 'Landscape retains its normal safe-area layout');
     await homeMenuButton.click();
     await homeSafeAreaMenu.waitFor({ state: 'visible' });
     const landscapeMenu = await homeSafeAreaMenu.boundingBox();
@@ -299,6 +320,7 @@ try {
   await homeGive.click();
   await page.waitForURL('**/myagapay/giving');
   await page.locator('#greeting').waitFor();
+  assert.equal(await statusStrip.count(), 0, 'Giving keeps its own header layout');
   await page.locator('.app-page-header [data-app-church-name]').getByText(activeParish.name, { exact: true }).waitFor();
   assert.equal(await page.locator('.app-giving-header [data-app-page-title]').count(), 0);
   assert.equal(await page.getByRole('link', { name: /^Make (an )?Offering$/i }).count(), 0);

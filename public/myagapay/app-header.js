@@ -186,7 +186,12 @@
     } else pageTitle.textContent = titles[key];
     if (key === 'parish-life') {
       header.classList.add('app-home-header');
-      header.classList.toggle('app-home-ios-standalone', navigator.standalone === true);
+      if (navigator.standalone === true) {
+        const statusStrip = document.createElement('div');
+        statusStrip.className = 'app-home-status-strip';
+        statusStrip.setAttribute('aria-hidden', 'true');
+        document.body.prepend(statusStrip);
+      }
     }
     main.prepend(header);
     const description = document.createElement('p');
