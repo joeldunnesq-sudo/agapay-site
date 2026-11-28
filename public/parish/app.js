@@ -1163,6 +1163,9 @@ async function removeParishLogo(btn) {
     }
   }
 }
+function defaultSacramentServiceTypes() {
+  return ['house_blessing', 'confession', 'counseling', 'baptism', 'wedding'];
+}
 function formatSacramentPriestsForSettings(priests) {
   const rows = Array.isArray(priests) ? priests : [];
   return rows.map((priest) => [priest.name, priest.email].filter(truthyParishSettings).join(' | ')).join('\n');

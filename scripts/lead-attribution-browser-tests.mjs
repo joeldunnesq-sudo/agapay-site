@@ -8,6 +8,10 @@ try {
   const context = await browser.newContext();
   const page = await context.newPage();
   const submissions = [];
+  let previewStyles = 0;
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/styles/koinonia-preview.css') previewStyles++;
+  });
   let failSubmission = false;
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
@@ -40,6 +44,12 @@ try {
   };
   await page.goto('https://agapay.test/give?utm_source=facebook&utm_medium=paid&utm_campaign=agapay-give');
   await ready();
+  assert.equal(previewStyles, 0, 'The preview stylesheet stays off the Give landing path');
+  const preview = page.locator('[data-koinonia-preview]');
+  await preview.scrollIntoViewIfNeeded();
+  await preview.getByRole('button', { name: 'Next screen' }).click();
+  assert.equal(previewStyles, 1);
+  assert.match(await preview.locator('[data-koinonia-caption]').innerText(), /Community/);
   await page.evaluate(() => { location.href = '/about'; });
   await page.waitForURL('**/about');
   await ready();

@@ -930,8 +930,6 @@ export default [
       globals: {
         dashboardLoadPromise: 'writable',
         currentParish: 'writable',
-        bookstoreCatalogState: 'writable',
-        bookstoreLowStockOnly: 'writable',
         parishFeatureRequests: 'writable',
         activeTab: 'readonly',
         setStatus: 'readonly',
@@ -941,8 +939,8 @@ export default [
         refreshParishLibraryNavigationStatus: 'readonly',
         saveSession: 'readonly',
         renderDashboard: 'readonly',
-        syncBookstoreLowStockNavigation: 'readonly',
-        loadBookstoreLowStockBadge: 'readonly',
+        isStarterTier: 'readonly',
+        moduleIncluded: 'readonly',
         switchTab: 'readonly',
         setSacramentsDashboardTab: 'readonly',
         showParishFeatureRequestPopup: 'readonly',
@@ -966,7 +964,7 @@ export default [
       '@typescript-eslint/no-unused-vars': [
         'error',
         {
-          varsIgnorePattern: '^(loadDashboard)$',
+          varsIgnorePattern: '^(loadDashboard|bookstoreLowStockOnly)$',
         },
       ],
     },

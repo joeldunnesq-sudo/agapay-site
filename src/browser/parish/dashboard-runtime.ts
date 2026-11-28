@@ -1,12 +1,46 @@
 'use strict';
 
-/* exported loadDashboard, bookstoreCatalogState, bookstoreLowStockOnly, parishFeatureRequests */
+/* exported loadDashboard, bookstoreCatalogState, bookstoreLowStockOnly, parishFeatureRequests, syncBookstoreLowStockNavigation */
 /* global dashboardLoadPromise:writable, currentParish:writable,
-  bookstoreCatalogState:writable, bookstoreLowStockOnly:writable, parishFeatureRequests:writable,
-  activeTab, setStatus, authHeaders, refreshSubscriptionStatus,
+  parishFeatureRequests:writable,
+  activeTab, setStatus, authHeaders, isStarterTier, moduleIncluded, refreshSubscriptionStatus,
   refreshStripeStatus, refreshParishLibraryNavigationStatus, saveSession, renderDashboard,
-  syncBookstoreLowStockNavigation, loadBookstoreLowStockBadge, switchTab, setSacramentsDashboardTab,
+  switchTab, setSacramentsDashboardTab,
   showParishFeatureRequestPopup, updateStewardshipBadges, isParishPlusActive, loadRegisteredParishFeature */
+
+function emptyBookstoreCatalog(): ParishBookstoreCatalogState {
+  return { loaded: false, products: [], lowStockProducts: [], countSessions: [], starterCatalog: [] };
+}
+
+let bookstoreCatalogState = emptyBookstoreCatalog();
+let bookstoreLowStockOnly = false;
+
+function syncBookstoreLowStockNavigation() {
+  const badge = document.getElementById('bookstoreLowStockNavBadge');
+  if (!badge) return;
+  const count = (bookstoreCatalogState.lowStockProducts || []).length;
+  badge.hidden = count === 0;
+  badge.textContent = count ? `${count} item${count === 1 ? '' : 's'} low on stock` : '';
+}
+
+async function loadBookstoreLowStockBadge() {
+  const parish = currentParish;
+  if (!parish || isStarterTier() || !moduleIncluded('bookstore')) return;
+  try {
+    const res = await fetch(
+      '/api/parish/dashboard/' + encodeURIComponent(parish.parishId) + '/bookstore/products/low-stock',
+      { headers: authHeaders() }
+    );
+    const data = (await res.json().catch(() => ({}))) as ParishCommerceResponse;
+    if (!res.ok) throw new Error(data.error || 'Unable to load low-stock items.');
+    if (currentParish !== parish || bookstoreCatalogState.loaded) return;
+    bookstoreCatalogState.lowStockProducts = data.products || [];
+    syncBookstoreLowStockNavigation();
+    window.ParishFeatureRegistry?.get('commerce')?.renderOverview();
+  } catch (error) {
+    console.warn('Unable to load bookstore low-stock badge.', error);
+  }
+}
 
 // Dashboard boot/retry lifecycle. Read legacy shared state only when called.
 function setDashboardBootMessage(title: string, message: string) {
@@ -118,18 +152,14 @@ async function loadDashboardInner(btn: HTMLButtonElement | null | undefined) {
         currentParish = data.parish;
       }
     }
-    await Promise.all([
-      subscriptionReturn ? undefined : refreshSubscriptionStatus({ quiet: true }),
-      refreshStripeStatus({ quiet: true, force: stripeReturn }),
-      refreshParishLibraryNavigationStatus(),
-    ]);
-    bookstoreCatalogState = {
-      loaded: false,
-      products: [],
-      lowStockProducts: [],
-      countSessions: [],
-      starterCatalog: [],
-    };
+    const deferStatus = initialLoad && !subscriptionReturn && !stripeReturn;
+    if (!deferStatus) {
+      await Promise.all([
+        subscriptionReturn ? undefined : refreshSubscriptionStatus({ quiet: true }),
+        refreshStripeStatus({ quiet: true, force: stripeReturn }),
+      ]);
+    }
+    bookstoreCatalogState = emptyBookstoreCatalog();
     bookstoreLowStockOnly = false;
     saveSession();
     renderDashboard();
@@ -137,19 +167,20 @@ async function loadDashboardInner(btn: HTMLButtonElement | null | undefined) {
     setTimeout(() => loadBookstoreLowStockBadge(), 150);
     const googleCalendarResult = new URLSearchParams(window.location.search).get('googleCalendar');
     if (googleCalendarResult) {
-      switchTab('sacraments');
-      setSacramentsDashboardTab('calendar');
-      setStatus(
-        googleCalendarResult === 'connected'
-          ? 'Google Calendar connected. Scheduled requests for this priest will now sync automatically.'
-          : new URLSearchParams(window.location.search).get('message') || 'Google Calendar could not be connected.',
-        googleCalendarResult === 'connected' ? 'success' : 'error'
-      );
-      const url = new URL(window.location.href);
-      url.searchParams.delete('googleCalendar');
-      url.searchParams.delete('message');
-      url.searchParams.set('tab', 'sacraments');
-      window.history.replaceState(null, '', url);
+      await switchTab('sacraments');
+      if (activeTab === 'sacraments') {
+        setSacramentsDashboardTab('calendar');
+        setStatus(
+          googleCalendarResult === 'connected'
+            ? 'Google Calendar connected. Scheduled requests for this priest will now sync automatically.'
+            : returnUrl.searchParams.get('message') || 'Google Calendar could not be connected.',
+          googleCalendarResult === 'connected' ? 'success' : 'error'
+        );
+        returnUrl.searchParams.delete('googleCalendar');
+        returnUrl.searchParams.delete('message');
+        returnUrl.searchParams.set('tab', 'sacraments');
+        window.history.replaceState(null, '', returnUrl);
+      }
     } else if (initialLoad) {
       if (subscriptionReturn || stripeReturn) {
         returnUrl.searchParams.delete('subscription_return');
@@ -171,6 +202,15 @@ async function loadDashboardInner(btn: HTMLButtonElement | null | undefined) {
     if (activeTab === 'stewardship') loadRegisteredParishFeature('stewardship', true);
     if (activeTab === 'communications') loadRegisteredParishFeature('koinonia');
     if (initialLoad) finishDashboardBoot();
+    void refreshParishLibraryNavigationStatus();
+    if (deferStatus) {
+      const parish = currentParish;
+      void Promise.all([refreshSubscriptionStatus({ quiet: true }), refreshStripeStatus({ quiet: true })])
+        .then((updated) => {
+          if (currentParish === parish && updated.some(Boolean)) renderDashboard();
+        })
+        .catch((error: unknown) => window.AgapayDiagnostics?.report(error, 'dashboard.status-refresh'));
+    }
   } catch (err) {
     currentParish = previousParish;
     const message =

@@ -6,26 +6,6 @@ function bookstoreApi(path = '') {
   if (!currentParish?.parishId) throw new Error('Load a parish first.');
   return '/api/parish/dashboard/' + encodeURIComponent(currentParish.parishId) + '/bookstore' + path;
 }
-function syncBookstoreLowStockNavigation() {
-  const badge = document.getElementById('bookstoreLowStockNavBadge');
-  if (!badge) return;
-  const count = (bookstoreCatalogState.lowStockProducts || []).length;
-  badge.hidden = count === 0;
-  badge.textContent = count ? `${count} item${count === 1 ? '' : 's'} low on stock` : '';
-}
-async function loadBookstoreLowStockBadge() {
-  if (!currentParish || isStarterTier() || !moduleIncluded('bookstore')) return;
-  try {
-    const res = await fetch(bookstoreApi('/products/low-stock'), { headers: authHeaders() });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Unable to load low-stock items.');
-    bookstoreCatalogState.lowStockProducts = data.products || [];
-    syncBookstoreLowStockNavigation();
-    window.ParishFeatureRegistry?.get('commerce')?.renderOverview();
-  } catch (error) {
-    console.warn('Unable to load bookstore low-stock badge.', error);
-  }
-}
 const BOOKSTORE_CATEGORY_LABELS = {
   book: 'Book',
   prayer_rope: 'Prayer Rope',

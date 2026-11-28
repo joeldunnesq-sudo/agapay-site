@@ -29,7 +29,6 @@ declare const wireGrades: LearnShellBindings['wireGrades'];
 declare const renderReportsComingSoon: LearnShellBindings['renderReportsComingSoon'];
 declare const renderPrintCenter: LearnShellBindings['renderPrintCenter'];
 declare const renderCommunity: LearnShellBindings['renderCommunity'];
-declare const wireCommunity: LearnShellBindings['wireCommunity'];
 declare const renderCoOp: LearnShellBindings['renderCoOp'];
 declare const loadSimpleSetupDraft: LearnShellBindings['loadSimpleSetupDraft'];
 declare const renderSimpleSetupWizard: LearnShellBindings['renderSimpleSetupWizard'];
@@ -376,7 +375,10 @@ async function mount() {
   if (pageKey === 'community') {
     const raw = await apiGet('/api/learn/community');
     renderLearnRoot(root, renderCommunity(prepareOdysseyViewModel(toCommunityViewModel(raw))));
-    if (!learnExperience().tefaActive && !marketingPreviewActive()) wireCommunity();
+    if (root && !learnExperience().tefaActive && !marketingPreviewActive()) {
+      const { wireCommunity } = await import('./dashboard-shell-community.js');
+      wireCommunity(root, { apiPost, showLearnDialog });
+    }
     return;
   }
   if (pageKey === 'co-op') {

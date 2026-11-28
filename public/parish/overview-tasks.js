@@ -1,6 +1,6 @@
 'use strict';
 
-/* global currentParish, moduleIncluded, authHeaders, isOverdue, escapeAttr, escapeHtml, sacramentsDashboardTab:writable, switchTab, activeTab, setParishPrayerFilter, setKoinoniaStudioView, setBookstoreOrderAttention, accountingReconciliationView:writable, openAccountingHomeTask, accountingOverviewBillFilter:writable, accountingPayablesView:writable, directoryQueueFocusRequested:writable, directoryAdminApi, switchDirectoryAdminTab */
+/* global currentParish, moduleIncluded, authHeaders, isOverdue, escapeAttr, escapeHtml, setSacramentsDashboardTab, switchTab, activeTab, setParishPrayerFilter, setKoinoniaStudioView, setBookstoreOrderAttention, accountingReconciliationView:writable, openAccountingHomeTask, accountingOverviewBillFilter:writable, accountingPayablesView:writable, directoryQueueFocusRequested:writable, directoryAdminApi, switchDirectoryAdminTab */
 
 // Each summary uses the destination feature's existing access checks.
 let parishOverviewTasksRequest = 0;
@@ -140,9 +140,9 @@ async function refreshParishOverviewTasks() {
 
 async function openParishOverviewTask(action) {
   if (action === 'sacraments') {
-    sacramentsDashboardTab = 'requests';
     await switchTab('sacraments');
     if (activeTab !== 'sacraments') return;
+    setSacramentsDashboardTab('requests');
     document.querySelector('[data-sac-tab="requests"]')?.focus();
   } else if (action === 'prayers') {
     await switchTab('communications');

@@ -1,5 +1,35 @@
 // Generated from src/browser/parish/dashboard-runtime.ts by npm run build:browser. Do not edit.
 'use strict';
+function emptyBookstoreCatalog() {
+  return { loaded: false, products: [], lowStockProducts: [], countSessions: [], starterCatalog: [] };
+}
+let bookstoreCatalogState = emptyBookstoreCatalog();
+let bookstoreLowStockOnly = false;
+function syncBookstoreLowStockNavigation() {
+  const badge = document.getElementById('bookstoreLowStockNavBadge');
+  if (!badge) return;
+  const count = (bookstoreCatalogState.lowStockProducts || []).length;
+  badge.hidden = count === 0;
+  badge.textContent = count ? `${count} item${count === 1 ? '' : 's'} low on stock` : '';
+}
+async function loadBookstoreLowStockBadge() {
+  const parish = currentParish;
+  if (!parish || isStarterTier() || !moduleIncluded('bookstore')) return;
+  try {
+    const res = await fetch(
+      '/api/parish/dashboard/' + encodeURIComponent(parish.parishId) + '/bookstore/products/low-stock',
+      { headers: authHeaders() }
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Unable to load low-stock items.');
+    if (currentParish !== parish || bookstoreCatalogState.loaded) return;
+    bookstoreCatalogState.lowStockProducts = data.products || [];
+    syncBookstoreLowStockNavigation();
+    window.ParishFeatureRegistry?.get('commerce')?.renderOverview();
+  } catch (error) {
+    console.warn('Unable to load bookstore low-stock badge.', error);
+  }
+}
 function setDashboardBootMessage(title, message) {
   const titleEl = document.getElementById('dashboardBootTitle');
   const messageEl = document.getElementById('dashboardBootMessage');
@@ -99,18 +129,14 @@ async function loadDashboardInner(btn) {
         currentParish = data.parish;
       }
     }
-    await Promise.all([
-      subscriptionReturn ? void 0 : refreshSubscriptionStatus({ quiet: true }),
-      refreshStripeStatus({ quiet: true, force: stripeReturn }),
-      refreshParishLibraryNavigationStatus(),
-    ]);
-    bookstoreCatalogState = {
-      loaded: false,
-      products: [],
-      lowStockProducts: [],
-      countSessions: [],
-      starterCatalog: [],
-    };
+    const deferStatus = initialLoad && !subscriptionReturn && !stripeReturn;
+    if (!deferStatus) {
+      await Promise.all([
+        subscriptionReturn ? void 0 : refreshSubscriptionStatus({ quiet: true }),
+        refreshStripeStatus({ quiet: true, force: stripeReturn }),
+      ]);
+    }
+    bookstoreCatalogState = emptyBookstoreCatalog();
     bookstoreLowStockOnly = false;
     saveSession();
     renderDashboard();
@@ -118,19 +144,20 @@ async function loadDashboardInner(btn) {
     setTimeout(() => loadBookstoreLowStockBadge(), 150);
     const googleCalendarResult = new URLSearchParams(window.location.search).get('googleCalendar');
     if (googleCalendarResult) {
-      switchTab('sacraments');
-      setSacramentsDashboardTab('calendar');
-      setStatus(
-        googleCalendarResult === 'connected'
-          ? 'Google Calendar connected. Scheduled requests for this priest will now sync automatically.'
-          : new URLSearchParams(window.location.search).get('message') || 'Google Calendar could not be connected.',
-        googleCalendarResult === 'connected' ? 'success' : 'error'
-      );
-      const url = new URL(window.location.href);
-      url.searchParams.delete('googleCalendar');
-      url.searchParams.delete('message');
-      url.searchParams.set('tab', 'sacraments');
-      window.history.replaceState(null, '', url);
+      await switchTab('sacraments');
+      if (activeTab === 'sacraments') {
+        setSacramentsDashboardTab('calendar');
+        setStatus(
+          googleCalendarResult === 'connected'
+            ? 'Google Calendar connected. Scheduled requests for this priest will now sync automatically.'
+            : returnUrl.searchParams.get('message') || 'Google Calendar could not be connected.',
+          googleCalendarResult === 'connected' ? 'success' : 'error'
+        );
+        returnUrl.searchParams.delete('googleCalendar');
+        returnUrl.searchParams.delete('message');
+        returnUrl.searchParams.set('tab', 'sacraments');
+        window.history.replaceState(null, '', returnUrl);
+      }
     } else if (initialLoad) {
       if (subscriptionReturn || stripeReturn) {
         returnUrl.searchParams.delete('subscription_return');
@@ -148,6 +175,15 @@ async function loadDashboardInner(btn) {
     if (activeTab === 'stewardship') loadRegisteredParishFeature('stewardship', true);
     if (activeTab === 'communications') loadRegisteredParishFeature('koinonia');
     if (initialLoad) finishDashboardBoot();
+    void refreshParishLibraryNavigationStatus();
+    if (deferStatus) {
+      const parish = currentParish;
+      void Promise.all([refreshSubscriptionStatus({ quiet: true }), refreshStripeStatus({ quiet: true })])
+        .then((updated) => {
+          if (currentParish === parish && updated.some(Boolean)) renderDashboard();
+        })
+        .catch((error) => window.AgapayDiagnostics?.report(error, 'dashboard.status-refresh'));
+    }
   } catch (err) {
     currentParish = previousParish;
     const message =

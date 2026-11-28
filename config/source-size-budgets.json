@@ -3,7 +3,7 @@
   "files": {
     "public/admin/app.js": 3477,
     "public/donor/app.js": 2553,
-    "public/learn/dashboard-shell.js": 9272,
+    "public/learn/dashboard-shell.js": 8977,
     "public/parish/app.js": 2245,
     "public/parish/features/sacraments.js": 1577,
     "scripts/tax-exemption-tests.mjs": 1302,

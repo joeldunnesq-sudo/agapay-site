@@ -12,28 +12,6 @@ function bookstoreApi(path = '') {
   return '/api/parish/dashboard/' + encodeURIComponent(currentParish.parishId) + '/bookstore' + path;
 }
 
-function syncBookstoreLowStockNavigation() {
-  const badge = document.getElementById('bookstoreLowStockNavBadge') as HTMLElement;
-  if (!badge) return;
-  const count = (bookstoreCatalogState.lowStockProducts || []).length;
-  badge.hidden = count === 0;
-  badge.textContent = count ? `${count} item${count === 1 ? '' : 's'} low on stock` : '';
-}
-
-async function loadBookstoreLowStockBadge() {
-  if (!currentParish || isStarterTier() || !moduleIncluded('bookstore')) return;
-  try {
-    const res = await fetch(bookstoreApi('/products/low-stock'), { headers: authHeaders() });
-    const data = (await res.json().catch(() => ({}))) as ParishCommerceResponse;
-    if (!res.ok) throw new Error(data.error || 'Unable to load low-stock items.');
-    bookstoreCatalogState.lowStockProducts = data.products || [];
-    syncBookstoreLowStockNavigation();
-    window.ParishFeatureRegistry?.get('commerce')?.renderOverview();
-  } catch (error) {
-    console.warn('Unable to load bookstore low-stock badge.', error);
-  }
-}
-
 const BOOKSTORE_CATEGORY_LABELS: Record<string, string> = {
   book: 'Book',
   prayer_rope: 'Prayer Rope',
@@ -259,8 +237,6 @@ async function loadBookstoreCatalogTab(force = false) {
 // This page owns a category label table with a name also used on the separate donor page.
 export type {};
 type ParishGlobal_bookstoreApi = typeof bookstoreApi;
-type ParishGlobal_syncBookstoreLowStockNavigation = typeof syncBookstoreLowStockNavigation;
-type ParishGlobal_loadBookstoreLowStockBadge = typeof loadBookstoreLowStockBadge;
 type ParishGlobal_bookstoreCategoryOptions = typeof bookstoreCategoryOptions;
 type ParishGlobal_normalizeStateCode = typeof normalizeStateCode;
 type ParishGlobal_renderBookstoreTaxReminder = typeof renderBookstoreTaxReminder;
@@ -271,8 +247,6 @@ type ParishGlobal_bookstoreEditingProductId = string | null;
 type ParishGlobal_bookstoreEditingOriginalStock = typeof bookstoreEditingOriginalStock;
 declare global {
   var bookstoreApi: ParishGlobal_bookstoreApi;
-  var syncBookstoreLowStockNavigation: ParishGlobal_syncBookstoreLowStockNavigation;
-  var loadBookstoreLowStockBadge: ParishGlobal_loadBookstoreLowStockBadge;
   var bookstoreCategoryOptions: ParishGlobal_bookstoreCategoryOptions;
   var normalizeStateCode: ParishGlobal_normalizeStateCode;
   var renderBookstoreTaxReminder: ParishGlobal_renderBookstoreTaxReminder;

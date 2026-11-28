@@ -1,13 +1,5 @@
 // Generated from src/browser/parish/features/commerce.ts by npm run build:browser. Do not edit.
 'use strict';
-let bookstoreCatalogState = {
-  loaded: false,
-  products: [],
-  lowStockProducts: [],
-  countSessions: [],
-  starterCatalog: [],
-};
-let bookstoreLowStockOnly = false;
 (function registerCommerceWorkspace() {
   let commerceProductState = 'overview';
   function switchCommerceProduct(product, focus = true) {

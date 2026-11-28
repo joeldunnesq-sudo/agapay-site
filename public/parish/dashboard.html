@@ -14,8 +14,10 @@
 <template data-parish-tab-styles="communications"><link rel="stylesheet" href="/parish/koinonia.css?v=12acbee43de500d0" /></template>
   <link rel="stylesheet" href="/parish/redesign.css?v=3aead230a7033249" />
 <template data-parish-tab-styles="directory"><link rel="stylesheet" href="/parish/directory.css?v=d8c1c0c5a53aa9ad" /></template>
-  <link rel="stylesheet" href="/parish/this-week.css?v=4a93ce2f34e72562" />
-  <template data-parish-tab-styles="library"><link rel="stylesheet" href="/parish/library.css?v=ce5ede486631d64c" /></template>
+  <template data-parish-tab-styles="communications"><link rel="stylesheet" href="/parish/this-week.css?v=4a93ce2f34e72562" /></template>
+  <template data-parish-tab-styles="library"><link rel="stylesheet" href="/parish/library.css?v=ce5ede486631d64c" />
+    <script src="/parish/library.js?v=99cddac19e36c8d8"></script>
+  </template>
   <link rel="stylesheet" href="/styles/privileged-mfa.css?v=20261122mfaqr1" />
   <link rel="stylesheet" href="/styles/numbers.css" />
   <link rel="stylesheet" href="/styles/stewardship.css?v=20260902access1" />
@@ -1892,7 +1894,6 @@ Generate Monthly Financial Report
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="/liturgical-calendar.js?v=87b139e0c72b838d"></script>
-<script src="/parish/library.js?v=99cddac19e36c8d8"></script>
 <script src="/scripts/privileged-mfa.js?v=dc969f77eac267c9"></script>
   <template id="parish-directory-import-assets">
     <link rel="stylesheet" href="/parish/directory-import.css?v=10976820889c3326" />
@@ -1906,10 +1907,12 @@ Generate Monthly Financial Report
 <script src="/parish/feature-registry.js?v=1ad4ee7525e7653a"></script>
 <script src="/parish/features/staff-access.js?v=0464a9452ef9b876"></script>
 <script src="/parish/features/directory.js?v=59769bbfe0a1ca55"></script>
-<script src="/parish/features/library.js?v=bec3925960687e23"></script>
+<script src="/parish/features/library.js?v=31728404e32e9131"></script>
+<template data-parish-tab-styles="sacraments">
 <script src="/parish/features/sacraments/pastoral-followup.js?v=1d6bd0e1345d3d18"></script>
 <script src="/parish/features/sacraments/preparation.js?v=a740deb36bc2c83a"></script>
-<script src="/parish/features/sacraments.js?v=557ffeb7bc3dbe6d"></script>
+<script src="/parish/features/sacraments.js?v=aaa115e6275a09e9"></script>
+</template>
 <script src="/parish/accounting-journey.js?v=8aea4d32b6874f07"></script>
   <template id="parish-accounting-workspace-assets">
     <script src="/parish/features/accounting/workspace.js?v=b6349fd34d048ba8"></script>
@@ -1932,19 +1935,24 @@ Generate Monthly Financial Report
   </template>
 <script src="/parish/features/accounting/activation.js?v=61659da60df4f72d"></script>
 <script src="/parish/features/accounting.js?v=9521e1a69c169630"></script>
-<script src="/parish/features/commerce/bookstore-catalog.js?v=c8daf738bb5bc6ae"></script>
+<template data-parish-tab-styles="bookstore">
+<script src="/parish/features/commerce/bookstore-catalog.js?v=b5e4c0d4baeb1364"></script>
 <script src="/parish/features/commerce/bookstore-checkout.js?v=408c0df8ac281d32"></script>
 <script src="/parish/features/commerce/bookstore-sales.js?v=71cf685bd9dc6eb9"></script>
 <script src="/parish/features/commerce/offerings.js?v=8aa08f521de7ddd6"></script>
 <script src="/parish/features/commerce/bookstore-counts.js?v=660f430cd2593a6e"></script>
 <script src="/parish/features/commerce/bookstore-inventory.js?v=2685b3ba6bbb82c6"></script>
-<script src="/parish/features/commerce.js?v=354c8cdfb9ddd96c"></script>
+<script src="/parish/features/commerce.js?v=6258005f051b468e"></script>
+</template>
+<template data-parish-tab-styles="communications">
 <script src="/parish/features/koinonia/ministries.js?v=a98512ff3c5a17c2"></script>
 <script src="/parish/features/koinonia/bulletins.js?v=93fd335a4d84937f"></script>
 <script src="/parish/features/koinonia/announcements.js?v=6edf0b7b02889713"></script>
 <script src="/parish/features/koinonia/prayers.js?v=d81365565bca034f"></script>
 <script src="/parish/features/koinonia/media.js?v=239eeeeaeea363d1"></script>
 <script src="/parish/features/koinonia.js?v=5f5d31d4dc5ff792"></script>
+<script src="/parish/features/this-week.js?v=7c7fe4e349ed30eb"></script>
+</template>
 <script src="/parish/features/onboarding.js?v=ba6dba826e1649c0"></script>
 <script src="/parish/features/campaigns/website-embed.js?v=0c8bcf3af3b84659"></script>
 <script src="/parish/features/campaigns.js?v=c3c1cf2e54ddd9c3"></script>
@@ -1974,13 +1982,12 @@ Generate Monthly Financial Report
 <script src="/parish/features/giving/transfers.js?v=c4c120c8886b8769"></script>
 <script src="/parish/features/giving/insights.js?v=46975b9e8339c4e0"></script>
 <script src="/parish/features/giving.js?v=cab6300b7bf4f682"></script>
-<script src="/parish/features/this-week.js?v=7c7fe4e349ed30eb"></script>
 <script src="/parish/diagnostics.js?v=dac605ace7b48aa8"></script>
-<script src="/parish/dashboard-runtime.js?v=5cc755113c22dfee"></script>
-<script src="/parish/app-subscriptions-and-settlement.js?v=41f09303aa27053b"></script>
+<script src="/parish/dashboard-runtime.js?v=dda9aeb35445b993"></script>
+<script src="/parish/app-subscriptions-and-settlement.js?v=7f672ba8b58a6527"></script>
 <script src="/parish/settings-autosave.js?v=d92237959d86033f"></script>
-<script src="/parish/overview-tasks.js?v=94aab9d679e38b57"></script>
-<script src="/parish/app.js?v=042a787cc90bd1fd"></script>
+<script src="/parish/overview-tasks.js?v=02e91828674ffbc9"></script>
+<script src="/parish/app.js?v=309729b86a0543d8"></script>
 <script src="/parish/stewardship-sections.js?v=2"></script>
 <script src="/parish/givers-sections.js?v=f95de08b78577ff5"></script>
 </body>

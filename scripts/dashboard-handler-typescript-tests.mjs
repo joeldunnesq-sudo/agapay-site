@@ -6,6 +6,7 @@ import * as parishFacade from '../src/handlers/parish.js';
 import { issueParishDashboardSession, verifyParishDashboardPassword, parishIdIndexKey } from '../src/lib/core.js';
 import { recordParishFeatureRequest } from '../src/lib/parish-feature-requests.js';
 import { memoryRateLimiter } from './lib/memory-rate-limiter.mjs';
+import { directoryImportFixture } from './directory-import-fixture.mjs';
 
 class MemoryKV {
   values = new Map();
@@ -111,6 +112,37 @@ try {
   assert.equal(body.accountingCatalogConnected, false);
   assert.ok(body.parish.onboarding);
   assert.doesNotMatch(JSON.stringify(body), /private-legacy-token|tokenHash|sessionSalt|parishDashboardSessions/);
+  const { db: central, env: centralEnv } = directoryImportFixture();
+  try {
+    for (const migration of ['0021_accounting_control_plane.sql', '0059_parish_feature_requests.sql']) {
+      central.exec(readFileSync(new URL('../migrations/' + migration, import.meta.url), 'utf8'));
+    }
+    central.exec(`
+      INSERT INTO accounting_entities(id, parish_id, entity_status) VALUES ('entity-a', 'a', 'ready');
+      INSERT INTO accounting_databases(id, accounting_entity_id, environment, database_identifier, provisioning_status, health_status)
+      VALUES ('registry-a', 'entity-a', 'test', 'dashboard-books', 'ready', 'healthy');
+      WITH RECURSIVE sequence(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM sequence WHERE n < 1000)
+      INSERT INTO directory_people(id, created_by_parish_id, preferred_name, created_at, updated_at)
+      SELECT 'person-' || n, 'a', 'Synthetic person', 0, 0 FROM sequence;
+      INSERT INTO directory_parish_affiliations(id, person_id, parish_id, status, created_at, updated_at)
+      SELECT 'affiliation-' || id, id, 'a', 'member', 0, 0 FROM directory_people;
+      INSERT INTO directory_person_links(id, person_id, link_type, external_id, created_at, updated_at)
+      SELECT 'link-' || id, id, 'platform_user', 'user-' || id, 0, 0 FROM directory_people;
+    `);
+    const connected = await fixture();
+    Object.assign(connected.env, {
+      AGAPAY_DB: centralEnv.AGAPAY_DB,
+      ACCOUNTING_DATABASE_BINDINGS: JSON.stringify({ 'dashboard-books': 'TEST_BOOKS' }),
+      TEST_BOOKS: { prepare: () => assert.fail('Dashboard startup must not query parish books') },
+    });
+    const result = await connected.call();
+    assert.equal(result.status, 200);
+    const payload = await result.json();
+    assert.equal(payload.accountingCatalogConnected, true);
+    assert.equal(payload.parish.parishPricingUsage.representedHouseholds, 1000);
+  } finally {
+    central.close();
+  }
   const savedResponse = await f.call('PATCH', {
     parishName: ' New A ',
     timezone: 'not/a-zone',

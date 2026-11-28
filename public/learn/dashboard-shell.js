@@ -4371,7 +4371,7 @@ function renderCommunity(vm) {
             <button type="button" data-community-suggest-close aria-label="Close" style="border:0;background:transparent;font-size:24px;color:var(--muted);cursor:pointer;">×</button>
           </div>
           <div style="padding:20px 22px;display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-            <label style="grid-column:1/-1;display:grid;gap:5px;">Title<input name="title" required maxlength="120" style="border:1px solid var(--line);border-radius:9px;padding:10px;font:inherit;"></label>
+            <label style="grid-column:1/-1;display:grid;gap:5px;">Title<input name="resourceTitle" required maxlength="120" style="border:1px solid var(--line);border-radius:9px;padding:10px;font:inherit;"></label>
             <label style="grid-column:1/-1;display:grid;gap:5px;">Link<input name="url" type="url" required style="border:1px solid var(--line);border-radius:9px;padding:10px;font:inherit;"></label>
             <label style="display:grid;gap:5px;">Subject<input name="category" placeholder="Catechesis, History..." style="border:1px solid var(--line);border-radius:9px;padding:10px;font:inherit;"></label>
             <label style="display:grid;gap:5px;">Resource type<input name="resourceType" placeholder="Book, Website, Printable..." style="border:1px solid var(--line);border-radius:9px;padding:10px;font:inherit;"></label>
@@ -8021,216 +8021,6 @@ function wirePlanner(vm) {
     });
   });
 }
-function updateActiveButton(buttons, activeButton) {
-  buttons.forEach((button) => {
-    const active = button === activeButton;
-    button.style.background = active ? 'var(--navy)' : 'var(--paper)';
-    button.style.color = active ? '#f3ead4' : 'var(--ink)';
-    button.style.borderColor = active ? 'var(--gold)' : 'var(--line)';
-    button.setAttribute('aria-pressed', String(active));
-  });
-}
-function wireCommunityLegacy() {
-  const search = root.querySelector('[data-community-search]');
-  const cards = [...root.querySelectorAll('[data-community-card]')];
-  const count = root.querySelector('[data-community-count]');
-  const filterButtons = [...root.querySelectorAll('[data-community-filter]')];
-  let activeCategory = 'All';
-  const applyFilters = () => {
-    const query = (search?.value || '').trim().toLowerCase();
-    let shown = 0;
-    cards.forEach((card) => {
-      const matchesCategory = activeCategory === 'All' || card.dataset.category === activeCategory;
-      const matchesSearch = !query || (card.dataset.search || '').includes(query);
-      const visible = matchesCategory && matchesSearch;
-      card.hidden = !visible;
-      if (visible) shown += 1;
-    });
-    if (count)
-      count.innerHTML = `<span style="color:var(--gold);">✥</span> Showing ${shown} resources shared by Orthodox homeschool families`;
-  };
-  search?.addEventListener('input', applyFilters);
-  filterButtons.forEach((button) => {
-    button.addEventListener('click', () => {
-      activeCategory = button.dataset.communityFilter || 'All';
-      updateActiveButton(filterButtons, button);
-      applyFilters();
-    });
-  });
-  root.querySelectorAll('[data-community-sort]').forEach((button) => {
-    button.addEventListener('click', () =>
-      updateActiveButton([...root.querySelectorAll('[data-community-sort]')], button)
-    );
-  });
-  root.addEventListener('click', (event) => {
-    const vote = event.target.closest('[data-community-vote]');
-    if (vote) {
-      const value = vote.querySelector('span');
-      value.textContent = String((Number(value.textContent) || 0) + 1);
-      return;
-    }
-    const save = event.target.closest('[data-community-save]');
-    if (save) {
-      save.textContent = save.textContent.includes('Saved') ? '♡ Save' : '✓ Saved';
-      save.style.background = save.textContent.includes('Saved') ? 'var(--paper2)' : '#fbf2dd';
-      return;
-    }
-    if (event.target.closest('[data-community-add]')) {
-      showLearnDialog(
-        'Added to Library',
-        'This resource has been queued for the household library. Persistent community library syncing will use the same D1-backed profile store as setup.'
-      );
-    }
-  });
-  const panelEl = root.querySelector('[data-community-share-panel]');
-  root.querySelector('[data-community-share]')?.addEventListener('click', () => {
-    if (panelEl) {
-      panelEl.hidden = false;
-      panelEl.style.display = 'flex';
-    }
-  });
-  root.querySelectorAll('[data-community-share-close]').forEach((button) => {
-    button.addEventListener('click', () => {
-      if (panelEl) {
-        panelEl.hidden = true;
-        panelEl.style.display = 'none';
-      }
-    });
-  });
-  root.querySelector('[data-community-submit]')?.addEventListener('click', () => {
-    const title = root.querySelector('[name="community.title"]')?.value?.trim();
-    const url = safeExternalUrl(root.querySelector('[name="community.url"]')?.value);
-    const category = root.querySelector('[name="community.category"]')?.value?.trim() || 'Community';
-    if (!title || !url) {
-      showLearnDialog(
-        'Resource needs a title and link',
-        'Add a title and a valid http or https URL before sharing this resource.'
-      );
-      return;
-    }
-    showLearnDialog('Resource Shared', `${title} has been added to this community view for review.`);
-    if (panelEl) {
-      panelEl.hidden = true;
-      panelEl.style.display = 'none';
-    }
-    const grid = root.querySelector('[data-community-grid]');
-    if (grid) {
-      const searchText = `${title} ${category}`.toLowerCase();
-      const card = document.createElement('article');
-      card.dataset.communityCard = '';
-      card.dataset.category = category;
-      card.dataset.search = searchText;
-      card.style.cssText =
-        'background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:11px;';
-      const art = document.createElement('div');
-      art.style.cssText =
-        'height:92px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(135deg,#f6edd6,var(--paper2));display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:36px;';
-      art.textContent = '✥';
-      const heading = document.createElement('strong');
-      heading.style.cssText = "font-family:'Cormorant Garamond',serif;font-size:20px;";
-      heading.textContent = title;
-      const description = document.createElement('p');
-      description.style.cssText = 'font-size:13px;color:#3a4256;line-height:1.4;margin:0;';
-      description.textContent = 'Newly shared by this household.';
-      const link = document.createElement('a');
-      link.href = url;
-      link.target = '_blank';
-      link.rel = 'noreferrer';
-      link.style.cssText = 'color:var(--gold);text-decoration:none;';
-      link.textContent = 'Open resource ↗';
-      card.append(art, heading, description, link);
-      grid.prepend(card);
-    }
-  });
-}
-function wireCommunity() {
-  const search = root.querySelector('[data-community-search]');
-  const category = root.querySelector('[data-community-category]');
-  const resourceType = root.querySelector('[data-community-resource-type]');
-  const mediaType = root.querySelector('[data-community-media-type]');
-  const cards = [...root.querySelectorAll('[data-community-card]')];
-  const count = root.querySelector('[data-community-count]');
-  const empty = root.querySelector('[data-community-empty]');
-  const applyFilters = () => {
-    const query = (search?.value || '').trim().toLowerCase();
-    let shown = 0;
-    cards.forEach((card) => {
-      const matches =
-        (!query || (card.dataset.search || '').includes(query)) &&
-        (!category || category.value === 'All' || card.dataset.category === category.value) &&
-        (!resourceType || resourceType.value === 'All' || card.dataset.resourceType === resourceType.value) &&
-        (!mediaType || mediaType.value === 'All' || card.dataset.mediaType === mediaType.value);
-      card.hidden = !matches;
-      if (matches) shown += 1;
-    });
-    if (count) count.textContent = `Showing ${shown} curated ${shown === 1 ? 'resource' : 'resources'}`;
-    if (empty) empty.hidden = shown !== 0;
-  };
-  search?.addEventListener('input', applyFilters);
-  [category, resourceType, mediaType].forEach((control) => control?.addEventListener('change', applyFilters));
-  root.querySelectorAll('[data-community-flag]').forEach((button) => {
-    button.addEventListener('click', async () => {
-      button.disabled = true;
-      try {
-        await apiPost(
-          `/api/learn/community/resources/${encodeURIComponent(button.dataset.communityFlag || '')}/flag`,
-          {}
-        );
-        button.textContent = 'Flagged';
-        showLearnDialog('Sent for Review', 'An AGAPAY administrator will review this resource.', []);
-      } catch (error) {
-        button.disabled = false;
-        showLearnDialog('Could Not Flag Resource', error.message || 'Please try again.', []);
-      }
-    });
-  });
-  const dialog = root.querySelector('[data-community-suggest-dialog]');
-  const form = root.querySelector('[data-community-suggest-form]');
-  const closeDialog = () => {
-    if (!dialog) return;
-    dialog.hidden = true;
-    dialog.style.display = 'none';
-  };
-  root.querySelector('[data-community-suggest]')?.addEventListener('click', () => {
-    if (!dialog) return;
-    dialog.hidden = false;
-    dialog.style.display = 'flex';
-  });
-  root
-    .querySelectorAll('[data-community-suggest-close]')
-    .forEach((button) => button.addEventListener('click', closeDialog));
-  form?.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const status = form.querySelector('[data-community-suggest-status]');
-    const submit = form.querySelector('button[type="submit"]');
-    const values = new FormData(form);
-    if (submit) submit.disabled = true;
-    if (status) status.textContent = 'Sending your suggestion for review...';
-    try {
-      await apiPost('/api/learn/community/resources', {
-        title: values.get('title'),
-        url: values.get('url'),
-        category: values.get('category'),
-        resourceType: values.get('resourceType'),
-        mediaType: values.get('mediaType'),
-        ageRange: values.get('ageRange'),
-        tags: values.get('tags'),
-        description: values.get('description'),
-      });
-      form.reset();
-      closeDialog();
-      showLearnDialog(
-        'Resource Submitted',
-        'Thank you. The resource is now in the AGAPAY moderation queue and will not appear publicly until it is approved.',
-        []
-      );
-    } catch (error) {
-      if (status) status.textContent = error.message || 'The resource could not be submitted.';
-    } finally {
-      if (submit) submit.disabled = false;
-    }
-  });
-}
 function wireReports(vm) {
   const reportTemplateId = (label = 'Year-End Report') => {
     const lower = String(label || '').toLowerCase();
@@ -8821,7 +8611,10 @@ async function mount() {
   if (pageKey === 'community') {
     const raw = await apiGet('/api/learn/community');
     renderLearnRoot(root, renderCommunity(prepareOdysseyViewModel(toCommunityViewModel(raw))));
-    if (!learnExperience().tefaActive && !marketingPreviewActive()) wireCommunity();
+    if (root && !learnExperience().tefaActive && !marketingPreviewActive()) {
+      const { wireCommunity } = await import('./dashboard-shell-community.js');
+      wireCommunity(root, { apiPost, showLearnDialog });
+    }
     return;
   }
   if (pageKey === 'co-op') {

@@ -426,3 +426,48 @@ a { color: inherit; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Reserve the device frame and the first preview slide before the controls load. */
+.preview-device-frame {
+  --device-bezel: 7px;
+  --device-radius: 32px;
+  --device-top: 26px;
+  --device-camera: 12px;
+  position: relative;
+  display: block;
+  padding: var(--device-top) var(--device-bezel) var(--device-bezel);
+  border: 1px solid #41525a;
+  border-radius: var(--device-radius);
+  background: #101e27;
+  box-shadow: 0 22px 42px -16px rgba(6,21,34,.45), inset 0 1px rgba(255,255,255,.12);
+}
+.preview-device-frame::before {
+  content: "";
+  position: absolute;
+  top: calc((var(--device-top) - var(--device-camera)) / 2);
+  left: 50%;
+  width: 29%;
+  height: var(--device-camera);
+  border-radius: 999px;
+  transform: translateX(-50%);
+  background: radial-gradient(circle at 82% 50%, #375065 0 1px, #16232f 1.5px 2.5px, #030608 3px);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.09), inset 0 1px 3px #000;
+  pointer-events: none;
+}
+.preview-device-screen {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: hidden;
+  border-radius: calc(var(--device-radius) - var(--device-bezel) - 2px);
+  background: #0c1d25;
+}
+.give-koinonia-phone { width: clamp(228px,38vw,292px); margin: 0; }
+.give-koinonia-viewport { position: relative; aspect-ratio: 720 / 1560; }
+.give-koinonia-track { position: absolute; inset: 0; height: 300%; transform: translateY(0); transition: transform 1.2s cubic-bezier(.65,0,.25,1); }
+.give-koinonia-slide { height: calc(100% / 3); overflow: hidden; }
+.give-koinonia-slide img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.give-koinonia-phone figcaption { margin-top: .8rem; color: #53616a; font: 600 .75rem/1.4 "DM Sans",Arial,sans-serif; text-align: center; }
+@media (max-width: 560px) {
+  .give-koinonia-phone { width: min(260px,76vw); }
+}

@@ -251,6 +251,7 @@ const productUi = [
   'scripts/push-notifications-typescript-browser-tests.mjs',
   'scripts/app-header-browser-tests.mjs',
   'scripts/parish-dashboard-browser-tests.mjs',
+  'scripts/dashboard-performance-browser.mjs',
   'scripts/parish-first-login-browser-tests.mjs',
   'scripts/donor-signup-browser-tests.mjs',
   'scripts/donor-fund-checkout-browser-tests.mjs',

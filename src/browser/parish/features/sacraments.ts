@@ -184,13 +184,7 @@ const SAC_TIMEZONE_OPTIONS = [
   ['Pacific/Honolulu', 'Hawaii (Honolulu)'],
 ];
 const SAC_DAY_LABELS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const SAC_DEFAULT_SERVICE_TYPES = ['house_blessing', 'confession', 'counseling', 'baptism', 'wedding'];
-const SAC_EDITABLE_SERVICE_TYPES = [...SAC_DEFAULT_SERVICE_TYPES];
 const SAC_SCHEDULABLE_TYPES = ['house_blessing', 'confession', 'home_visit', 'office_visit', 'anointing', 'counseling'];
-
-function defaultSacramentServiceTypes() {
-  return [...SAC_DEFAULT_SERVICE_TYPES];
-}
 
 function selectedSacramentServiceTypes() {
   const types = selectedSacramentPriest().serviceTypes;
@@ -907,7 +901,6 @@ export type ParishSacBindings = {
   selectedSchedulableSacramentTypes: typeof selectedSchedulableSacramentTypes;
   SAC_TIMEZONE_OPTIONS: typeof SAC_TIMEZONE_OPTIONS;
   selectedSacramentServiceTypes: typeof selectedSacramentServiceTypes;
-  SAC_EDITABLE_SERVICE_TYPES: typeof SAC_EDITABLE_SERVICE_TYPES;
   sacramentTypeLabel: typeof sacramentTypeLabel;
   SAC_SCHEDULABLE_TYPES: typeof SAC_SCHEDULABLE_TYPES;
   selectedSacramentOfferingLabel: typeof selectedSacramentOfferingLabel;
@@ -919,5 +912,3 @@ export type ParishSacBindings = {
   sacramentsRuleEditor: typeof sacramentsRuleEditor;
   sacramentsState: typeof sacramentsState;
 };
-
-export type ParishSacDefaultServices = typeof defaultSacramentServiceTypes;

@@ -21,19 +21,25 @@ try {
       const request = route.request(),
         url = new URL(request.url());
       requests.push({ path: url.pathname, search: url.search, method: request.method() });
-      if (url.pathname === '/fixture')
+      if (url.pathname === '/fixture' || url.pathname === '/community-fixture')
         return route.fulfill({
           contentType: 'text/html',
-          body: '<!doctype html><html><head></head><body data-learn-page="dashboard"><main id="learnRoot"></main><script src="/learn/mobile-gate.js"></script></body></html>',
+          body: `<!doctype html><html><head></head><body data-learn-page="${url.pathname === '/fixture' ? 'dashboard' : 'community'}"><main id="learnRoot"></main><script src="/learn/mobile-gate.js"></script></body></html>`,
         });
       if (url.pathname.startsWith('/api/')) {
         assert.equal(request.headers().authorization, 'Bearer synthetic-learn-session');
+        if (url.pathname === '/api/learn/community/resources' && request.method() === 'POST') {
+          assert.equal(request.postDataJSON().title, 'Synthetic resource');
+          return route.fulfill({ json: { ok: true } });
+        }
         assert.equal(request.method(), 'GET', 'Opening Learn must not write records.');
         if (url.pathname.endsWith('/billing/status')) return route.fulfill({ json: { plan: 'free', printLimit: 3 } });
         if (url.pathname.endsWith('/google-calendar/status'))
           return route.fulfill({ json: { configured: false, connected: false } });
         if (url.pathname.endsWith('/dashboard'))
           return route.fulfill({ json: { setupCompleted: true, dashboard: repository.getDashboard() } });
+        if (url.pathname === '/api/learn/community')
+          return route.fulfill({ json: { community: repository.getCommunity() } });
         return route.fulfill({ json: {} });
       }
       if (helpers.includes(url.pathname)) {
@@ -96,6 +102,28 @@ try {
     assert.equal(safeRow.title, '"><img data-learn-boundary-payload src=x onerror=window.__learnAttack=1>&');
     assert.equal(safeRow.injected, 0);
     assert.equal(safeRow.executed, 0);
+    const communityController = '/learn/dashboard-shell-community.js';
+    assert.ok(!requests.some(({ path }) => path === communityController));
+    if (!phone) {
+      const controller = page.waitForResponse((response) => new URL(response.url()).pathname === communityController);
+      await page.goto('https://learn.test/community-fixture');
+      assert.equal((await controller).status(), 200);
+      const search = page.locator('[data-community-search]');
+      await search.fill('no matches for this query');
+      await page.locator('[data-community-empty]').waitFor({ state: 'visible' });
+      await search.clear();
+      await page.locator('[data-community-card]').first().waitFor({ state: 'visible' });
+      const form = page.locator('[data-community-suggest-form]');
+      await page.getByRole('button', { name: 'Suggest a resource →', exact: true }).click();
+      await form.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await page.getByRole('button', { name: 'Suggest a resource', exact: true }).click();
+      await form.getByLabel('Title', { exact: true }).fill('Synthetic resource');
+      await form.locator('[name=url]').fill('https://example.test/resource');
+      await form.locator('[name=description]').fill('A synthetic community resource.');
+      await form.locator('button[type=submit]').click();
+      await page.getByText('Resource Submitted', { exact: true }).waitFor();
+      assert.deepEqual(errors, []);
+    }
     await context.close();
   }
   console.log(
