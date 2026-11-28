@@ -1,3 +1,4 @@
+/* global switchTab */
 (() => {
   const workspace = document.querySelector('#tab-givers .gv-section-layout');
   if (!workspace) return;
@@ -15,11 +16,7 @@
       `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[button.dataset.gvView]}"/></svg>`
     );
   }
-  workspace.addEventListener('click', (event) => {
-    const trigger = event.target.closest('button[data-gv-view], button[data-gv-statement]');
-    if (!trigger) return;
-    const email = trigger.dataset.gvStatement;
-    const view = email ? 'statements' : trigger.dataset.gvView;
+  function selectView(view) {
     const selected = buttons.find((button) => button.dataset.gvView === view);
     if (!selected) return;
     panels.forEach((panel) => {
@@ -28,10 +25,23 @@
     buttons.forEach((button) => {
       button.setAttribute('aria-pressed', String(button === selected));
     });
-    if (email) {
+    return selected;
+  }
+  workspace.addEventListener('click', (event) => {
+    const trigger = event.target.closest('button[data-gv-view], button[data-gv-statement]');
+    if (!trigger) return;
+    const email = trigger.dataset.gvStatement;
+    const selected = selectView(email ? 'statements' : trigger.dataset.gvView);
+    if (email && selected) {
       const donor = workspace.querySelector('#gsPreviewDonor');
       if (donor && [...donor.options].some((option) => option.value === email)) donor.value = email;
       selected.focus();
     }
   });
+  for (const shortcut of document.querySelectorAll('[data-gv-shortcut]')) {
+    shortcut.addEventListener('click', () => {
+      switchTab('givers');
+      selectView(shortcut.dataset.gvShortcut)?.focus({ preventScroll: true });
+    });
+  }
 })();

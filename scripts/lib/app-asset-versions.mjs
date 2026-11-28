@@ -76,6 +76,7 @@ export const pageAssets = Object.freeze([
   '/parish/mfa-settings.js',
   '/parish/staff-login.js',
   '/parish/features/giving.js',
+  '/parish/givers-sections.js',
   '/parish/features/library.js',
   '/parish/features/stewardship/fees.js',
   '/parish/features/campaigns/website-embed.js',

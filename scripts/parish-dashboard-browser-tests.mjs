@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { openParishFixture, parish } from './lib/parish-browser-fixture.mjs';
+import { openParishFixture, origin, parish } from './lib/parish-browser-fixture.mjs';
 import { captureBrowserErrors } from './lib/browser-error-gate.mjs';
 
 // Globals read inside page.evaluate callbacks, provided by the actual dashboard.
@@ -167,8 +167,10 @@ try {
     }
   );
 
+  let demoStatus = 'not_started';
+  const simulatedCheckoutUrl = origin + '/synthetic-stripe-checkout';
   await scenario(
-    'Settings logo upgrade selects Give + and church-calendar dates convert automatically',
+    'Settings logo upgrade selects Give +, church-calendar dates convert, and the demo returns to refreshed setup',
     () => ({
       parish: {
         ...parish,
@@ -176,10 +178,14 @@ try {
           { id: 'starter', label: 'Give', monthlyCents: 0 },
           { id: 'giving', label: 'Give +', monthlyCents: 1900 },
         ],
-        subscriptionStatus: 'not_started',
-        subscriptionIntroDemoEligible: true,
+        subscriptionStatus: demoStatus,
+        subscriptionIntroDemoEligible: demoStatus !== 'trialing',
         liturgicalCalendar: 'julian',
-        setup: { billingActive: false, stripeConnected: false },
+        setup: { billingActive: demoStatus === 'trialing', stripeConnected: false },
+        onboarding: {
+          ...parish.onboarding,
+          blockers: [{ key: demoStatus === 'trialing' ? 'stripeConnected' : 'subscription' }],
+        },
       },
     }),
     async (fixture) => {
@@ -204,21 +210,35 @@ try {
       await fixture.page.locator('#settingsLiturgicalCalendar').selectOption('gregorian');
       assert.match(await fixture.page.locator('#patronalFeastPreview').textContent(), /November 25/);
       assert.equal(await fixture.page.evaluate(() => window.payload().patronalFeastDate), '11-25');
-      await fixture.page.evaluate(() => {
-        window.open = () => null;
-      });
+      await fixture.page.route(simulatedCheckoutUrl, (route) =>
+        route.fulfill({
+          contentType: 'text/html',
+          body: '<a href="/parish/dashboard?subscription_return=synthetic">Return from Stripe</a>',
+        })
+      );
       await fixture.page.locator('[data-settings-section="billing"]').click();
       await fixture.page.getByRole('button', { name: 'Start free 30-day demo', exact: true }).click();
-      await fixture.page.locator('#subscriptionUpgradeLinkBox.visible').waitFor();
-      assert.equal(
-        await fixture.page.locator('#subscriptionUpgradeLink').getAttribute('href'),
-        'https://checkout.stripe.com/synthetic'
-      );
+      await fixture.page.waitForURL(simulatedCheckoutUrl);
+      await fixture.page.getByRole('link', { name: 'Return from Stripe' }).click();
+      await fixture.page.waitForURL(origin + '/parish/dashboard');
+      await ready(fixture.page);
+      await fixture.page
+        .locator('#setupWizardPane')
+        .getByRole('button', { name: 'Connect Stripe', exact: true })
+        .waitFor();
+      assert.equal(demoStatus, 'trialing');
+      assert.equal(fixture.context.pages().length, 1);
     },
     {
       '/subscription-checkout': (request) => {
         assert.equal(request.postDataJSON().subscriptionTier, 'giving');
-        return { body: { checkoutUrl: 'https://checkout.stripe.com/synthetic' } };
+        demoStatus = 'trial_checkout_created';
+        return { body: { checkoutUrl: simulatedCheckoutUrl } };
+      },
+      '/subscription-refresh': () => {
+        assert.equal(demoStatus, 'trial_checkout_created');
+        demoStatus = 'trialing';
+        return { body: { subscriptionStatus: 'trialing' } };
       },
     }
   );
@@ -327,12 +347,15 @@ try {
         currentParish.onboarding = { enabled: true, state: 'LIVE' };
         renderSetupWizard();
       });
-      assert.equal(await pane.textContent(), '', 'completed onboarding must clear the setup wizard');
+      const sharing = pane.getByRole('region', { name: 'Giving is live' });
+      await sharing.getByRole('button', { name: 'Copy giving link', exact: true }).waitFor();
+      assert.equal(await pane.locator('.parish-setup-stages, #treasurerSignoff').count(), 0);
       await page.evaluate(() => {
         currentParish.onboarding.steps = [{ key: 'credential', passed: false }];
         renderSetupWizard();
       });
       assert.ok((await pane.textContent()).includes('Treasurer access needs one final step'));
+      assert.equal(await sharing.isVisible(), true);
     }
   );
 

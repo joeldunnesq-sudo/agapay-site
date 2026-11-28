@@ -2194,7 +2194,7 @@ export default [
         'error',
         {
           varsIgnorePattern:
-            '^(uploadParishLogo|removeParishLogo|formatSacramentPriestsForSettings|parseSacramentPriestsFromSettings|saveDashboard|copyPayload|startStripeOnboarding|startSubscriptionCheckout|reviewSubscriptionUpgrade|loadStripeVolume|copyNonprofitPricingStatement|saveNonprofitPricingAttestation|uploadNonprofitPricingDocument|markNonprofitPricingSubmitted|recordNonprofitPricingDecision|viewNonprofitPricingDocument)$',
+            '^(uploadParishLogo|removeParishLogo|formatSacramentPriestsForSettings|parseSacramentPriestsFromSettings|saveDashboard|copyPayload|loadStripeVolume|copyNonprofitPricingStatement|saveNonprofitPricingAttestation|uploadNonprofitPricingDocument|markNonprofitPricingSubmitted|recordNonprofitPricingDecision|viewNonprofitPricingDocument)$',
         },
       ],
     },
@@ -2206,7 +2206,7 @@ export default [
         'error',
         {
           varsIgnorePattern:
-            '^(updateStarterPaywalls|accountingStaffSession|updateStewardshipBadges|createSettlementProfile|renameSettlementProfile|toggleSettlementProfileActive|setDefaultGivingProfile|setDefaultCommerceProfile|assignSettlementModule|formatSacramentDateRange|syncSacramentsBlackoutEndDate|parishHouseholdPickerMarkup|syncParishHouseholdPricing|parishPricingUsageMarkup|tierOptionsMarkup|subscriptionAddOnPickerMarkup|syncSubscriptionAddOnVisibility|setupCheckMarkup|refreshStripeStatus|communityMarkIcon|renderSubscriptionPanel|updateTierScopedNavigation|changeDemoTier|openSubscriptionPortal|openSubscriptionCancellation)$',
+            '^(updateStarterPaywalls|accountingStaffSession|updateStewardshipBadges|createSettlementProfile|renameSettlementProfile|toggleSettlementProfileActive|setDefaultGivingProfile|setDefaultCommerceProfile|assignSettlementModule|formatSacramentDateRange|syncSacramentsBlackoutEndDate|parishHouseholdPickerMarkup|syncParishHouseholdPricing|parishPricingUsageMarkup|tierOptionsMarkup|subscriptionAddOnPickerMarkup|syncSubscriptionAddOnVisibility|setupCheckMarkup|refreshStripeStatus|communityMarkIcon|renderSubscriptionPanel|updateTierScopedNavigation|changeDemoTier|openSubscriptionPortal|openSubscriptionCancellation|startStripeOnboarding|startSubscriptionCheckout|reviewSubscriptionUpgrade)$',
           argsIgnorePattern: '^options$',
         },
       ],

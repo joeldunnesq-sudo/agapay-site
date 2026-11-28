@@ -104,8 +104,7 @@ function brandQrSvg(svg, logoHref) {
       </g>`;
   return svg.replace('</svg>', `${badge}</svg>`);
 }
-async function copyGivingLink() {
-  const url = givingQrUrl();
+async function copyGivingLink(url = givingQrUrl()) {
   if (!url) {
     setStatus('Load a parish first.', 'error');
     return;

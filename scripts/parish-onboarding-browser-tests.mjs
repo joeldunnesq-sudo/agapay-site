@@ -46,14 +46,45 @@ async function confirmations(page, checked) {
 
 try {
   await scenario(
-    'live parish keeps the completed wizard cleared after reload',
+    'live parish keeps sharing actions after reload',
     () => ({ parish: { ...parish, givingStatus: 'active', onboarding: { enabled: true, state: 'LIVE' } } }),
     async (page) => {
-      assert.equal(await page.locator('#setupWizardPane').textContent(), '');
+      const share = page.getByRole('region', { name: 'Giving is live' });
+      await share.getByRole('button', { name: 'Copy giving link' }).waitFor();
+      assert.equal(
+        await share.getByRole('link', { name: 'Open giving page' }).getAttribute('href'),
+        '/give/synthetic-parish'
+      );
+      await share.getByRole('button', { name: 'Download QR code' }).waitFor();
       await page.reload();
       await page.waitForFunction(() => document.body.classList.contains('dashboard-ready'));
-      assert.equal(await page.locator('#setupWizardPane').textContent(), '');
+      await share.getByRole('button', { name: 'Copy giving link' }).waitFor();
       assert.equal(await page.locator('.treasurer-signoff, .parish-setup-stages').count(), 0);
+    }
+  );
+  await scenario(
+    'Choose plan puts the focused picker ahead of tax details',
+    () => ({
+      parish: {
+        ...parish,
+        subscriptionIntroDemoEligible: true,
+        onboarding: { enabled: true, state: 'SETUP', blockers: [{ key: 'subscription' }] },
+      },
+    }),
+    async (page) => {
+      await page.getByRole('button', { name: 'Choose plan', exact: true }).click();
+      const picker = page.locator('#subscriptionTierUpgrade');
+      await picker.waitFor({ state: 'visible' });
+      await page.waitForFunction(() => document.activeElement?.id === 'subscriptionTierUpgrade');
+      assert.equal(
+        await picker.evaluate((element) =>
+          Boolean(
+            element.compareDocumentPosition(document.getElementById('taxExemptionPane')) &
+            Node.DOCUMENT_POSITION_FOLLOWING
+          )
+        ),
+        true
+      );
     }
   );
   const registrationPage = await browser.newPage();
@@ -425,7 +456,10 @@ try {
       await confirmations(page, true);
       await goLive.click();
       await page.locator('#treasurerSignoff').waitFor({ state: 'detached' });
-      assert.equal(await page.locator('#setupWizardPane').textContent(), '', 'Go Live clears the wizard immediately');
+      const share = page.getByRole('region', { name: 'Giving is live' });
+      await share.getByRole('button', { name: 'Copy giving link' }).waitFor();
+      await share.getByRole('link', { name: 'Open giving page' }).waitFor();
+      assert.equal(await share.getByRole('heading').evaluate((element) => document.activeElement === element), true);
       assert.equal(await page.locator('.setup-wizard-card').count(), 0);
       assert.equal(submissions.length, 3);
       assert.deepEqual(

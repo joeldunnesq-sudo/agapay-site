@@ -92,19 +92,35 @@ async function loadDashboardInner(btn: HTMLButtonElement | null | undefined) {
     loadBtn.disabled = true;
   }
   try {
-    const res = await fetch('/api/parish/dashboard/' + encodeURIComponent(parishId), { headers: authHeaders() });
-    if (!res.ok) throw Object.assign(new Error('Dashboard request failed'), { status: res.status });
-    const data = (await res.json()) as {
-      parish?: ParishWorkspaceIdentity;
-      featureRequests?: import('./app-contracts.js').ParishAppFeatureRequest[];
+    const readDashboard = async () => {
+      const res = await fetch('/api/parish/dashboard/' + encodeURIComponent(parishId), { headers: authHeaders() });
+      if (!res.ok) throw Object.assign(new Error('Dashboard request failed'), { status: res.status });
+      const data = (await res.json()) as {
+        parish: ParishWorkspaceIdentity;
+        featureRequests?: import('./app-contracts.js').ParishAppFeatureRequest[];
+      };
+      if (!data.parish || typeof data.parish !== 'object' || Array.isArray(data.parish) || !data.parish.parishId) {
+        throw new TypeError('Dashboard response is missing its parish');
+      }
+      return data;
     };
-    if (!data.parish || typeof data.parish !== 'object' || Array.isArray(data.parish) || !data.parish.parishId) {
-      throw new TypeError('Dashboard response is missing its parish');
-    }
+    const returnUrl = new URL(window.location.href);
+    const subscriptionReturn = initialLoad && returnUrl.searchParams.has('subscription_return');
+    const stripeReturn = initialLoad && returnUrl.searchParams.has('stripe_return');
+    let data = await readDashboard();
     currentParish = data.parish;
+    if (subscriptionReturn) {
+      const previousStatus = currentParish.subscriptionStatus;
+      await refreshSubscriptionStatus({ quiet: true });
+      if (currentParish.subscriptionStatus !== previousStatus) {
+        // Stripe can confirm the trial before the webhook updates the dashboard's setup state.
+        data = await readDashboard();
+        currentParish = data.parish;
+      }
+    }
     await Promise.all([
-      refreshSubscriptionStatus({ quiet: true }),
-      refreshStripeStatus({ quiet: true }),
+      subscriptionReturn ? undefined : refreshSubscriptionStatus({ quiet: true }),
+      refreshStripeStatus({ quiet: true, force: stripeReturn }),
       refreshParishLibraryNavigationStatus(),
     ]);
     bookstoreCatalogState = {
@@ -135,6 +151,11 @@ async function loadDashboardInner(btn: HTMLButtonElement | null | undefined) {
       url.searchParams.set('tab', 'sacraments');
       window.history.replaceState(null, '', url);
     } else if (initialLoad) {
+      if (subscriptionReturn || stripeReturn) {
+        returnUrl.searchParams.delete('subscription_return');
+        returnUrl.searchParams.delete('stripe_return');
+        window.history.replaceState(null, '', returnUrl);
+      }
       const tab = new URLSearchParams(window.location.search).get('tab') as ParishDashboardSection | null;
       if (tab && document.getElementById('nav-' + tab)) switchTab(tab);
     }

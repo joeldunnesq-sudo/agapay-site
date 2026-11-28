@@ -110,6 +110,18 @@ async function downloadedText(page, action) {
 }
 
 try {
+  await scenario('Giving Overview opens Monthly Export directly', async (page) => {
+    await page.getByRole('button', { name: /Monthly Giving Export/ }).click();
+    const exportTab = page.getByRole('button', { name: 'Monthly Export', exact: true });
+    assert.equal(await exportTab.getAttribute('aria-pressed'), 'true');
+    await page.getByRole('button', { name: 'Export giving CSV', exact: true }).waitFor();
+    assert.equal(
+      await page.getByRole('button', { name: 'Donor Records', exact: true }).getAttribute('aria-pressed'),
+      'false'
+    );
+    assert.equal(new URL(page.url()).searchParams.get('tab'), 'givers');
+  });
+
   let summaryFails = false,
     commemorationFails = false;
   await scenario(

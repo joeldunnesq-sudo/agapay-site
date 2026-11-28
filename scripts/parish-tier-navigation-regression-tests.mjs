@@ -136,7 +136,7 @@ assert.match(
 // real DOM in parish-dashboard-browser-tests.mjs, including failed-render retry.
 assert.match(
   parishRuntime,
-  /await Promise\.all\(\[\s*refreshSubscriptionStatus[\s\S]*refreshStripeStatus[\s\S]*refreshParishLibraryNavigationStatus/,
+  /await Promise\.all\(\[\s*(?:subscriptionReturn \? (?:void 0|undefined) : )?refreshSubscriptionStatus[\s\S]*refreshStripeStatus[\s\S]*refreshParishLibraryNavigationStatus/,
   'independent status refreshes should run concurrently to reduce startup time'
 );
 
