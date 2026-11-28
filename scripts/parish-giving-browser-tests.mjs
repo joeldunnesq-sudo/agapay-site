@@ -128,7 +128,9 @@ try {
     'overview, recurring health, commemorations, and QR fallback survive refresh failures',
     async (page) => {
       await page.waitForFunction(() => document.getElementById('pdxKpiDonors').textContent === '2');
-      assert.ok((await page.locator('#pdxHeroSub').textContent()).includes('Gross $125'));
+      assert.ok((await page.locator('#pdxHeroSub').textContent()).includes('Gross gifts $125.00'));
+      assert.equal(await page.locator('#pdxKpiRecurringCard').isVisible(), true);
+      assert.equal(await page.locator('#pdxKpiMonthCard').isVisible(), false);
       assert.equal(await page.locator('.pdx-commemoration-names').first().textContent(), 'Living <name>');
       assert.equal(await page.locator('#commemorationQueuePane img').count(), 0);
       assert.equal(await page.locator('#givingUrlHeroInput').inputValue(), `${origin}/give/synthetic-parish`);
@@ -137,7 +139,7 @@ try {
       await page.evaluate(() => loadGivingSummary());
       await page.locator('#givingSummaryStatus').waitFor({ state: 'visible' });
       assert.ok((await page.locator('#givingSummaryStatus').textContent()).includes('Unable to refresh giving totals'));
-      assert.ok((await page.locator('#pdxHeroSub').textContent()).includes('Gross $125'));
+      assert.ok((await page.locator('#pdxHeroSub').textContent()).includes('Gross gifts $125.00'));
       summaryFails = false;
       await page.getByRole('button', { name: 'Retry totals', exact: true }).click();
       await page.locator('#givingSummaryStatus').waitFor({ state: 'hidden' });

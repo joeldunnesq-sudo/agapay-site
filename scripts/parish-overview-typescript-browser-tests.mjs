@@ -7,20 +7,21 @@ const source = await readFile(new URL('../public/parish/features/giving/overview
 const browser = await chromium.launch({ headless: true });
 try {
   for (const width of [1280, 390]) {
-    const context = await browser.newContext({ viewport: { width, height: 844 } });
+    const context = await browser.newContext({ viewport: { width, height: 844 }, timezoneId: 'America/Chicago' });
     const page = await context.newPage();
     const gate = captureBrowserErrors(page);
     let status = 200;
     let body = JSON.stringify({
       summary: {
         year: 2026,
-        ytdCents: 10000,
-        grossGiftCents: 12500,
+        generatedAt: '2026-11-28T19:00:00Z',
+        ytdCents: 10023,
+        grossGiftCents: 12520,
         giverCount: 3,
         giftCount: 4,
-        averageGiftCents: 2500,
+        averageGiftCents: 2506,
         feeCoveragePercent: 150,
-        monthly: [{ amountCents: 100 }, { amountCents: 100 }],
+        monthly: Array.from({ length: 12 }, (_, month) => ({ amountCents: month === 10 ? 2397 : 0 })),
       },
     });
     const requests = [];
@@ -39,11 +40,13 @@ try {
               'pdxHeroTitle',
               'pdxKpiDonors',
               'pdxKpiAvgGift',
-              'pdxKpiRecurring',
+              'pdxKpiMonth',
+              'pdxKpiMonthMeta',
               'pdxKpiGiftCount',
               'pdxKpiDonorsMeta',
               'pdxKpiAvgGiftMeta',
               'pdxKpiGiftCountMeta',
+              'pdxHeroSparkMonths',
             ]
               .map((id) => `<div id="${id}"></div>`)
               .join('') +
@@ -60,7 +63,7 @@ function authHeaders(){return {'x-parish-session':'synthetic'};}
 function loadGivingOverviewInsights(){insightCalls++;}
 function loadStripeVolume(){stripeCalls++;}
 function money(v){return '$'+Number(v)/100;}
-function shortDate(v){return v?String(v):'';}
+function moneyFull(v){return '$'+((Number(v)||0)/100).toFixed(2);}
 function escapeHtml(v){return String(v||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');}`,
       });
       // Wait for completion, not a rounded intermediate value that may appear early.
@@ -75,11 +78,16 @@ window.requestAnimationFrame = (callback) => {
       await page.addScriptTag({ content: source });
       await page.evaluate(() => loadGivingSummary(document.querySelector('#refresh')));
       assert.equal(requests[0], 'https://overview.test/api/parish/dashboard/p%20%2F%20one/giving-summary');
-      await page.waitForFunction(() => document.querySelector('#pdxHeroTotal').textContent === '$100');
+      assert.equal(await page.locator('#pdxHeroTotal').textContent(), '$100.23');
+      assert.match(await page.locator('#pdxHeroSub').textContent(), /Gross gifts \$125\.20/);
       await page.waitForFunction(() => window.pendingGivingAnimationFrames === 0);
       assert.equal(await page.locator('#pdxKpiDonors').textContent(), '3');
+      assert.equal(await page.locator('#pdxKpiAvgGift').textContent(), '$25.06');
       assert.match(await page.locator('#pdxKpiAvgGiftMeta').textContent(), /100%/);
-      assert.equal(await page.locator('#pdxHeroSpark circle').count(), 2);
+      assert.equal(await page.locator('#pdxKpiMonth').textContent(), '$23.97');
+      assert.match(await page.locator('#pdxKpiMonthMeta').textContent(), /November/);
+      assert.equal(await page.locator('#pdxHeroSpark circle').count(), 11);
+      assert.deepEqual(await page.locator('#pdxHeroSparkMonths span').allTextContents(), ['Jan', 'Nov']);
       await page.waitForFunction(
         () => document.querySelector('#pdxHeroSpark path[stroke]').style.strokeDashoffset === '0'
       );
@@ -93,7 +101,20 @@ window.requestAnimationFrame = (callback) => {
       assert.equal(await page.locator('#givingSummaryStatus').evaluate((node) => node.hidden), false);
       assert.equal(await page.locator('#refresh').isEnabled(), true);
       assert.equal(await page.evaluate('stripeCalls'), 1);
-      assert.equal(await page.locator('#pdxHeroTotal').textContent(), '$100');
+      assert.equal(await page.locator('#pdxHeroTotal').textContent(), '$100.23');
+      assert.equal(await page.locator('#pdxKpiMonth').textContent(), '$23.97');
+      await page.evaluate(() =>
+        renderGivingSummary({
+          year: 2027,
+          generatedAt: '2027-01-01T00:05:00Z',
+          ytdCents: 100,
+          monthly: [{ amountCents: 100 }, { amountCents: 0 }],
+        })
+      );
+      assert.equal(await page.locator('#pdxHeroSpark circle').count(), 1);
+      assert.equal(await page.locator('#pdxHeroSpark path[stroke]').count(), 0);
+      assert.deepEqual(await page.locator('#pdxHeroSparkMonths span').allTextContents(), ['Jan']);
+      assert.equal(await page.locator('#pdxKpiMonth').textContent(), '$1.00');
       status = 200;
       body = '{';
       await page.evaluate(() => loadGivingSummary(document.querySelector('#refresh')));
@@ -102,6 +123,8 @@ window.requestAnimationFrame = (callback) => {
       assert.equal(await page.evaluate('stripeCalls'), 2);
       await page.evaluate(() => renderGivingSummary({ dataSource: 'not_connected' }));
       assert.match(await page.locator('#pdxHeroSub').textContent(), /Connect Stripe/);
+      assert.equal(await page.locator('#pdxKpiMonth').textContent(), '—');
+      assert.equal(await page.locator('#pdxHeroSparkMonths span').count(), 0);
       await page.evaluate(() => renderGivingSummary({ monthly: [], feeCoveragePercent: -5, lastGiftAt: '<img>' }));
       assert.match(await page.locator('#pdxHeroSpark').textContent(), /No monthly data/);
       assert.equal(await page.locator('#pdxHeroSub img').count(), 0);

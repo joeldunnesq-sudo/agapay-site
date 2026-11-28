@@ -51,6 +51,7 @@ interface Window {
 }
 declare function setStatus(message: string, tone?: string): void;
 declare function showParishAuthForm(id: string): void;
+declare function shortDate(value: string | number | Date | null | undefined): string;
 
 interface ParishWorkspaceIdentity {
   givingQrDestination?: string;

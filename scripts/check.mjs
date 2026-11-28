@@ -642,7 +642,12 @@ assert.ok(giveHtml.includes("function renderCampaigns"), "giving page should ren
 assert.ok(giveHtml.includes("applyGiftQueryParams"), "giving page should deep-link into specific gift types and campaigns");
 assert.ok(giveHtml.includes("/security.js") && giveHtml.includes("data-agapay-turnstile"), "public giving checkout should render Turnstile when configured");
 assert.ok(giveHtml.includes("agapaySecurityPayload"), "public giving checkout should send Turnstile tokens when configured");
-assert.ok(giveHtml.includes("Processed and protected by Stripe") && giveHtml.includes("AGAPAY never holds donated funds"), "giving checkout should reassure donors that Stripe protects transactions and AGAPAY never holds donated funds");
+assert.match(
+  giveHtml,
+  /<h2>Secure Stripe checkout<\/h2>\s*<p id="stripeCheckoutNote">[^<]+<\/p>\s*<\/div>\s*<button[^>]+id="submitGiftBtn" aria-describedby="stripeCheckoutNote"/,
+  "giving checkout should explain that Stripe secures payment beside the submit button"
+);
+assert.ok(giveHtml.includes("AGAPAY never holds donated funds"), "giving checkout should explain who holds donated funds");
 assert.ok(
   giveEmbedHtml.includes('id="giftStep"')
     && giveEmbedHtml.includes('id="detailsStep"')

@@ -138,7 +138,12 @@ export default [
   },
   {
     files: ['src/browser/parish/features/giving/recurring.ts'],
-    rules: { '@typescript-eslint/no-unused-vars': ['error', { varsIgnorePattern: '^loadRecurringHealth$' }] },
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { varsIgnorePattern: '^(loadRecurringHealth|syncRecurringGivingInsights)$' },
+      ],
+    },
   },
   {
     files: ['src/browser/admin/controllers/contact-leads.ts'],
@@ -349,10 +354,13 @@ export default [
         authHeaders: 'readonly',
         escapeHtml: 'readonly',
         pdxAnimateCount: 'readonly',
+        hasGivingPlusAccess: 'readonly',
         money: 'readonly',
       },
     },
-    rules: { 'no-unused-vars': ['error', { varsIgnorePattern: '^loadRecurringHealth$' }] },
+    rules: {
+      'no-unused-vars': ['error', { varsIgnorePattern: '^(loadRecurringHealth|syncRecurringGivingInsights)$' }],
+    },
   },
   {
     files: ['public/parish/feature-registry.js', 'public/parish/diagnostics.js'],
@@ -872,6 +880,7 @@ export default [
         loadWeeklyFunds: 'readonly',
         loadOutsideGiving: 'readonly',
         loadRecurringHealth: 'readonly',
+        syncRecurringGivingInsights: 'readonly',
         renderQrCode: 'readonly',
         loadCommemorations: 'readonly',
         initReconciliationMonths: 'readonly',

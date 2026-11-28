@@ -257,15 +257,6 @@
     .fee-toggle-track::after { content: ''; position: absolute; width: 18px; height: 18px; background: white; border-radius: 50%; top: 3px; left: 3px; transition: transform 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
     .fee-toggle input:checked + .fee-toggle-track { background: var(--forest); }
     .fee-toggle input:checked + .fee-toggle-track::after { transform: translateX(20px); }
-    .payment-section { margin-bottom: 2rem; }
-    .payment-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
-    .payment-choice { display: flex; align-items: flex-start; gap: 0.65rem; border: 1px solid rgba(184,144,47,0.28); border-radius: var(--r); background: rgba(255,253,248,0.76); padding: 0.95rem 1rem; cursor: pointer; transition: border-color 0.2s, box-shadow 0.2s, background 0.2s; }
-    .payment-choice:has(input:checked) { border-color: rgba(184,144,47,0.72); background: rgba(200,162,74,0.12); box-shadow: 0 8px 20px rgba(6,21,34,0.08); }
-    .payment-choice input { margin-top: 0.18rem; accent-color: var(--gold); }
-    .payment-choice strong, .payment-choice small { display: block; }
-    .payment-choice strong { color: var(--deep); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
-    .payment-choice small { margin-top: 0.2rem; color: var(--stone); font-size: 12px; line-height: 1.45; }
-    .payment-choice.disabled { opacity: 0.52; cursor: not-allowed; }
     .fee-text { flex: 1; }
     .fee-text strong { font-size: 14px; font-weight: 500; color: var(--ink); display: block; margin-bottom: 3px; }
     .fee-text p { font-size: 12px; color: var(--stone); line-height: 1.6; }
@@ -284,6 +275,9 @@
     .summary-row.total .summary-value { font-family: var(--serif); font-size: 24px; color: var(--cream); font-weight: 500; }
 
     /* SUBMIT */
+    .checkout-security { margin-bottom: 0.75rem; color: var(--ink); }
+    .checkout-security h2 { font: 600 14px/1.4 var(--sans); }
+    .checkout-security p { margin-top: 0.15rem; color: var(--stone); font-size: 13px; line-height: 1.45; }
     .submit-btn { width: 100%; padding: 15px; background: var(--gold); color: var(--deep); border: none; border-radius: var(--r); font-size: 16px; font-family: var(--serif); font-weight: 500; font-style: italic; letter-spacing: 0.02em; cursor: pointer; transition: opacity 0.2s, transform 0.15s; box-shadow: 0 4px 20px rgba(200,162,74,0.3); margin-bottom: 0.85rem; }
     .submit-btn:hover { opacity: 0.92; transform: translateY(-1px); box-shadow: 0 6px 24px rgba(200,162,74,0.4); }
     .submit-btn:active { transform: translateY(0); }
@@ -333,7 +327,7 @@
       .parish-avatar-lg { width: 132px; height: 132px; border-radius: 18px; }
       .preset-amounts { grid-template-columns: repeat(2, 1fr); }
       .form-row { grid-template-columns: 1fr; }
-      .payment-choice-grid { grid-template-columns: 1fr; }
+      .donor-section input { font-size: 16px; }
       .frequency-opts { flex-wrap: wrap; }
       .donor-claim-wrap .claim-row { grid-template-columns: 1fr; }
       .success-state .success-secondary-cta { margin-right: 0; margin-bottom: 10px; }
@@ -415,7 +409,7 @@ body {
 
     <!-- GIFT TYPE -->
     <div class="reveal">
-      <div class="section-label">Step 1 — Choose your gift type</div>
+      <h2 class="section-label">Choose your gift type</h2>
       <div class="gift-types" role="group" aria-label="Gift type">
 
         <button class="gift-type-card selected" data-type="stewardship" data-needs-names="false" data-needs-frequency="true" data-needs-feast="false" data-needs-funds="false" onclick="selectGiftType(this)">
@@ -617,7 +611,7 @@ body {
 
     <!-- COMMEMORATION TYPE -->
     <div class="names-section hidden reveal reveal-delay-1" id="commemorationKindSection">
-      <div class="section-label">Step 2 — Choose a commemoration</div>
+      <h2 class="section-label">Choose a commemoration</h2>
       <div class="commemoration-kind-options" role="radiogroup" aria-label="Type of commemoration">
         <label class="commemoration-kind-option selected" onclick="selectCommemorationKind(this)">
           <input type="radio" name="commemorationKind" value="proskomedia_liturgy" checked>
@@ -634,7 +628,7 @@ body {
 
     <!-- AMOUNT -->
     <div class="amount-section reveal reveal-delay-1" id="genericAmountSection">
-      <div class="section-label" id="amountStepLabel">Step 2 — Choose an amount</div>
+      <h2 class="section-label">Choose an amount</h2>
       <div class="preset-amounts" role="group" aria-label="Preset amounts">
         <button class="preset-btn" data-amount="25" onclick="selectAmount(this)">$25</button>
         <button class="preset-btn selected" data-amount="50" onclick="selectAmount(this)">$50</button>
@@ -649,7 +643,7 @@ body {
 
     <!-- CANDLES -->
     <div class="candle-section hidden reveal reveal-delay-1" id="candleSection">
-      <div class="section-label">Step 2 — Choose your candles</div>
+      <h2 class="section-label">Choose your candles</h2>
       <p class="candle-intro">Tap a card to add — or type the number directly.</p>
       <div class="candle-grid" role="group" aria-label="Candle sizes">
         <div class="candle-card" data-candle="small" data-price="1" onclick="candleCardTap(event, this)">
@@ -689,7 +683,7 @@ body {
 
     <!-- FREQUENCY -->
     <div class="frequency-section reveal reveal-delay-2" id="frequencySection">
-      <div class="section-label">Step 3 — Giving schedule</div>
+      <h2 class="section-label">Giving schedule</h2>
       <div class="frequency-opts" role="group" aria-label="Gift frequency">
         <button class="freq-btn selected" data-freq="once" onclick="selectFreq(this)">One-time</button>
         <button class="freq-btn" data-freq="weekly" onclick="selectFreq(this)">Weekly</button>
@@ -704,19 +698,9 @@ body {
       </div>
     </div>
 
-    <!-- PAYMENT -->
-    <div class="payment-section reveal reveal-delay-2">
-      <div class="section-label">Step 4 - Payment</div>
-      <div class="payment-choice-grid">
-        <div class="payment-choice">
-          <span><strong>Secure Stripe checkout</strong><small>Cards, wallets, and any Stripe-supported options appear on the checkout page when available. AGAPAY never holds donated funds.</small></span>
-        </div>
-      </div>
-    </div>
-
     <!-- DONOR DETAILS -->
-    <div class="donor-section reveal reveal-delay-2">
-      <div class="section-label" id="donorStepLabel">Step 5 — Your information</div>
+    <section class="donor-section reveal reveal-delay-2" aria-labelledby="donorDetailsHeading">
+      <h2 class="section-label" id="donorDetailsHeading">Your information</h2>
       <div class="form-row">
         <div class="form-group">
           <label for="firstName">First name</label>
@@ -731,7 +715,7 @@ body {
         <label for="email">Email address</label>
         <input type="email" id="email" placeholder="john@example.com" autocomplete="email" />
       </div>
-    </div>
+    </section>
 
     <!-- FEE COVERAGE -->
     <div class="fee-section reveal reveal-delay-3">
@@ -775,9 +759,13 @@ body {
 
     <!-- SUBMIT -->
     <div data-agapay-turnstile style="margin:1rem 0;"></div>
-    <button class="submit-btn reveal reveal-delay-3" id="submitGiftBtn" onclick="handleSubmit()">Give now →</button>
+    <div class="checkout-security reveal reveal-delay-3">
+      <h2>Secure Stripe checkout</h2>
+      <p id="stripeCheckoutNote">Choose your payment method on the next screen.</p>
+    </div>
+    <button class="submit-btn reveal reveal-delay-3" id="submitGiftBtn" aria-describedby="stripeCheckoutNote" onclick="handleSubmit()">Give now →</button>
     <p class="submit-note reveal reveal-delay-3">
-      Processed and protected by Stripe · AGAPAY never holds donated funds · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a>
+      AGAPAY never holds donated funds · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a>
     </p>
 
   </main>
@@ -933,11 +921,6 @@ body {
       if (needsNames && previousType !== selectedType && !amountManuallyEdited) {
         applyCommemorationDefaultAmount();
       }
-
-      // Step numbering
-      const hasExtra = needsFreq || needsNames || needsFeast || needsFunds || needsCampaign || needsMemorial;
-      document.getElementById('amountStepLabel').textContent = needsNames ? 'Step 3 — Choose an amount' : 'Step 2 — Choose an amount';
-      document.getElementById('donorStepLabel').textContent = hasExtra ? 'Step 4 — Your information' : 'Step 3 — Your information';
 
       updateSummary();
     }

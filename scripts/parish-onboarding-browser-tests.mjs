@@ -548,6 +548,12 @@ try {
         await publicPage.locator('#summaryFreq').textContent(),
         recurringGivingEnabled ? 'Monthly' : 'One-time'
       );
+      assert.equal(await publicPage.getByRole('heading', { name: 'Your information', exact: true }).count(), 1);
+      assert.equal(await publicPage.getByRole('heading', { name: /^Step \d/ }).count(), 0);
+      assert.equal(
+        await publicPage.locator('.checkout-security + #submitGiftBtn').getAttribute('aria-describedby'),
+        'stripeCheckoutNote'
+      );
       assert.doesNotMatch(await publicPage.locator('.fee-text').textContent(), /â€/);
       assert.deepEqual(publicErrors, []);
     } finally {

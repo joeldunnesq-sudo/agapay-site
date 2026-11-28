@@ -41,6 +41,7 @@ function renderGivingOverviewStatus() {
   if (overviewStripe) overviewStripe.textContent = statusLabel(p.stripeAccountStatus || 'not_started');
   if (overviewFunds) overviewFunds.textContent = (p.funds || []).length;
   if (overviewCampaigns) overviewCampaigns.textContent = (p.campaigns || []).length;
+  syncRecurringGivingInsights();
 }
 
 function refreshGivingDashboard() {

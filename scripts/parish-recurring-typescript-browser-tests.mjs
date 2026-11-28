@@ -46,9 +46,14 @@ function pdxAnimateCount(element, value) { element.textContent = value; }
       await page.evaluate(() => loadRecurringHealth(document.querySelector('#refresh')));
       assert.equal(requests.length, 0, 'unloaded parish does not request health');
       await page.evaluate(() => {
-        currentParish = { parishId: 'parish / one' };
+        currentParish = { parishId: 'parish / one', entitlements: { givingFeatures: { giverInsights: false } } };
       });
       assert.equal(await page.evaluate(() => currentParish.parishId), 'parish / one');
+      await page.evaluate(() => loadRecurringHealth(document.querySelector('#refresh')));
+      assert.equal(requests.length, 0, 'Give parishes do not request the premium health report');
+      await page.evaluate(() => {
+        currentParish.entitlements.givingFeatures.giverInsights = true;
+      });
       hold = true;
       await page.locator('#refresh').click();
       await page.waitForFunction(() => document.querySelector('#refresh').disabled);

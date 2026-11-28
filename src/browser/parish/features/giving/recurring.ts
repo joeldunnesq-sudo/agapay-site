@@ -22,7 +22,9 @@ interface ParishWorkspaceIdentity {
   readonly patronalFeastName?: string;
   readonly patronalFeastDate?: string;
   readonly funds?: readonly ParishGivingOption[];
-  readonly entitlements?: { readonly givingFeatures?: { readonly annualStatements?: boolean } };
+  readonly entitlements?: {
+    readonly givingFeatures?: { readonly annualStatements?: boolean; readonly giverInsights?: boolean };
+  };
 }
 declare let currentParish: ParishWorkspaceIdentity | null;
 declare function authHeaders(): Record<string, string>;
@@ -31,9 +33,33 @@ declare function money(cents: unknown): string;
 
 // Giving recurring; read shared identity and catalog state only when actions run.
 
+function hasRecurringGivingInsights(): boolean {
+  return currentParish?.entitlements?.givingFeatures?.giverInsights ?? hasGivingPlusAccess();
+}
+
+function syncRecurringGivingInsights(): void {
+  const included = hasRecurringGivingInsights();
+  const recurringKpi = document.getElementById('pdxKpiRecurringCard');
+  const monthKpi = document.getElementById('pdxKpiMonthCard');
+  const healthCard = document.getElementById('recurringHealthCard');
+  if (recurringKpi) recurringKpi.hidden = !included;
+  if (healthCard) healthCard.hidden = !included;
+  if (monthKpi) monthKpi.hidden = included;
+  else if (!included)
+    recurringKpi?.insertAdjacentHTML(
+      'afterend',
+      `<div class="pdx-kpi-card" id="pdxKpiMonthCard">
+        <div class="pdx-kpi-label">This month’s giving</div>
+        <div class="pdx-kpi-value" id="pdxKpiMonth">—</div>
+        <div class="pdx-kpi-meta" id="pdxKpiMonthMeta">Loading giving totals…</div>
+        <div class="pdx-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19h16M6 15v-3m6 3V8m6 7V4"/></svg></div>
+      </div>`
+    );
+}
+
 async function loadRecurringHealth(btn?: HTMLButtonElement | null): Promise<void> {
   const pane = document.getElementById('recurringHealthPane');
-  if (!currentParish || !pane) return;
+  if (!currentParish || !pane || !hasRecurringGivingInsights()) return;
   if (btn) {
     btn.classList.add('loading');
     btn.disabled = true;

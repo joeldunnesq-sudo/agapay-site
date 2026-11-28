@@ -130,9 +130,13 @@ function pdxAnimateCount(el, target, opts = {}) {
 }
 function pdxDrawSparkline(svg, data) {
   if (!svg) return;
-  if (!Array.isArray(data) || data.length < 2) {
+  if (!data?.length) {
     svg.innerHTML =
       '<text x="50%" y="50%" text-anchor="middle" fill="rgba(246,241,232,0.4)" font-size="12" font-family="DM Sans, sans-serif">No monthly data yet</text>';
+    return;
+  }
+  if (data.length === 1) {
+    svg.innerHTML = '<circle cx="8" cy="122" r="4" fill="#F6F1E8"/>';
     return;
   }
   const w = 600,
@@ -156,17 +160,21 @@ function pdxDrawSparkline(svg, data) {
           <stop offset="100%" stop-color="#E8C879" stop-opacity="0"/>
         </linearGradient>
       </defs>
-      <path d="${areaPath}" fill="url(#pdxSparkFill)" opacity="0"/>
+      <path d="${areaPath}" fill="url(#pdxSparkFill)"/>
       <path d="${linePath}" fill="none" stroke="#E8C879" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-      ${points.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${i === points.length - 1 ? 4 : 2.5}" fill="${i === points.length - 1 ? '#F6F1E8' : '#E8C879'}" opacity="0"/>`).join('')}
+      ${points.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${i === points.length - 1 ? 4 : 2.5}" fill="${i === points.length - 1 ? '#F6F1E8' : '#E8C879'}"/>`).join('')}
     `;
   const linePathEl = svg.querySelector('path[stroke]');
   const areaPathEl = svg.querySelector('path[fill^="url"]');
-  if (linePathEl && linePathEl.getTotalLength) {
+  if (linePathEl && linePathEl.getTotalLength && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const len = linePathEl.getTotalLength();
     linePathEl.style.strokeDasharray = String(len);
     linePathEl.style.strokeDashoffset = String(len);
     linePathEl.style.transition = 'stroke-dashoffset 1.4s cubic-bezier(0.4, 0, 0.2, 1)';
+    if (areaPathEl) areaPathEl.style.opacity = '0';
+    svg.querySelectorAll('circle').forEach((circle) => {
+      circle.style.opacity = '0';
+    });
     requestAnimationFrame(() =>
       setTimeout(() => {
         linePathEl.style.strokeDashoffset = String(0);
@@ -188,34 +196,55 @@ function renderGivingSummary(summary) {
   const heroSub = document.getElementById('pdxHeroSub');
   const heroTitle = document.getElementById('pdxHeroTitle');
   const heroSpark = document.getElementById('pdxHeroSpark');
+  const sparkMonths = document.getElementById('pdxHeroSparkMonths');
   const kpiDonors = document.getElementById('pdxKpiDonors');
   const kpiAvgGift = document.getElementById('pdxKpiAvgGift');
-  const kpiRecurring = document.getElementById('pdxKpiRecurring');
+  const kpiMonth = document.getElementById('pdxKpiMonth');
+  const kpiMonthMeta = document.getElementById('pdxKpiMonthMeta');
   const kpiGiftCount = document.getElementById('pdxKpiGiftCount');
   const kpiDonorsMeta = document.getElementById('pdxKpiDonorsMeta');
   const kpiAvgGiftMeta = document.getElementById('pdxKpiAvgGiftMeta');
   const kpiGiftCountMeta = document.getElementById('pdxKpiGiftCountMeta');
   if (!summary || summary.dataSource === 'not_connected') {
     if (heroTotal) heroTotal.textContent = '—';
-    if (heroSub) heroSub.innerHTML = '<span style="opacity:0.7;">Connect Stripe to show year-to-date giving.</span>';
+    if (heroTitle) heroTitle.textContent = 'Year to date';
+    if (heroSub) heroSub.textContent = 'Connect Stripe to show year-to-date giving.';
     if (heroRange) heroRange.textContent = 'Stripe not connected';
+    if (kpiMonth) kpiMonth.textContent = '—';
+    if (kpiMonthMeta) kpiMonthMeta.textContent = 'Connect Stripe to see gifts';
+    if (sparkMonths) sparkMonths.replaceChildren();
+    heroSpark?.setAttribute('aria-label', 'Monthly net giving unavailable');
+    pdxDrawSparkline(heroSpark, []);
     return;
   }
-  const year = summary.year || /* @__PURE__ */ new Date().getFullYear();
-  if (heroTitle) heroTitle.textContent = `${year} year to date`;
-  if (heroRange) heroRange.textContent = `Jan 1 – ${shortDate(summary.lastGiftAt) || 'today'} · net of fees`;
-  if (heroTotal) pdxAnimateCount(heroTotal, summary.ytdCents || 0, { money: true });
+  const generatedAt = new Date(summary.generatedAt || Date.now());
+  const asOf = Number.isFinite(generatedAt.getTime()) ? generatedAt : /* @__PURE__ */ new Date();
+  const currentYear = asOf.getUTCFullYear();
+  const currentMonth = asOf.getUTCMonth() + 1;
+  const year = Number(summary.year) || currentYear;
+  const isCurrentYear = year === currentYear;
+  const dayLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  if (heroTitle) heroTitle.textContent = isCurrentYear ? `${year} year to date` : `${year} giving`;
+  if (heroRange)
+    heroRange.textContent = `Jan 1 – ${isCurrentYear ? dayLabel.format(asOf) : 'Dec 31'} · after processing fees`;
+  if (heroTotal) heroTotal.textContent = moneyFull(summary.ytdCents);
   if (heroSub) {
-    const gross = money(summary.grossGiftCents || summary.ytdCents || 0);
-    const lastGift = summary.lastGiftAt
-      ? `Last gift ${escapeHtml(shortDate(summary.lastGiftAt))}`
-      : 'No gifts recorded yet';
-    heroSub.innerHTML = `<span style="opacity:0.75;">Gross ${gross} · ${lastGift}</span>`;
+    const gross = moneyFull(summary.grossGiftCents ?? summary.ytdCents);
+    const lastGiftAt = summary.lastGiftAt ? new Date(summary.lastGiftAt).getTime() : NaN;
+    const lastGift = Number.isFinite(lastGiftAt) ? `Last gift ${dayLabel.format(lastGiftAt)}` : 'No gifts recorded yet';
+    heroSub.textContent = `Gross gifts ${gross} · ${lastGift}`;
   }
   if (kpiDonors) pdxAnimateCount(kpiDonors, summary.giverCount || 0);
-  if (kpiAvgGift) pdxAnimateCount(kpiAvgGift, summary.averageGiftCents || 0, { money: true });
+  if (kpiAvgGift) kpiAvgGift.textContent = moneyFull(summary.averageGiftCents);
   if (kpiGiftCount) pdxAnimateCount(kpiGiftCount, summary.giftCount || 0);
-  if (kpiRecurring && kpiRecurring.textContent === '—') kpiRecurring.textContent = '—';
+  const monthly = summary.monthly ?? [];
+  const monthNet = isCurrentYear ? monthly[currentMonth - 1]?.amountCents : year < currentYear ? 0 : void 0;
+  const hasMonthNet = monthNet != null && Number.isFinite(Number(monthNet));
+  if (kpiMonth) kpiMonth.textContent = hasMonthNet ? moneyFull(monthNet) : '—';
+  if (kpiMonthMeta)
+    kpiMonthMeta.textContent = hasMonthNet
+      ? `${asOf.toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' })} · net of fees`
+      : 'Monthly giving unavailable';
   if (kpiDonorsMeta) kpiDonorsMeta.innerHTML = `<span style="opacity:0.75;">Distinct givers this year</span>`;
   if (kpiAvgGiftMeta) {
     const coverage = Math.max(0, Math.min(100, Number(summary.feeCoveragePercent || 0)));
@@ -225,9 +254,23 @@ function renderGivingSummary(summary) {
         : `<span style="opacity:0.75;">Net after fees</span>`;
   }
   if (kpiGiftCountMeta) kpiGiftCountMeta.innerHTML = `<span style="opacity:0.75;">All completed gifts</span>`;
-  if (heroSpark)
-    pdxDrawSparkline(
-      heroSpark,
-      (summary.monthly || []).map((m) => Number(m.amountCents || 0))
-    );
+  const plottedMonths = monthly.slice(0, isCurrentYear ? currentMonth : year < currentYear ? 12 : 0);
+  const endMonth = plottedMonths.length
+    ? new Date(Date.UTC(year, plottedMonths.length - 1, 1)).toLocaleDateString('en-US', {
+        month: 'short',
+        timeZone: 'UTC',
+      })
+    : '';
+  if (sparkMonths)
+    sparkMonths.innerHTML = endMonth ? `<span>Jan</span>${endMonth === 'Jan' ? '' : `<span>${endMonth}</span>`}` : '';
+  heroSpark?.setAttribute(
+    'aria-label',
+    endMonth
+      ? `Monthly net giving for ${year}, January${endMonth === 'Jan' ? '' : ` through ${endMonth}`}`
+      : 'Monthly net giving unavailable'
+  );
+  pdxDrawSparkline(
+    heroSpark,
+    plottedMonths.map((month) => Number(month.amountCents) || 0)
+  );
 }

@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=Lora:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/parish/style.css?v=ecdbaf604a6af0ad" />
-  <link rel="stylesheet" href="/parish/redesign.css?v=ed6406f5f36fda6a" />
+  <link rel="stylesheet" href="/parish/redesign.css?v=c515790df7bc5757" />
   <link rel="stylesheet" href="/parish/this-week.css?v=4a93ce2f34e72562" />
   <link rel="stylesheet" href="/parish/library.css?v=20260829fullscreen1" />
   <link rel="stylesheet" href="/styles/privileged-mfa.css?v=20261122mfaqr1" />
@@ -187,7 +187,6 @@
     </div>
     <div id="dashboardPasswordNotice" hidden></div>
     <div class="detail-wrap">
-      <!-- ── GIVING OVERVIEW TAB ─────────────────────────────── -->
       <div class="tab-panel active" id="tab-giving">
         <div id="setupWizardPane"></div>
         <!-- HERO -->
@@ -202,8 +201,8 @@
           </div>
           <div class="pdx-hero-figure">
             <div class="pdx-hero-total-block">
-              <div class="pdx-hero-total-label">Total received</div>
-              <div class="pdx-hero-total" id="pdxHeroTotal">$0</div>
+              <div class="pdx-hero-total-label">Net giving</div>
+              <div class="pdx-hero-total" id="pdxHeroTotal">—</div>
               <div class="pdx-hero-total-sub" id="pdxHeroSub">
                 <span style="opacity:0.7;">Load dashboard to view giving summary.</span>
               </div>
@@ -213,7 +212,8 @@
               </div>
             </div>
             <div class="pdx-hero-spark">
-              <svg id="pdxHeroSpark" viewBox="0 0 600 130" preserveAspectRatio="none"></svg>
+              <svg id="pdxHeroSpark" role="img" aria-label="Monthly net giving" viewBox="0 0 600 130" preserveAspectRatio="none"></svg>
+              <div class="pdx-hero-spark-months" aria-hidden="true" id="pdxHeroSparkMonths"></div>
             </div>
           </div>
           <div id="givingSummaryStatus" role="status" hidden>
@@ -260,7 +260,6 @@
             </div>
           </div>
         </section>
-        <!-- KPI BAND -->
         <section class="pdx-kpi-band" id="pdxKpiBand">
           <div class="pdx-kpi-card">
             <div class="pdx-kpi-label">Active donors</div>
@@ -274,7 +273,7 @@
             <div class="pdx-kpi-meta" id="pdxKpiAvgGiftMeta"><span style="opacity:0.7;">Awaiting data</span></div>
             <div class="pdx-kpi-icon"><svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
           </div>
-          <div class="pdx-kpi-card">
+          <div class="pdx-kpi-card" id="pdxKpiRecurringCard" hidden>
             <div class="pdx-kpi-label">Recurring givers</div>
             <div class="pdx-kpi-value" id="pdxKpiRecurring">—</div>
             <div class="pdx-kpi-meta" id="pdxKpiRecurringMeta"><span style="opacity:0.7;">Awaiting data</span></div>
@@ -295,7 +294,6 @@
           </div>
           <div id="weeklyFundsPane" aria-live="polite"><p class="fr-source">Loading weekly fund activity…</p></div>
         </section>
-        <!-- STATUS STRIP -->
         <section class="pdx-status-strip" id="overviewStatusCard">
           <div class="pdx-status-tile">
             <div class="pdx-status-icon"><svg viewBox="0 0 24 24"><path d="M20 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6"/><path d="M22 6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2l10 7 10-7z"/></svg></div>
@@ -319,11 +317,9 @@
             </div>
           </div>
         </section>
-        <!-- Hidden container preserved so existing JS still finds it -->
         <div id="givingSummaryPane" hidden></div>
-        <!-- BODY GRID: Recurring Health + Candle Giving -->
         <section class="pdx-body-grid">
-          <div class="pdx-panel">
+          <div class="pdx-panel" id="recurringHealthCard" hidden>
             <div class="pdx-panel-header">
               <div class="pdx-panel-title">
                 <div class="pdx-panel-title-icon"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15.6-6.1"/><path d="M21 12a9 9 0 0 1-15.6 6.1"/><polyline points="18 2 18 6 22 6"/><polyline points="6 22 6 18 2 18"/></svg></div>
@@ -1965,17 +1961,17 @@ Generate Monthly Financial Report
 <script src="/parish/features/giving/outside-gifts.js?v=bbe178e84e4f86cc"></script>
 <script src="/parish/features/giving/history.js?v=3f685afcd1f42370"></script>
 <script src="/parish/features/giving/options.js?v=d29343ff510aaf06"></script>
-<script src="/parish/features/giving/overview.js?v=814c9560033475e6"></script>
+<script src="/parish/features/giving/overview.js?v=f861ad749e27f4c0"></script>
 <script src="/parish/features/giving/weekly-funds.js?v=291e00bd290eb9e8"></script>
 <script src="/parish/features/giving/reconciliation-reports.js?v=33c331f038679b4d"></script>
 <script src="/parish/features/giving/reconciliation.js?v=9e612d00025d704d"></script>
-<script src="/parish/features/giving/recurring.js?v=56b68ececf1f6027"></script>
+<script src="/parish/features/giving/recurring.js?v=7f58b67c03a5e5e2"></script>
 <script src="/parish/features/giving/sharing.js?v=1d7fab9e72a7167b"></script>
 <script src="/parish/features/giving/embed-theme.js?v=bc431b0c4c7afa7c"></script>
 <script src="/parish/features/giving/statements.js?v=97cea8d162ff6e7d"></script>
 <script src="/parish/features/giving/transfers.js?v=c4c120c8886b8769"></script>
 <script src="/parish/features/giving/insights.js?v=46975b9e8339c4e0"></script>
-<script src="/parish/features/giving.js?v=47a087c782872d35"></script>
+<script src="/parish/features/giving.js?v=cab6300b7bf4f682"></script>
 <script src="/parish/features/this-week.js?v=7c7fe4e349ed30eb"></script>
 <script src="/parish/diagnostics.js?v=dac605ace7b48aa8"></script>
 <script src="/parish/dashboard-runtime.js?v=ed989df07bc4773e"></script>
