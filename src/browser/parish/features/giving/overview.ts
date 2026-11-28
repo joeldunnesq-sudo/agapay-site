@@ -20,7 +20,6 @@ interface ParishGivingSummaryResponse {
   readonly summary?: ParishGivingSummaryView | null;
 }
 declare function loadStripeVolume(): void;
-declare function shortDate(value: string | number | Date | null | undefined): string;
 declare function isParishTier(): boolean;
 declare function isParishPlusActive(): boolean;
 declare function moneyFull(cents: unknown): string;
