@@ -175,8 +175,9 @@
     const main = document.querySelector('main.content, main.directory-main, main');
     if (!main || document.querySelector('.app-page-header')) return;
     document.body.classList.add('app-shared-header-page');
+    main.classList.add('app-page-main');
     header = document.createElement('header');
-    header.className = 'app-page-header';
+    header.className = 'app-page-header app-page-header--full-width';
     header.innerHTML = `<div class="app-header-bar koinonia-mobile-appbar"><a class="app-header-brand" href="/myagapay/"><img src="/images/app/icon-192.png" alt=""><span>MY AGAPAY<small data-app-church-name>Loading your church…</small></span></a><div class="app-header-tools"><div class="app-header-switch"><button type="button" data-app-switch-church aria-label="Switch churches">${switchIcon}</button></div><button class="app-header-menu-button" type="button" data-myagapay-app-menu-toggle aria-label="Open My AGAPAY navigation">${window.MyAgapayShell.icons.menu}</button></div></div><nav id="appHeaderNavigation" class="koinonia-mobile-menu" data-myagapay-app-menu aria-label="My AGAPAY navigation" hidden></nav><div class="app-header-body"><div class="app-header-title-row"><h1 data-app-page-title></h1><div class="app-header-actions"></div></div></div>`;
     const headerBody = header.querySelector('.app-header-body');
     const pageTitle = header.querySelector('[data-app-page-title]');
@@ -192,11 +193,8 @@
         statusStrip.setAttribute('aria-hidden', 'true');
         document.body.prepend(statusStrip);
       }
-      main.prepend(header);
-    } else {
-      header.classList.add('app-page-header--full-width');
-      main.parentElement.prepend(header);
     }
+    main.parentElement.prepend(header);
     const description = document.createElement('p');
     description.className = 'app-header-description';
     description.textContent = descriptions[key];

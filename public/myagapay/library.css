@@ -1,9 +1,6 @@
 :root{--library-navy:#061522;--library-gold:#c8a24a;--library-paper:#fffdf8;--library-canvas:#f5f1e8;--library-muted:#68727d;--library-line:#e3ddcf}
 .donor-library-page{background:var(--library-canvas);font-family:"DM Sans",sans-serif}
-.library-page{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:14px;max-width:960px;margin:0 auto;padding:24px 26px 120px}
-@media(min-width:761px) {
-  .donor-library-page .library-page.koinonia-inner-shell { max-width:960px; margin-inline:auto; }
-}
+.library-page{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:14px;padding-block:24px 120px}
 .library-hero {
   display:grid;
   grid-template-columns:minmax(180px,.85fr) minmax(0,1.15fr);
@@ -73,7 +70,7 @@
 @media(max-width:760px){
   .donor-library-page .content{padding-bottom:0}
   .donor-library-page.app-main-feature-page .koinonia-inner-shell{padding-top:0}
-  .library-page{max-width:480px;margin:0;padding:0 0 calc(104px + env(safe-area-inset-bottom))}
+  .library-page{padding-block:0 calc(104px + env(safe-area-inset-bottom))}
   .library-tools{grid-template-columns:1fr;border-radius:14px;padding:9px}.library-grid{grid-template-columns:1fr;gap:11px}.library-card{border-radius:15px;padding:17px}.library-card h2{font-size:22px}
 }
 @media(max-width:560px){
