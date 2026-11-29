@@ -183,7 +183,7 @@ assert.ok(includesJavaScriptFragment(parishApp, 'function setKoinoniaStudioView'
 assert.ok(includesJavaScriptFragment(parishApp, 'function renderKoinoniaOverview'));
 assert.match(
   parishApp,
-  /renderKoinoniaOverview\(\);[\s\S]*setKoinoniaStudioView\(koinoniaStudioView\)/,
+  /async function refreshParishLifeSources[\s\S]*?renderKoinoniaOverview\(\);/,
   'loaded content should refresh the studio overview'
 );
 assert.ok(includesJavaScriptFragment(landing, 'Recent news'));

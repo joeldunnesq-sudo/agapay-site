@@ -22,6 +22,22 @@ function syncParishStaffHome() {
       (onboarding?.state === 'LIVE' || (!onboarding?.enabled && parish.givingStatus === 'active')) &&
       ['directory', 'sacraments', 'communications', 'accounting'].some((module) => moduleIncluded(module))
   );
+  if (available && !document.getElementById('nav-home')) {
+    const icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></svg>';
+    document.querySelector('.detail-wrap')?.insertAdjacentHTML('afterbegin', '<div class="tab-panel" id="tab-home"></div>');
+    document.querySelector('.sidebar-nav')?.insertAdjacentHTML(
+      'afterbegin',
+      `<button type="button" class="sidebar-nav-item" id="nav-home" onclick="switchTab('home')">${icon}Parish Home</button>`
+    );
+    document.querySelector('.parish-mobile-bar')?.insertAdjacentHTML(
+      'afterbegin',
+      `<button type="button" data-section-shortcut="home" onclick="switchTab('home')">${icon}Home</button>`
+    );
+    document.querySelector('#parishSectionsDialog .parish-section-list')?.insertAdjacentHTML(
+      'afterbegin',
+      '<button class="mobile-tab-link" type="button" data-nav-tab="home" onclick="switchTab(\'home\')"><span>Parish Home</span></button>'
+    );
+  }
   const nav = document.getElementById('nav-home');
   if (nav) nav.hidden = !available;
   document.querySelectorAll('[data-section-shortcut="home"], [data-nav-tab="home"]').forEach((item) => {
@@ -45,6 +61,27 @@ function openParishMinistriesWeek() {
 
 function refreshParishStaffHome() {
   if (!syncParishStaffHome()) return;
+  const panel = document.getElementById('tab-home');
+  if (!panel) return;
+  if (!panel.firstElementChild) {
+    panel.innerHTML = `
+      <div class="parish-staff-home">
+        <header class="parish-staff-home-header"><h1>Parish Home</h1><p id="parishHomeName"></p></header>
+        <div class="parish-staff-home-grid">
+          <section class="parish-staff-card" aria-label="Parish tasks">
+            <div id="parishHomeTasks"></div>
+            <p id="parishHomeTaskStatus" role="status">Checking for tasks…</p>
+          </section>
+          <section class="parish-staff-card" id="parishHomeWeek" aria-labelledby="parishHomeWeekTitle" hidden>
+            <header>
+              <h2 id="parishHomeWeekTitle">Coming up this week</h2>
+              <button class="pdx-link-btn" type="button" onclick="openParishMinistriesWeek()">Open This Week</button>
+            </header>
+            <div id="parishHomeWeekPreview"></div>
+          </section>
+        </div>
+      </div>`;
+  }
   const name = document.getElementById('parishHomeName');
   if (name) name.textContent = currentParish.parishName || '';
   refreshParishAttention();
