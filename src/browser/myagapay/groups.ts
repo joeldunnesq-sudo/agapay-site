@@ -1072,7 +1072,7 @@ async function openMinistryGroup(groupId: string, openSignup = false) {
     renderGroupsList();
     const membership = ministryGroupsState.groups.find(({ id }) => id === groupId);
     renderGroupThread({ ...data.group, role: membership?.role || 'participant' }, ministryGroupsState.messages);
-    const unread = ministryGroupsState.messages.filter((message) => !message.read);
+    const unread = openSignup ? [] : ministryGroupsState.messages.filter((message) => !message.read);
     if (unread.length) {
       await Promise.all(
         unread.map((message) =>

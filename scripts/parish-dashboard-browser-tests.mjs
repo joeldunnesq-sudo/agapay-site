@@ -401,7 +401,7 @@ try {
       assert.equal(await agenda.getByText('Divine Liturgy').isVisible(), true);
       assert.equal(await serving.getByText('1 coverage request').isVisible(), true);
       assert.equal(
-        await serving.getByRole('link', { name: 'Signup' }).getAttribute('href'),
+        await serving.getByRole('link', { name: 'Signup', exact: true }).getAttribute('href'),
         '/myagapay/signups?sheet=liturgy'
       );
       assert.equal(

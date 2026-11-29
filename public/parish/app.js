@@ -113,10 +113,13 @@ function switchTab(tab, recordHistory = true) {
     if (dialog?.open) dialog.close();
     const url = new URL(window.location.href);
     const defaultTab = document.getElementById('nav-home')?.hidden === false ? 'home' : 'giving';
-    if ((url.searchParams.get('tab') || defaultTab) !== tab) {
+    const previousTab = url.searchParams.get('tab') || defaultTab;
+    if (previousTab !== tab) {
       if (tab === defaultTab) url.searchParams.delete('tab');
       else url.searchParams.set('tab', tab);
-      for (const parameter of ['view', 'ministry', 'week', 'day']) url.searchParams.delete(parameter);
+      if (previousTab === 'communications') {
+        for (const parameter of ['view', 'ministry', 'week', 'day']) url.searchParams.delete(parameter);
+      }
       window.history.pushState(null, '', url);
     }
     const target = title.getClientRects().length ? title : panel;

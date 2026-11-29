@@ -5,7 +5,7 @@ export const parishStaticAssetVersions = Object.freeze({
   '/parish/accounting-refresh.css': 'bcf1ad23b290e0c7',
   '/parish/accounting-reports.css': '74bd4d7c80375184',
   '/parish/app-subscriptions-and-settlement.js': '7f672ba8b58a6527',
-  '/parish/app.js': '62295aa6ffda010b',
+  '/parish/app.js': 'fb82f89a3e6943a8',
   '/parish/backup.js': '13e38cd89fa1572e',
   '/parish/commerce-refresh.css': '43e2226b67a34918',
   '/parish/dashboard-runtime.js': 'a590959898c4dcb3',
