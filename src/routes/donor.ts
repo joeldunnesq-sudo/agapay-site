@@ -30,6 +30,7 @@ export interface DonorActions<TEnv, TExecutionContext> {
   handleDonorKoinoniaPrayerRequests(request: Request, env: TEnv): AwaitableResult;
   handleDonorKoinoniaSignups(request: Request, env: TEnv, resource: TExecutionContext): AwaitableResult;
   handleDonorLogin(request: Request, env: TEnv): AwaitableResult;
+  handleConsumerEmailSignIn(request: Request, env: TEnv): AwaitableResult;
   handleDonorMinistryServiceInterest(request: Request, env: TEnv): AwaitableResult;
   handleDonorNotificationDismiss(request: Request, env: TEnv, resource: string): AwaitableResult;
   handleDonorNotifications(request: Request, env: TEnv): AwaitableResult;
@@ -69,6 +70,7 @@ const SIMPLE_ROUTES = new Map<
   string,
   | 'handleDonorSignup'
   | 'handleDonorLogin'
+  | 'handleConsumerEmailSignIn'
   | 'handleConsumerPasskeyAuthenticationOptions'
   | 'handleConsumerPasskeyAuthenticationVerify'
   | 'handleConsumerPasskeyRegistrationOptions'
@@ -113,6 +115,7 @@ const SIMPLE_ROUTES = new Map<
 >([
   ['/api/donor/signup', 'handleDonorSignup'],
   ['/api/donor/login', 'handleDonorLogin'],
+  ['/api/donor/email-sign-in', 'handleConsumerEmailSignIn'],
   ['/api/donor/passkeys/authentication/options', 'handleConsumerPasskeyAuthenticationOptions'],
   ['/api/donor/passkeys/authentication/verify', 'handleConsumerPasskeyAuthenticationVerify'],
   ['/api/donor/passkeys/registration/options', 'handleConsumerPasskeyRegistrationOptions'],

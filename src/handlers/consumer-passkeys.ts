@@ -1,5 +1,17 @@
 import type { PasskeyAuthenticationInput, PasskeyRegistrationInput } from '../lib/consumer-passkeys.js';
-import { json, loadDonor, publicDonor, rateLimit, rateLimitByKey, unauthorized } from '../lib/core.js';
+import {
+  d1First,
+  d1Run,
+  json,
+  loadDonor,
+  normalizeEmail,
+  publicDonor,
+  rateLimit,
+  rateLimitByKey,
+  secureCompare,
+  unauthorized,
+} from '../lib/core.js';
+import { emailCodeHash, generateEmailCode, sendSignInCodeEmail, type MfaEnvironment } from '../lib/mfa.js';
 import {
   beginConsumerPasskeyAuthentication,
   beginConsumerPasskeyRegistration,
@@ -30,6 +42,77 @@ async function requestBody<Body = { label?: unknown }>(request: Request) {
   } catch {
     return null;
   }
+}
+
+export async function handleConsumerEmailSignIn(request: Request, env: MfaEnvironment) {
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, { status: 405 });
+  const limited = await rateLimit(request, env, 'consumer-email-sign-in', { limit: 25, windowSeconds: 300 });
+  if (limited) return limited;
+  const body = await requestBody<{ email?: unknown; action?: unknown; code?: unknown }>(request);
+  const email = normalizeEmail(typeof body?.email === 'string' ? body.email : '');
+  if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email) || email.length > 320)
+    return json({ error: 'Enter a valid email address.' }, { status: 400 });
+  const action = body?.action;
+  if (action !== 'send' && action !== 'verify') return json({ error: 'Choose a sign-in action.' }, { status: 400 });
+  const accountLimited = await rateLimitByKey(request, env, `consumer-email-${action}-account`, email, {
+    limit: action === 'send' ? 4 : 10,
+    windowSeconds: 300,
+  });
+  if (accountLimited) return accountLimited;
+  if (!env.AGAPAY_DB || !String(env.AGAPAY_MFA_ENCRYPTION_KEY || '').trim() || !String(env.RESEND_API_KEY || '').trim())
+    return json({ error: 'Email sign-in is temporarily unavailable.' }, { status: 503 });
+  const now = Date.now();
+  if (action === 'send') {
+    const accepted = { ok: true, message: 'If this email is verified in My AGAPAY, a code is on its way.' };
+    const donor = await loadDonor(env, email);
+    if (!donor?.emailVerifiedAt || donor.accountDeletionRequestedAt) return json(accepted);
+    const challenge = crypto.randomUUID();
+    const code = generateEmailCode();
+    const hash = await emailCodeHash(env, `consumer:${challenge}`, code);
+    await d1Run(env, 'DELETE FROM consumer_email_codes WHERE expires_at <= ?1', now);
+    const saved = await d1Run(
+      env,
+      `INSERT INTO consumer_email_codes (email, challenge, code_hash, sent_at, expires_at)
+       VALUES (?1, ?2, ?3, ?4, ?5)
+       ON CONFLICT(email) DO UPDATE SET challenge = excluded.challenge, code_hash = excluded.code_hash,
+         sent_at = excluded.sent_at, expires_at = excluded.expires_at, attempts = 0
+       WHERE consumer_email_codes.sent_at <= ?6`,
+      email,
+      challenge,
+      hash,
+      now,
+      now + 300_000,
+      now - 30_000
+    );
+    if (saved?.meta.changes === 1) await sendSignInCodeEmail(env, email, code, 'My AGAPAY');
+    return json(accepted);
+  }
+
+  const invalid = () =>
+    json({ error: 'That code is invalid or expired. Try again or request a new code.' }, { status: 401 });
+  const code = typeof body?.code === 'string' ? body.code.trim() : '';
+  if (!/^\d{6}$/.test(code)) return invalid();
+  const pending = await d1First<{ challenge: string; code_hash: string }>(
+    env,
+    `UPDATE consumer_email_codes SET attempts = attempts + 1
+     WHERE email = ?1 AND expires_at > ?2 AND attempts < 5 RETURNING challenge, code_hash`,
+    email,
+    now
+  );
+  if (!pending || !secureCompare(pending.code_hash, await emailCodeHash(env, `consumer:${pending.challenge}`, code)))
+    return invalid();
+  const donor = await loadDonor(env, email);
+  if (!donor?.emailVerifiedAt || donor.accountDeletionRequestedAt) return invalid();
+  const consumed = await d1Run(
+    env,
+    'DELETE FROM consumer_email_codes WHERE email = ?1 AND challenge = ?2 AND expires_at > ?3',
+    email,
+    pending.challenge,
+    Date.now()
+  );
+  if (consumed?.meta.changes !== 1) return invalid();
+  const session = await issueDonorSession(env, donor);
+  return json({ ok: true, token: session.token, donor: publicDonor(session.donor), authMethod: 'email' });
 }
 
 export async function handleConsumerPasskeyAuthenticationOptions(request: Request, env: Partial<Env>) {

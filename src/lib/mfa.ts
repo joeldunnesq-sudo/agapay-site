@@ -375,7 +375,7 @@ function emailMfaAllowed(transaction: MfaTransaction) {
   );
 }
 
-async function emailCodeHash(env: MfaEnvironment, transactionId: string, code: string) {
+export async function emailCodeHash(env: MfaEnvironment, transactionId: string, code: string) {
   const secret = String(env.AGAPAY_MFA_ENCRYPTION_KEY || '').trim();
   if (!secret) throw new MfaServiceError('email_delivery_failed');
   const encoder = new TextEncoder();
@@ -386,15 +386,19 @@ async function emailCodeHash(env: MfaEnvironment, transactionId: string, code: s
   return bytesToBase64Url(new Uint8Array(digest));
 }
 
-export async function sendMfaEmailCode(env: MfaEnvironment, transaction: MfaTransactionRow) {
-  if (!emailMfaAllowed(transaction)) throw new Error('Email verification is unavailable for this sign-in.');
-  if (!emailDeliveryConfigured(env)) throw new MfaServiceError('email_delivery_failed');
-  const now = Date.now();
+export function generateEmailCode() {
   const value = new Uint32Array(1);
   // Use rejection sampling to give every six-digit code the same probability.
   do crypto.getRandomValues(value);
   while (value[0] >= 4_294_000_000);
-  const code = String(value[0] % 1_000_000).padStart(6, '0');
+  return String(value[0] % 1_000_000).padStart(6, '0');
+}
+
+export async function sendMfaEmailCode(env: MfaEnvironment, transaction: MfaTransactionRow) {
+  if (!emailMfaAllowed(transaction)) throw new Error('Email verification is unavailable for this sign-in.');
+  if (!emailDeliveryConfigured(env)) throw new MfaServiceError('email_delivery_failed');
+  const now = Date.now();
+  const code = generateEmailCode();
   const hash = await emailCodeHash(env, transaction.id, code);
   const reserved = await d1Run(
     env,
@@ -412,11 +416,22 @@ export async function sendMfaEmailCode(env: MfaEnvironment, transaction: MfaTran
   if (Number(reserved?.meta?.changes || 0) !== 1)
     throw new Error('Wait 30 seconds before requesting another code. If your sign-in expired, sign in again.');
 
-  const result = await sendEmail(env, {
+  const result = await sendSignInCodeEmail(env, transaction.metadata!.emailRecipient!, code, 'Parish Dashboard');
+  if (result.status !== 'sent') throw new MfaServiceError('email_delivery_failed');
+}
+
+export function sendSignInCodeEmail(
+  env: MfaEnvironment,
+  recipient: string,
+  code: string,
+  product: 'Parish Dashboard' | 'My AGAPAY'
+) {
+  const label = product === 'Parish Dashboard' ? 'AGAPAY parish dashboard' : product;
+  return sendEmail(env, {
     from: env.AGAPAY_FROM_EMAIL || 'AGAPAY <onboarding@agapay.app>',
-    to: transaction.metadata!.emailRecipient!,
-    subject: 'Your AGAPAY parish dashboard code',
-    text: `Your AGAPAY parish dashboard verification code is ${code}. Use it before your five-minute verification window ends. If you did not request this code, you can ignore this email.`,
+    to: recipient,
+    subject: `Your ${label} code`,
+    text: `Your ${label} verification code is ${code}. Use it before your five-minute verification window ends. If you did not request this code, you can ignore this email.`,
     html: `
       <div style="background:#f4f0e6;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#061522;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#fffdf8;">
@@ -428,7 +443,7 @@ export async function sendMfaEmailCode(env: MfaEnvironment, transaction: MfaTran
           <tr>
             <td style="padding:24px;font-size:16px;line-height:1.5;">
               <h1 style="margin:0 0 12px;font-size:24px;line-height:1.25;">Verify your sign-in</h1>
-              <p style="margin:0 0 20px;">Enter this code to finish signing in to your Parish Dashboard.</p>
+              <p style="margin:0 0 20px;">Enter this code to finish signing in to ${product === 'Parish Dashboard' ? 'your Parish Dashboard' : product}.</p>
               <table role="presentation" cellpadding="0" cellspacing="0">
                 <tr>
                   <td style="border:2px solid #c9a25b;border-radius:8px;background:#fff9eb;padding:10px 16px;color:#061522;font-family:monospace;font-size:30px;font-weight:bold;letter-spacing:0.12em;">${code}</td>
@@ -441,7 +456,6 @@ export async function sendMfaEmailCode(env: MfaEnvironment, transaction: MfaTran
       </div>
     `,
   });
-  if (result.status !== 'sent') throw new MfaServiceError('email_delivery_failed');
 }
 
 async function consumeMfaEmailCode(env: MfaEnvironment, transaction: MfaTransactionRow, code: unknown) {

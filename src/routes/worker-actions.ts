@@ -107,6 +107,7 @@ import {
 import { handleDonorEvents, handleParishEvents } from '../handlers/parish-events.js';
 import {
   handleConsumerPasskeyAuthenticationOptions,
+  handleConsumerEmailSignIn,
   handleConsumerPasskeyAuthenticationVerify,
   handleConsumerPasskeyRegistrationOptions,
   handleConsumerPasskeyRegistrationVerify,
@@ -395,6 +396,7 @@ export const ROUTE_ACTIONS = Object.freeze({
   handleAccountingSetupReports,
   handleAnnouncementDigestUnsubscribe,
   handleConsumerPasskeyAuthenticationOptions,
+  handleConsumerEmailSignIn,
   handleConsumerPasskeyAuthenticationVerify,
   handleConsumerPasskeyRegistrationOptions,
   handleConsumerPasskeyRegistrationVerify,
