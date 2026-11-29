@@ -5,7 +5,7 @@ export const icons = {
   history:
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l2 1.5L9 3l3 1.5L15 3l2 1.5L19 3v18l-2-1.5L15 21l-3-1.5L9 21l-2-1.5L5 21z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>',
   bookstore:
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v10h16V10M3 8l2-4h14l2 4v1a2.25 2.25 0 0 1-4.5 0 2.25 2.25 0 0 1-4.5 0 2.25 2.25 0 0 1-4.5 0A2.25 2.25 0 0 1 3 9V8Z"/><path d="M9 20v-6h6v6"/></svg>',
   parishLife:
     '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3"/><circle cx="5.5" cy="9" r="2.2"/><circle cx="18.5" cy="9" r="2.2"/><path d="M6.5 20c.4-4 2.4-6 5.5-6s5.1 2 5.5 6"/><path d="M1.5 20c.3-3 1.8-4.7 4-4.7 1 0 1.8.3 2.5.8"/><path d="M16 16.1c.7-.5 1.5-.8 2.5-.8 2.2 0 3.7 1.7 4 4.7"/></svg>',
   feed: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/></svg>',
@@ -26,7 +26,7 @@ export const icons = {
   sacraments:
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v3a7 7 0 0 1-14 0V4Zm7 10v6m-5 1h10M6 7h12"/></svg>',
   library:
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A3.5 3.5 0 0 1 7.5 2H20v17H7.5A3.5 3.5 0 0 0 4 22z"/><path d="M4 5.5V22"/><path d="M8 6h8"/><path d="M8 10h7"/></svg>',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11c-3-2.4-6.4-2.8-9-1.8v10c2.6-1 6-.6 9 1.8 3-2.4 6.4-2.8 9-1.8v-10c-2.6-1-6-.6-9 1.8Z"/><path d="M12 11v10m0-18v4m-2-2h4"/></svg>',
   learn:
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A3.5 3.5 0 0 1 7.5 2H20v17H7.5A3.5 3.5 0 0 0 4 22z"/><path d="M4 5.5V22"/><path d="M8 6h8"/><path d="M8 10h7"/></svg>',
   market:

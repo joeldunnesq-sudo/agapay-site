@@ -810,7 +810,10 @@
 #bookstoreCategoryDialog .bookstore-category-filters { display:grid; gap:6px; margin:0; padding:0; overflow:visible; }
 #bookstoreCategoryDialog .bookstore-category-chip { width:100%; justify-content:space-between; min-height:44px; border-radius:9px; font-size:14px; }
 @media(max-width:700px) {
-  .bookstore-boutique .page { padding:16px 14px calc(172px + env(safe-area-inset-bottom)) !important; }
+  .bookstore-boutique .page {
+    padding-block:16px calc(172px + env(safe-area-inset-bottom)) !important;
+    padding-inline:var(--app-content-left, 14px) var(--app-content-right, 14px) !important;
+  }
   .bookstore-app-scan { flex-basis:112px; }
   .bookstore-boutique .bookstore-app-collection { padding:13px 10px; }
   .bookstore-boutique .bookstore-catalog-heading h2 { font-size:25px; }
