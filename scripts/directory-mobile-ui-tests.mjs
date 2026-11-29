@@ -76,7 +76,7 @@ assert.match(page, /body\[data-directory-view="family"\] \.personal-settings\[op
 assert.match(accountPage, /<a[^>]*id="directorySettingsCard"[^>]*href="\/myagapay\/directory\?view=household"/);
 assert.doesNotMatch(donorApp, /directorySettingsCard\.hidden/);
 assert.doesNotMatch(myAgapayShell, /activeProduct\(\) === "directory" && !parishCapabilities\.directoryEnabled/);
-assert.match(page, /id="directoryAvailability"[\s\S]*>Directory is unavailable</);
+assert.match(page, /id="directoryAvailability"[\s\S]*>Get to know your parish family</);
 assert.doesNotMatch(page, /id="mobileFamilyNav"/);
 assert.doesNotMatch(page, /id="mobileHouseholdAvatar"/);
 assert.doesNotMatch(page, /mobileDirectoryTitle[\s\S]*type === "household" \? "Family" : "Parish Member"/);

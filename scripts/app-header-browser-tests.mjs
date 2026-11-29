@@ -499,7 +499,10 @@ try {
   assert.equal(await bookstoreScanner.isDisabled(), true);
   await fixedTabs.getByRole('link', { name: 'Directory' }).click();
   await page.waitForURL('**/myagapay/directory');
-  await page.getByRole('heading', { name: 'Directory is unavailable' }).waitFor();
+  await page
+    .locator('#directoryAvailability')
+    .getByText('Your parish directory isn’t open yet.', { exact: false })
+    .waitFor();
   await page.getByRole('img', { name: /Holy Trinity icon by Saint Andrei Rublev/ }).waitFor();
   await page.waitForFunction(() => document.querySelector('#directoryAvailability img')?.naturalWidth > 0);
   assert.equal(await page.locator('#memberDirectory').isVisible(), false);
