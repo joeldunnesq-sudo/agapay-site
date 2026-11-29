@@ -110,7 +110,8 @@ try {
   failSummary = false;
   await page.getByRole('button', { name: 'Try again', exact: true }).click();
   await page.locator('#givingOverviewComparison .sw-source-row').first().waitFor();
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
+    await window.ParishFeatureRegistry.prepareTab('stewardship');
     document.getElementById('givingMetricsPane').innerHTML = renderGivingMetrics({}, { funds: [] }, 2026);
     document.getElementById('stewardshipHealthScorePane').innerHTML = renderStewardshipHealthScore({});
   });
