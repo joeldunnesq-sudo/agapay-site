@@ -7,34 +7,24 @@
   background: #fffdf8;
   box-shadow: 0 14px 34px #3a2d1710;
 }
+/* Public-domain icons from Wikimedia Commons, reproduced in full.
+   https://commons.wikimedia.org/wiki/File:Christ_Icon_Sinai_6th_century.jpg
+   https://commons.wikimedia.org/wiki/File:Rublev_Troitsa.jpg */
 .feature-availability-art {
-  position: relative;
-  isolation: isolate;
   display: grid;
   place-items: center;
-  min-height: 224px;
-  overflow: hidden;
-  background: radial-gradient(ellipse at center, #294e60, #102837 72%, #0b1f2c);
-}
-.feature-availability-art::before,
-.feature-availability-art::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inline-size: 146px;
-  block-size: 146px;
-  border: 1px solid #ddb76970;
-  border-radius: 50%;
-}
-.feature-availability-art::after {
-  inline-size: 184px;
-  block-size: 184px;
-  border-color: #ddb76930;
-  box-shadow: 0 0 0 19px #ddb7690c;
+  padding: 26px;
+  background: radial-gradient(ellipse at center, #325165, #102837 78%, #0b1f2c);
 }
 .feature-availability-art img {
-  border-radius: 20px;
-  box-shadow: 0 12px 26px #06152277;
+  display: block;
+  height: clamp(200px, 26vw, 256px);
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  box-shadow:
+    0 0 0 1px #d5b16c8c,
+    0 12px 28px #06152288;
 }
 .feature-availability-copy {
   align-self: center;
@@ -68,7 +58,10 @@
     grid-template-columns: 1fr;
   }
   .feature-availability-art {
-    min-height: 170px;
+    padding: 18px;
+  }
+  .feature-availability-art img {
+    height: 176px;
   }
   .feature-availability-copy {
     padding: 24px;

@@ -117,7 +117,7 @@ assert.equal(bookstoreSandbox.formatCentsAsDollars(1250), '$12.50');
 assert.match(bookstoreSandbox.bookstoreCategoryIcon('book'), /<svg/);
 bookstoreSandbox.handleBookstoreCheckoutReturn();
 assert.deepEqual(donorStatuses[0], [
-  'Payment received — thank you! Your parish will let you know when your item is ready.',
+  'Thank you for checking out. Your receipt will be emailed once payment is confirmed.',
   'success',
 ]);
 assert.equal(bookstoreSandbox.historyCalls[0][1], '');

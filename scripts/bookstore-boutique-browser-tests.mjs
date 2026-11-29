@@ -96,7 +96,9 @@ try {
             ? 'text/css'
             : filename.endsWith('.png')
               ? 'image/png'
-              : 'text/html',
+              : filename.endsWith('.webp')
+                ? 'image/webp'
+                : 'text/html',
       });
     } catch {
       return route.fulfill({ status: 404, body: '' });
@@ -253,11 +255,13 @@ try {
     await page.reload();
     const setup = page.locator('#bookstoreUnavailableNotice');
     await setup.getByRole('heading', { name: /hasn’t set up Bookstore checkout yet/ }).waitFor();
+    await setup.getByRole('img', { name: /Christ Pantocrator icon/ }).waitFor();
     await page.waitForFunction(() => document.querySelector('.feature-availability-art img')?.naturalWidth > 0);
     assert.equal(await setup.getByRole('button', { name: 'Request this feature for my parish' }).isVisible(), true);
     assert.equal(await page.getByRole('button', { name: 'Open shopping cart' }).isVisible(), false);
     assert.equal(await page.getByRole('button', { name: 'Change church bookstore' }).isVisible(), true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    await page.waitForFunction(() => document.documentElement.dataset.myagapayPageReady === 'true');
     await page.screenshot({ path: `output/bookstore-unavailable-${width}.png` });
 
     const guest = await context.newPage();

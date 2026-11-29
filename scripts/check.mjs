@@ -453,7 +453,7 @@ assert.ok(donorCalendar.includes('class="patronal"') && donorCalendarCss.include
 assert.ok(donorCalendarCss.includes("@media (max-width: 719px)") && donorCalendarCss.includes('aria-label="Saint of the Day"'), "Today mobile layout should lift Saint of the Day above lower cards without changing desktop columns");
 const donorBookstore = await readFile("public/donor/bookstore.html", "utf8");
 assert.ok(donorBookstore.includes("bookstoreHeroTitle") && donorBookstore.includes("PAY FOR YOUR ITEMS AT YOUR PARISH BOOKSTORE"), "Bookstore hero should support parish-specific payment copy");
-assert.ok(donorApp.includes("Shop the shelves at ${bookstoreLabel} bookstore.") && donorApp.includes("AGAPAY Parish+") && donorApp.includes("Request this feature for my parish"), "Bookstore page should preserve parish-specific storefront copy, Parish+ unavailable messaging, and feature request flow");
+assert.ok(donorApp.includes("Shop the shelves at ${bookstoreLabel} bookstore.") && donorApp.includes("Your parish hasn’t set up Bookstore checkout yet") && donorApp.includes("Request this feature for my parish"), "Bookstore should identify the selected parish and offer the feature request when checkout is unavailable");
 const myAgapayBookstore = await readFile("public/myagapay/bookstore.html", "utf8");
 assert.ok(
     myAgapayBookstore.includes("app-main-feature-page") &&

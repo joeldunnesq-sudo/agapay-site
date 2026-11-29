@@ -464,6 +464,7 @@ try {
   await fixedTabs.getByRole('link', { name: 'Directory' }).click();
   await page.waitForURL('**/myagapay/directory');
   await page.getByRole('heading', { name: 'Directory is unavailable' }).waitFor();
+  await page.getByRole('img', { name: /Holy Trinity icon by Saint Andrei Rublev/ }).waitFor();
   await page.waitForFunction(() => document.querySelector('#directoryAvailability img')?.naturalWidth > 0);
   assert.equal(await page.locator('#memberDirectory').isVisible(), false);
   await page.getByRole('button', { name: 'Set up family information' }).click();

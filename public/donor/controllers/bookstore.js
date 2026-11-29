@@ -896,8 +896,8 @@ function renderBookstorePayload(payload = {}) {
       ? ''
       : `
       <section class="feature-availability-card" aria-labelledby="bookstoreSetupTitle">
-        <div class="feature-availability-art" aria-hidden="true">
-          <img src="/images/app/shortcuts/bookstore-v2.png" alt="" width="96" height="96" />
+        <div class="feature-availability-art">
+          <img src="/images/myagapay/sinai-pantocrator.webp" alt="Christ Pantocrator icon from Saint Catherine’s Monastery, Sinai" width="335" height="640" />
         </div>
         <div class="feature-availability-copy">
           <h2 id="bookstoreSetupTitle">Your parish hasn’t set up Bookstore checkout yet</h2>
