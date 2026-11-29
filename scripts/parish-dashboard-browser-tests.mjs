@@ -71,11 +71,20 @@ try {
           !requests.some((path) => path.startsWith('/parish/features/accounting/') && !path.endsWith('/activation.js'))
         );
         assert.equal(stylesheetAttempts, 0, 'Giving does not download the Directory stylesheet');
-        await page.evaluate(() => window.switchTab('directory'));
+        assert.ok(!requests.includes('/parish/features/directory.js'), 'Giving skips the Directory controller');
+        const queue = page.locator('#directoryReviewReminder button');
+        await page.locator('#parishAttentionBanner summary').click();
+        await queue.click();
         await page.getByText('This section could not load. Select it again to retry.').waitFor();
         assert.ok(await page.locator('#tab-giving').evaluate((panel) => panel.classList.contains('active')));
-        await page.evaluate(() => window.switchTab('directory'));
+        await queue.click();
+        const reviews = page.locator('#directoryTabReviews');
+        await reviews.waitFor();
+        assert.equal(await reviews.getAttribute('aria-selected'), 'true');
+        assert.equal(await reviews.evaluate((tab) => document.activeElement === tab), true);
         assert.equal(stylesheetAttempts, 2);
+        assert.equal(requests.filter((path) => path === '/parish/features/directory.js').length, 1);
+        await page.locator('#directoryTabHouseholds').click();
         const button = page.getByRole('button', { name: 'Import directory', exact: true }).first();
         await button.waitFor();
         assert.ok(!requests.some((path) => path.startsWith('/parish/directory-import')));
@@ -125,7 +134,7 @@ try {
       {
         '/directory/admin/settings': { body: { settings: {} } },
         '/directory/admin/dashboard': { body: { dashboard: {} } },
-        '/directory/admin/queue': { body: { items: [] } },
+        '/directory/admin/queue': { body: { awaitingReview: 1, items: [] } },
         '/directory/admin/people': { body: { items: [] } },
         '/directory/admin/households': { body: { items: [] } },
         '/directory/admin/skills/listings': { body: { skills: { listings: [] } } },

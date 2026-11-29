@@ -1,6 +1,12 @@
 'use strict';
 
-/* global currentParish, moduleIncluded, authHeaders, isOverdue, escapeAttr, escapeHtml, setSacramentsDashboardTab, switchTab, activeTab, setParishPrayerFilter, setKoinoniaStudioView, setBookstoreOrderAttention, accountingReconciliationView:writable, openAccountingHomeTask, accountingOverviewBillFilter:writable, accountingPayablesView:writable, directoryQueueFocusRequested:writable, directoryAdminApi, switchDirectoryAdminTab */
+/* global currentParish, moduleIncluded, authHeaders, isOverdue, escapeAttr, escapeHtml, setSacramentsDashboardTab, switchTab, activeTab, setParishPrayerFilter, setKoinoniaStudioView, setBookstoreOrderAttention, accountingReconciliationView:writable, openAccountingHomeTask, accountingOverviewBillFilter:writable, accountingPayablesView:writable */
+/* exported directoryAdminApi */
+
+function directoryAdminApi(path = '') {
+  if (!currentParish?.parishId) return '';
+  return '/api/parish/dashboard/' + encodeURIComponent(currentParish.parishId) + '/directory/admin' + path;
+}
 
 // Each summary uses the destination feature's existing access checks.
 let parishOverviewTasksRequest = 0;
@@ -253,8 +259,9 @@ async function refreshDirectoryReviewReminder() {
 
 function openDirectoryReviewQueue() {
   const pane = document.getElementById('directoryAdminPane');
-  if (pane) delete pane.dataset.loaded;
-  directoryQueueFocusRequested = true;
-  switchDirectoryAdminTab('tools');
+  if (pane) {
+    delete pane.dataset.loaded;
+    pane.dataset.focusQueue = 'true';
+  }
   switchTab('directory');
 }

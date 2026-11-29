@@ -123,10 +123,6 @@ function directoryReviewTypeLabel(type = '') {
   };
   return labels[type] || String(type || 'Directory submission').replace(/_/g, ' ');
 }
-function directoryAdminApi(path = '') {
-  if (!currentParish?.parishId) return '';
-  return '/api/parish/dashboard/' + encodeURIComponent(currentParish.parishId) + '/directory/admin' + path;
-}
 async function openDirectoryImport() {
   const parishId = currentParish?.parishId;
   try {
@@ -435,12 +431,13 @@ function renderDirectoryAdminPanel(dashboard, queue, people, households, skills,
         ${directoryHealthOverview(dashboard.metrics || {}, maintenance, managementQueue.length)}
       </div>
       </div>`;
-  switchDirectoryAdminTab(directoryAdminTab);
-  if (directoryQueueFocusRequested) {
-    directoryQueueFocusRequested = false;
-    if (activeTab === 'directory' && directoryAdminTab === 'tools')
-      document.getElementById('directoryTabReviews')?.focus();
+  const focusQueue = pane.dataset.focusQueue === 'true';
+  if (focusQueue) {
+    delete pane.dataset.focusQueue;
+    directoryAdminTab = 'tools';
   }
+  switchDirectoryAdminTab(directoryAdminTab);
+  if (focusQueue && activeTab === 'directory') document.getElementById('directoryTabReviews')?.focus();
   hydrateDirectoryAdminImages(pane);
 }
 function renderDirectoryFeatureToggle(settings = {}) {
@@ -1191,7 +1188,6 @@ function printableSkillsHtml(print = {}) {
     .join('');
   return `<!doctype html><html><head><meta charset="utf-8"><title>Skills &amp; Service</title><style>body{font:14px/1.5 Arial;margin:32px;color:#171715}h1,h2{font-family:Georgia,serif}button{float:right;padding:9px 14px}article{break-inside:avoid;border-bottom:1px solid #ddd;padding:12px 0}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Print</button><h1>Skills &amp; Service</h1><p>${escapeHtml(print.disclaimer || '')}</p>${rows || '<p>No active listings.</p>'}</body></html>`;
 }
-let directoryQueueFocusRequested = false;
 Object.assign(window, { navigateDirectoryTabs, clearDirectoryBrowseFilters, closeDirectoryReview });
 window.ParishFeatureRegistry.register('directory', {
   load: loadDirectoryAdminTab,
