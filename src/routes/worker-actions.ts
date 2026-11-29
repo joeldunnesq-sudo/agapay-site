@@ -294,6 +294,7 @@ import {
   handleAdminMfaManagement,
   handleMfaStatus,
   handleMfaStepUp,
+  handleMfaEmailSend,
   handleMfaVerify,
 } from '../handlers/mfa.js';
 
@@ -582,6 +583,7 @@ export const ROUTE_ACTIONS = Object.freeze({
   handleAdminMfaManagement,
   handleMfaStatus,
   handleMfaStepUp,
+  handleMfaEmailSend,
   handleMfaVerify,
   handleStripeRefresh,
   handleSubscriptionCheckout,

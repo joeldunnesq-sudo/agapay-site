@@ -26,7 +26,7 @@ import {
   unauthorized,
   verifyParishDashboardPassword,
 } from '../lib/core.js';
-import { beginMfaAuthentication } from '../lib/mfa.js';
+import { beginMfaAuthentication, parishDashboardMfaEmail } from '../lib/mfa.js';
 import '../lib/stewardship-funds.js';
 import { loadDonorCommemorations, loadDonorOfferings, storeDonorOffering } from './parish-donor-offerings.js';
 import './parish-giving-read-models.js';
@@ -156,7 +156,9 @@ async function handleParishSession(request, env, parishId) {
         principalType: 'parish_admin',
         principalId: parishId,
         purpose: 'login',
-        metadata: {},
+        metadata: {
+          emailRecipient: parishDashboardMfaEmail(found.registration.treasurerEmail, found.registration.priestEmail),
+        },
       })),
     });
   const session = await issueParishDashboardSession(found.registration);

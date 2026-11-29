@@ -11,8 +11,8 @@
     "parish"
   ],
   "workerRouteActions": {
-    "sha256": "2c7fc88321e888124faa802f72d213dad9b30eb4b0ee3cbeb4608f3617e55c5d",
-    "count": 295
+    "sha256": "42580792b82b654580798e59310f532710c966fc61aa616c8c6e649431b86e89",
+    "count": 296
   },
   "workerScheduledTaskOrder": [
     "daily_stripe_payment_reconciliation",

@@ -5,6 +5,7 @@ import { normalizeEmail } from '../lib/normalize-email.js';
 import { privilegedMfaRequired } from '../lib/authentication-policy.js';
 import { verifyPlatformUserPassword, issuePlatformUserSession, publicPlatformUser } from '../lib/identity.js';
 import { issueParishDashboardSession } from '../lib/parish-sessions.js';
+import { parishDashboardMfaEmail } from '../lib/mfa.js';
 import { storedField, storedObject } from '../lib/stored-values.js';
 import type { RegistrationRecord } from '../organizations/types.js';
 import type { createIdentityAuthorization } from '../lib/identity-authorization.js';
@@ -130,7 +131,12 @@ export function createIdentityAccessHandlers({
           principalType: 'platform_user',
           principalId: user.id,
           purpose: 'login',
-          metadata: { identityEmail: email, parishId, membershipId: storedField(membership, 'id') || '' },
+          metadata: {
+            identityEmail: email,
+            parishId,
+            membershipId: storedField(membership, 'id') || '',
+            emailRecipient: parishId && user.email_verified_at ? parishDashboardMfaEmail(user.email) : '',
+          },
         })),
       });
     }
@@ -141,7 +147,10 @@ export function createIdentityAccessHandlers({
     if (parishId) {
       const found = await findRegistrationByParishId(env, parishId);
       if (!found) return json({ error: 'Parish dashboard record not found.' }, { status: 404 });
-      parishSession = await issueParishDashboardSession(found.registration, { accessType: 'staff' });
+      parishSession = await issueParishDashboardSession(found.registration, {
+        accessType: 'staff',
+        staffUserId: user.id,
+      });
       await saveRegistrationRecord(env, found.key, parishSession.registration, found.registration);
     }
 
@@ -222,7 +231,10 @@ export function createIdentityAccessHandlers({
         parishUpdatedAt: result.acceptedAt,
       };
       registration.onboardingState = recommendedOnboardingState(registration, registration.onboardingChecks);
-      parishSession = await issueParishDashboardSession(registration, { accessType: 'staff' });
+      parishSession = await issueParishDashboardSession(registration, {
+        accessType: 'staff',
+        staffUserId: result.userId,
+      });
       await saveRegistrationRecord(env, found.key, parishSession.registration, found.registration);
     }
     return json({

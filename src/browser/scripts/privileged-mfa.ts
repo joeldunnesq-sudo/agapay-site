@@ -9,6 +9,7 @@ interface MfaPayload extends Record<string, unknown> {
   enrollmentRequired?: boolean;
   pendingToken?: string;
   methods?: string[];
+  emailHint?: string;
   passkeyOptions?: JsonRequestOptions;
   options?: JsonCreationOptions;
   secret?: string;
@@ -169,7 +170,7 @@ import type {} from '../native-contracts.js';
       '<div class="agapay-mfa-card"><div class="agapay-mfa-mark"><img src="/mark.png" alt=""></div><div id="agapayMfaBody"></div></div>';
     dialog.addEventListener('cancel', (event) => {
       event.preventDefault();
-      if (!activeFlow?.required) cancelFlow();
+      if (activeFlow && (!activeFlow.required || activeFlow.methods.includes('email'))) cancelFlow();
     });
     document.body.appendChild(dialog);
     return dialog;
@@ -198,10 +199,11 @@ import type {} from '../native-contracts.js';
     const flow = activeFlow!;
     activeFlow = null;
     closeDialog();
-    flow?.reject(new Error('Setup canceled.'));
+    flow?.reject(new Error(flow.methods.includes('email') ? 'Verification canceled.' : 'Setup canceled.'));
   }
 
   function methodButtons(flow: ActiveMfaFlow) {
+    const email = flow.methods.includes('email');
     const passkey =
       flow.enrollmentMethod !== 'totp' &&
       window.PublicKeyCredential &&
@@ -209,7 +211,8 @@ import type {} from '../native-contracts.js';
       (flow.enrollmentRequired || flow.methods.includes('passkey'));
     const totp = flow.enrollmentMethod !== 'passkey' && (flow.enrollmentRequired || flow.methods.includes('totp'));
     return `<div class="agapay-mfa-methods">
-      ${passkey ? '<button type="button" class="agapay-mfa-primary" data-mfa-action="passkey">Use a passkey<span>Face ID, fingerprint, device PIN, or security key</span></button>' : ''}
+      ${email ? '<button type="button" class="agapay-mfa-primary" data-mfa-action="email">Email me a code<span id="agapayMfaEmailHint">Send a six-digit code to the address on file</span></button>' : ''}
+      ${passkey ? `<button type="button"${email ? '' : ' class="agapay-mfa-primary"'} data-mfa-action="passkey">Use a passkey<span>Face ID, fingerprint, device PIN, or security key</span></button>` : ''}
       ${totp ? '<button type="button" data-mfa-action="totp">Use an authenticator app<span>Enter a six-digit code</span></button>' : ''}
       ${!flow.enrollmentRequired && flow.methods.includes('recovery') ? '<button type="button" data-mfa-action="recovery">Use a recovery code<span>Single-use emergency access</span></button>' : ''}
     </div>`;
@@ -220,8 +223,10 @@ import type {} from '../native-contracts.js';
       <h2 id="agapayMfaTitle">${flow.enrollmentMethod === 'passkey' ? 'Add a passkey' : flow.enrollmentMethod === 'totp' ? 'Add an authenticator app' : flow.enrollmentRequired ? 'Secure this account' : 'Confirm it’s you'}</h2>
       <p>${flow.enrollmentMethod === 'passkey' ? 'Follow your device prompt to add another way to verify your identity.' : flow.enrollmentMethod === 'totp' ? 'Add a six-digit authenticator code while keeping your existing sign-in methods.' : flow.enrollmentRequired ? 'Administrator accounts require multi-factor authentication. A passkey is the fastest and strongest option.' : 'Use a registered second factor to finish signing in or approve this sensitive action.'}</p>
       ${methodButtons(flow)}
-      ${!flow.required ? '<button type="button" id="agapayMfaCancel">Cancel setup</button>' : ''}
-      <div id="agapayMfaMessage" class="agapay-mfa-message"></div>`);
+      ${flow.methods.includes('email') ? '<button type="button" class="agapay-mfa-back" id="agapayMfaCancel">Cancel verification</button>' : !flow.required ? '<button type="button" id="agapayMfaCancel">Cancel setup</button>' : ''}
+      <div id="agapayMfaMessage" class="agapay-mfa-message" role="status"></div>`);
+    const emailHint = document.getElementById('agapayMfaEmailHint');
+    if (emailHint && flow.emailHint) emailHint.textContent = `Send a six-digit code to ${flow.emailHint}`;
     const cancel = document.getElementById('agapayMfaCancel') as HTMLElement;
     if (cancel) cancel.onclick = cancelFlow;
     document.querySelectorAll<HTMLElement>('[data-mfa-action]').forEach((button) => {
@@ -237,6 +242,11 @@ import type {} from '../native-contracts.js';
     });
     setMessage('Preparing secure verification…');
     try {
+      if (method === 'email') {
+        await api('/api/mfa/email/send', { pendingToken: flow.pendingToken });
+        if (activeFlow === flow) renderCodeEntry('email');
+        return;
+      }
       if (method === 'passkey') {
         if (activeFlow!.enrollmentRequired) await enrollPasskey();
         else await authenticatePasskey();
@@ -349,13 +359,39 @@ import type {} from '../native-contracts.js';
 
   function renderCodeEntry(method: string) {
     const recovery = method === 'recovery';
-    setBody(`<div class="agapay-mfa-eyebrow">${recovery ? 'Emergency access' : 'Authenticator app'}</div>
+    const email = method === 'email';
+    const flow = activeFlow!;
+    setBody(`<div class="agapay-mfa-eyebrow">${recovery ? 'Emergency access' : email ? 'Email verification' : 'Authenticator app'}</div>
       <h2 id="agapayMfaTitle">Enter your ${recovery ? 'recovery code' : 'six-digit code'}</h2>
-      <p>${recovery ? 'Each recovery code can be used only once.' : 'Use the current code shown for AGAPAY in your authenticator app.'}</p>
-      <form id="agapayMfaCodeForm"><label>${recovery ? 'Recovery code' : 'Authenticator code'}<input id="agapayMfaCode" ${recovery ? 'autocomplete="off"' : 'inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"'} required autofocus></label><button class="agapay-mfa-primary" type="submit">Verify and continue</button></form>
-      <button type="button" class="agapay-mfa-back" id="agapayMfaBack">Choose another method</button>
-      <div id="agapayMfaMessage" class="agapay-mfa-message"></div>`);
-    (document.getElementById('agapayMfaBack') as HTMLElement).onclick = () => renderChoice(activeFlow!);
+      <p id="agapayMfaCodeHelp">${recovery ? 'Each recovery code can be used only once.' : email ? 'Check your email for your verification code.' : 'Use the current code shown for AGAPAY in your authenticator app.'}</p>
+      <form id="agapayMfaCodeForm"><label>${recovery ? 'Recovery code' : email ? 'Emailed code' : 'Authenticator code'}<input id="agapayMfaCode" ${recovery ? 'autocomplete="off"' : 'inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"'} required autofocus></label><button class="agapay-mfa-primary" type="submit">Verify and continue</button></form>
+      ${email ? '<button type="button" class="agapay-mfa-back" id="agapayMfaResend">Resend code</button>' : ''}
+      <button type="button" class="agapay-mfa-back" id="agapayMfaBack">${email && flow.methods.length === 1 ? 'Cancel verification' : 'Choose another method'}</button>
+      <div id="agapayMfaMessage" class="agapay-mfa-message" role="status"></div>`);
+    document.getElementById('agapayMfaBack')!.onclick = () => {
+      if (flow.verifying) return;
+      if (email && flow.methods.length === 1) cancelFlow();
+      else renderChoice(flow);
+    };
+    if (email) {
+      if (flow.emailHint)
+        document.getElementById('agapayMfaCodeHelp')!.textContent = `We sent a verification code to ${flow.emailHint}.`;
+      const resend = document.getElementById('agapayMfaResend') as HTMLButtonElement;
+      resend.onclick = async () => {
+        if (flow.verifying) return;
+        resend.disabled = true;
+        setMessage('Sending a new code…');
+        try {
+          await api('/api/mfa/email/send', { pendingToken: flow.pendingToken });
+          if (resend.isConnected) setMessage('Check your email for the new code.', 'success');
+        } catch (error) {
+          if (resend.isConnected) setMessage((error as Error).message, 'error');
+        } finally {
+          resend.disabled = false;
+        }
+      };
+      (document.getElementById('agapayMfaCode') as HTMLInputElement).focus();
+    }
     (document.getElementById('agapayMfaCodeForm') as HTMLElement).onsubmit = (event) =>
       submitCode(event, method, false);
   }
@@ -439,6 +475,7 @@ import type {} from '../native-contracts.js';
     return new Promise<MfaPayload>((resolve, reject) => {
       activeFlow = {
         ...(flow as ActiveMfaFlow),
+        methods: Array.isArray(flow.methods) ? flow.methods : [],
         displayName: options.displayName || '',
         required: options.required !== false,
         enrollmentMethod: options.enrollmentMethod,

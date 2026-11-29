@@ -66,6 +66,7 @@ export interface AdminActions<TEnv> {
   handleIdentityLogin(request: Request, env: TEnv): AwaitableResult;
   handleIdentityLogout(request: Request, env: TEnv): AwaitableResult;
   handleIdentitySession(request: Request, env: TEnv): AwaitableResult;
+  handleMfaEmailSend(request: Request, env: TEnv): AwaitableResult;
   handleMfaEnrollmentOptions(request: Request, env: TEnv): AwaitableResult;
   handleMfaEnrollmentVerify(request: Request, env: TEnv): AwaitableResult;
   handleAdminMfaManagement(request: Request, env: TEnv): AwaitableResult;
@@ -88,6 +89,7 @@ const SIMPLE_ROUTES = new Map<
   string,
   | 'handleAdminRelationships'
   | 'handleAdminSession'
+  | 'handleMfaEmailSend'
   | 'handleMfaEnrollmentOptions'
   | 'handleMfaEnrollmentVerify'
   | 'handleMfaVerify'
@@ -121,6 +123,7 @@ const SIMPLE_ROUTES = new Map<
   ['/api/mfa/enrollment/options', 'handleMfaEnrollmentOptions'],
   ['/api/mfa/enrollment/verify', 'handleMfaEnrollmentVerify'],
   ['/api/mfa/verify', 'handleMfaVerify'],
+  ['/api/mfa/email/send', 'handleMfaEmailSend'],
   ['/api/mfa/step-up', 'handleMfaStepUp'],
   ['/api/mfa/status', 'handleMfaStatus'],
   ['/api/mfa/parish-authenticator', 'handleParishAuthenticatorSetup'],
