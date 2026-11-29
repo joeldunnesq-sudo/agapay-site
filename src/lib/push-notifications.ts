@@ -38,7 +38,7 @@ interface PushMessage {
   body?: unknown;
   messageType?: string;
 }
-import { encryptNotification, type PushSubscription, type VapidKeys } from '@block65/webcrypto-web-push';
+import { encryptNotification, type PushSubscription } from '@block65/webcrypto-web-push';
 import { Buffer } from 'node:buffer';
 import { createPrivateKey, sign } from 'node:crypto';
 import {
@@ -294,7 +294,7 @@ export async function listPersonPushSubscriptions(
 async function buildPushPayload(
   message: { data: string; options: { ttl: number; urgency: string } },
   subscription: PushSubscription,
-  vapid: VapidKeys
+  vapid: { subject: string; publicKey: string; privateKey: string }
 ) {
   const point = Buffer.from(vapid.publicKey, 'base64url');
   const key = createPrivateKey({
