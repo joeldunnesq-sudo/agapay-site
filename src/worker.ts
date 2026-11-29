@@ -12,6 +12,7 @@ type DemoRegistration = DashboardRegistration &
 type WorkerEnvironment = Env & { DB?: D1Database; AGAPAY_TEST_MODE?: string };
 import { runParishMilestones } from './operations/parish-milestones.js';
 import { withRequestDiagnostics } from './lib/request-diagnostics.js';
+import { serveParishStaticAsset } from './lib/parish-static-assets.js';
 export { RateLimiter } from './operations/rate-limiter.js';
 import { routeAdminRequest } from './routes/admin.js';
 import { routeAccountingRequest } from './routes/accounting.js';
@@ -478,6 +479,9 @@ export default withRequestDiagnostics({
   },
 
   async fetch(request: Request, env: WorkerEnvironment, ctx: ExecutionContext) {
+    const url = new URL(request.url);
+    const parishAsset = serveParishStaticAsset(request, url, env?.ASSETS);
+    if (parishAsset) return parishAsset;
     if (env && !env.DB && env.AGAPAY_DB) env.DB = env.AGAPAY_DB;
     try {
       await assertRestoreSafe(env);
@@ -488,7 +492,6 @@ export default withRequestDiagnostics({
       );
     }
     env = protectLegacyStorage(protectFileStorage(env));
-    const url = new URL(request.url);
 
     if (['GET', 'HEAD'].includes(request.method) && url.pathname === '/.well-known/assetlinks.json') {
       return androidAssetLinks(request, env);

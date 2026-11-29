@@ -500,6 +500,7 @@ export const serverTypeScriptSources = Object.freeze([
   'src/lib/request-context.ts',
   'src/lib/logging.ts',
   'src/lib/http-responses.ts',
+  'src/lib/parish-static-assets.ts',
   'src/lib/request-diagnostics.ts',
   'src/lib/content-reads.ts',
   'src/lib/safe-external-url.ts',

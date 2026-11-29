@@ -1,6 +1,7 @@
 // Generated from src/worker.ts by npm run build:server. Do not edit.
 import { runParishMilestones } from './operations/parish-milestones.js';
 import { withRequestDiagnostics } from './lib/request-diagnostics.js';
+import { serveParishStaticAsset } from './lib/parish-static-assets.js';
 import { RateLimiter } from './operations/rate-limiter.js';
 import { routeAdminRequest } from './routes/admin.js';
 import { routeAccountingRequest } from './routes/accounting.js';
@@ -453,6 +454,9 @@ var stdin_default = withRequestDiagnostics({
     }
   },
   async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const parishAsset = serveParishStaticAsset(request, url, env?.ASSETS);
+    if (parishAsset) return parishAsset;
     if (env && !env.DB && env.AGAPAY_DB) env.DB = env.AGAPAY_DB;
     try {
       await assertRestoreSafe(env);
@@ -463,7 +467,6 @@ var stdin_default = withRequestDiagnostics({
       );
     }
     env = protectLegacyStorage(protectFileStorage(env));
-    const url = new URL(request.url);
     if (['GET', 'HEAD'].includes(request.method) && url.pathname === '/.well-known/assetlinks.json') {
       return androidAssetLinks(request, env);
     }

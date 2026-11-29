@@ -104,6 +104,16 @@ try {
   await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'mobileMenuBtn');
   assert.equal(await menu.getAttribute('aria-expanded'), 'false');
+  await page.goto('https://agapay.test/give#pricing');
+  await page.waitForFunction(() => {
+    const heading = document.getElementById('pricing-title')?.getBoundingClientRect();
+    return heading && heading.top >= 0 && heading.top < innerHeight;
+  });
+  assert.equal(await page.locator('#pricing').evaluate((section) => getComputedStyle(section).contentVisibility), 'visible');
+  assert.equal(await page.locator('#security').evaluate((section) => getComputedStyle(section).contentVisibility), 'auto');
+  assert.equal(await page.locator('#koinonia').evaluate((section) => getComputedStyle(section).contentVisibility), 'visible');
+  await page.locator('[data-koinonia-preview]').scrollIntoViewIfNeeded();
+  await page.locator('[data-koinonia-preview]').getByRole('button', { name: 'Next screen' }).click();
   await page.goto('https://agapay.test/give/request-demo');
   const shortcut = page.getByRole('link', { name: 'Go to the demo form' });
   assert.ok((await shortcut.boundingBox()).y < 844, 'the shortcut is available before scrolling');

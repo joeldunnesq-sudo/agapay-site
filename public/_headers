@@ -63,18 +63,16 @@
 # proxy, CDN edge) is tempted to reuse an old page after a deploy.
 /myagapay/*
   Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow
 /parish/*
   Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow
 
-# Keep authenticated, administrative, and sign-in surfaces out of search.
+# Keep the other authenticated, administrative, and sign-in surfaces out of search.
 # Public Give marketing pages and parish giving URLs remain indexable.
 /admin*
   X-Robots-Tag: noindex, nofollow
-/myagapay/*
-  X-Robots-Tag: noindex, nofollow
 /donor/*
-  X-Robots-Tag: noindex, nofollow
-/parish/*
   X-Robots-Tag: noindex, nofollow
 /give/login*
   X-Robots-Tag: noindex, nofollow
