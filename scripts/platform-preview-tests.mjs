@@ -2,11 +2,13 @@ import { appAssetUrl } from './lib/app-asset-versions.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [html, css, iconSprite, pwaInstall] = await Promise.all([
+const [html, css, iconSprite, pwaInstall, installer, embed] = await Promise.all([
   readFile(new URL('../public/index.html', import.meta.url), 'utf8'),
   readFile(new URL('../public/styles/platform-preview.css', import.meta.url), 'utf8'),
   readFile(new URL('../public/images/icons/agapay-icons.svg', import.meta.url), 'utf8'),
   readFile(new URL('../public/pwa-home-install.js', import.meta.url), 'utf8'),
+  readFile(new URL('../public/myagapay/install.html', import.meta.url), 'utf8'),
+  readFile(new URL('../public/give/embed.html', import.meta.url), 'utf8'),
 ]);
 
 assert.match(
@@ -155,37 +157,44 @@ assert.match(
 );
 assert.match(
   html,
-  /<details class="op-install-disclosure">[\s\S]*?<summary>Already using AGAPAY\? Install the app<\/summary>/,
-  'installation instructions should be optional for existing users'
+  /href="\/myagapay\/install">Get the App<\/a>/,
+  'homepage should link to the dedicated My AGAPAY installer'
 );
 assert.match(
-  html,
-  /Android &amp; desktop[\s\S]*?Install app[\s\S]*?iPhone &amp; iPad[\s\S]*?Add to Home Screen/,
-  'homepage should explain Android, desktop, and iOS installation paths'
+  embed,
+  /class="giving-app-link" href="\/myagapay\/install" target="_blank"/,
+  'giving embed should open the dedicated installer outside the iframe'
+);
+assert.match(
+  installer,
+  /iPhone &amp; iPad[\s\S]*?Add to Home Screen[\s\S]*?Open as Web App[\s\S]*?Android[\s\S]*?Install app[\s\S]*?Computer[\s\S]*?Add to Dock/,
+  'installer should explain iOS, Android, and desktop installation paths'
 );
 assert.ok(
-  html.includes('src="' + appAssetUrl('/pwa-home-install.js') + '"'),
-  'homepage should load the PWA install interaction'
+  html.includes('src="' + appAssetUrl('/pwa-home-install.js') + '"') &&
+    installer.includes('src="' + appAssetUrl('/pwa-home-install.js') + '"') &&
+    installer.includes('href="' + appAssetUrl('/myagapay/manifest.webmanifest') + '"'),
+  'homepage should preserve existing app launches and the installer should use the current My AGAPAY manifest'
 );
 assert.match(
   pwaInstall,
   /beforeinstallprompt[\s\S]*?event\.preventDefault\(\)[\s\S]*?deferredInstallPrompt = event/,
-  'homepage install behavior should capture the native browser prompt'
+  'installer should capture the native browser prompt'
 );
 assert.match(
   pwaInstall,
-  /deferredInstallPrompt\.prompt\(\)[\s\S]*?userChoice/,
-  'homepage install button should open and resolve the native prompt when available'
+  /prompt\.prompt\(\)[\s\S]*?userChoice/,
+  'install button should open and resolve the native prompt when available'
 );
 assert.match(
   pwaInstall,
   /display-mode: standalone[\s\S]*?window\.navigator\.standalone/,
-  'homepage should recognize an already-installed PWA on Android, desktop, and iOS'
+  'installer should recognize standalone launches on Android, desktop, and iOS'
 );
 assert.match(
   pwaInstall,
-  /Share, then Add to Home Screen/,
-  'homepage install behavior should retain the Safari-specific fallback'
+  /Open this page in Safari/,
+  'installer should direct iOS browsers to Safari for the manual flow'
 );
 assert.match(
   html,
@@ -224,11 +233,6 @@ assert.match(
   css,
   /\.op-install-grid[\s\S]*?grid-template-columns:[^;]+;/,
   'PWA install section should use an app-like split layout on large screens'
-);
-assert.match(
-  css,
-  /@media \(max-width: 620px\)[\s\S]*?\.op-install-steps \{ grid-template-columns: 1fr; \}/,
-  'PWA installation steps should stack cleanly on phones'
 );
 assert.match(css, /@media \(prefers-reduced-motion: reduce\)/, 'preview should respect reduced-motion preferences');
 

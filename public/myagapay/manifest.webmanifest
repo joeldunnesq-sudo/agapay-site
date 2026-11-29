@@ -2,7 +2,7 @@
   "id": "/myagapay/",
   "name": "My AGAPAY",
   "short_name": "My AGAPAY",
-  "description": "Love how you give, learn, and live.",
+  "description": "Give, follow the Church calendar, and stay connected to your Orthodox parish with My AGAPAY.",
   "lang": "en-US",
   "dir": "ltr",
   "categories": ["finance", "lifestyle", "education"],
@@ -41,25 +41,25 @@
   ],
   "screenshots": [
     {
-      "src": "/images/app/screenshots/giving-dashboard.jpg?v=afdbcab9659a",
+      "src": "/images/app/screenshots/preview/home.jpg?v=a12b98c0aa07",
       "sizes": "720x1560",
       "type": "image/jpeg",
       "form_factor": "narrow",
-      "label": "My AGAPAY giving dashboard"
+      "label": "My AGAPAY home and Church calendar"
     },
     {
-      "src": "/images/app/screenshots/koinonia-2.jpg?v=717831e4c5b7",
+      "src": "/images/app/screenshots/preview/give.jpg?v=a407d9bd7a46",
       "sizes": "720x1560",
       "type": "image/jpeg",
       "form_factor": "narrow",
-      "label": "Koinonia ministries and Orthodox audio"
+      "label": "Parish giving and stewardship"
     },
     {
-      "src": "/images/app/screenshots/parish-bookstore.jpg?v=6e64e98eb164",
-      "sizes": "1440x3120",
+      "src": "/images/app/screenshots/preview/bookstore.jpg?v=79747db99ab7",
+      "sizes": "720x1560",
       "type": "image/jpeg",
       "form_factor": "narrow",
-      "label": "The redesigned Parish Bookstore"
+      "label": "Parish Bookstore"
     }
   ],
   "shortcuts": [

@@ -312,22 +312,6 @@ p { margin: 0; line-height: 1.7; }
 .op-install-copy h2 em { color: var(--gold-2); font-weight: 500; }
 .op-install-copy > p { max-width: 60ch; margin-top: 1.25rem; color: var(--muted); font-size: 1.02rem; }
 .op-install-actions { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 1.7rem; }
-.op-install .op-btn { cursor: pointer; }
-.op-install .op-btn-ghost { color: var(--navy); border-color: rgba(6,21,34,.25); background: rgba(255,255,255,.5); }
-.op-install .op-btn:disabled { cursor: default; opacity: .68; transform: none; }
-.op-install-status { min-height: 1.5rem; font-size: .82rem !important; font-weight: 700; color: #3f5f4b !important; }
-.op-install-steps { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .65rem; margin-top: 1.2rem; }
-.op-install-step { min-height: 112px; padding: .9rem; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.58); transition: border-color .18s ease,background-color .18s ease,box-shadow .18s ease; }
-.op-install-step span { display: block; color: var(--gold-2); font-size: .64rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
-.op-install-step strong { display: block; margin-top: .45rem; color: #3f474c; font-size: .76rem; line-height: 1.5; }
-.op-install-step.is-highlighted { border-color: rgba(169,124,37,.65); background: #fffaf0; box-shadow: 0 8px 22px rgba(75,54,23,.08); }
-.op-install-note { margin-top: 1rem !important; font-size: .72rem !important; line-height: 1.6; }
-.op-install-disclosure { margin-top: 1.7rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }
-.op-install-disclosure summary { cursor: pointer; color: var(--navy); font-size: .85rem; font-weight: 600; line-height: 1.6; }
-.op-install-disclosure[open] summary { margin-bottom: 1rem; }
-.op-install-disclosure .op-install-actions { margin-top: 1rem; }
-.op-install-disclosure .op-install-status { margin-top: 1rem; }
-.op-install-disclosure .op-install-note { color: var(--muted); }
 .op-install-visual { display: grid; justify-items: center; gap: 1rem; padding: clamp(1rem,4vw,2rem); border: 1px solid rgba(169,124,37,.28); border-radius: 24px; background: var(--navy); box-shadow: 0 28px 65px rgba(6,21,34,.2); }
 .op-install-visual > .preview-device-frame { width: min(100%,220px); }
 .op-install-badge { display: flex; align-items: center; gap: .75rem; width: min(100%,290px); padding: .75rem; border: 1px solid rgba(255,255,255,.2); border-radius: 13px; color: var(--paper); }
@@ -377,13 +361,10 @@ p { margin: 0; line-height: 1.7; }
   .op-system-node { min-height: 170px; }
   .op-install { padding-top: 1rem; }
   .op-install-visual { border-radius: 16px; }
-  .op-install-steps { grid-template-columns: 1fr; }
-  .op-install-step { min-height: auto; }
   .op-install-actions .op-btn { width: 100%; }
   .op-trust-grid { grid-template-columns: 1fr; }
   .op-hero-actions .op-btn, .op-final-actions .op-btn { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .op-phone-screen img { transition: none; }
-  .op-install-step { transition: none; }
 }

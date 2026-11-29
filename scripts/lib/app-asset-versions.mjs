@@ -12,6 +12,7 @@ export const pageAssets = Object.freeze([
   '/styles/give.css',
   '/styles/koinonia-preview.css',
   '/myagapay/manifest.webmanifest',
+  '/myagapay/install.css',
   '/parish/accounting-journey.js',
   '/parish/style.css',
   '/parish/redesign.css',

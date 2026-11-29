@@ -1,0 +1,293 @@
+:root {
+  color-scheme: light;
+  --install-navy: #0b2030;
+  --install-ink: #172b37;
+  --install-muted: #49585d;
+  --install-gold: #edcc87;
+  --install-line: #dfd5c4;
+  font-family: "DM Sans", system-ui, sans-serif;
+  color: var(--install-ink);
+  background: #f8f4eb;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+button { font: inherit; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid #876014; outline-offset: 4px; }
+
+.install-header {
+  border-bottom: 1px solid #35424a;
+  background: var(--install-navy);
+  color: #fff9ec;
+}
+
+.install-header-inner {
+  display: flex;
+  align-items: center;
+  width: min(1120px, calc(100% - 2.5rem));
+  min-height: 64px;
+  margin: auto;
+}
+
+.install-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .65rem;
+  font: 700 1.35rem "Cormorant Garamond", Georgia, serif;
+  letter-spacing: .11em;
+  text-decoration: none;
+}
+
+.install-brand img { border-radius: 50%; }
+.install-header a:focus-visible { outline-color: var(--install-gold); }
+
+.install-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .95fr);
+  gap: 1.8rem clamp(2rem, 7vw, 6rem);
+  align-items: start;
+  width: min(1120px, calc(100% - 2.5rem));
+  margin: auto;
+  padding-block: clamp(1.5rem, 4vw, 2.75rem) 3rem;
+}
+
+.install-intro {
+  grid-column: 1 / -1;
+  text-align: center;
+}
+
+.install-app-icon {
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin: .85rem auto 0;
+  border-radius: 19px;
+  box-shadow: 0 10px 25px #0b203024;
+}
+
+.install-intro h1 {
+  margin: 0;
+  font: 700 clamp(2.7rem, 6.5vw, 4.5rem) / .98 "Cormorant Garamond", Georgia, serif;
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+
+.install-intro p {
+  max-width: 63ch;
+  margin: .85rem auto 0;
+  color: var(--install-muted);
+  font-size: clamp(1rem, 2vw, 1.125rem);
+  line-height: 1.55;
+}
+
+.install-primary {
+  width: 100%;
+  min-height: 52px;
+  margin-bottom: .9rem;
+  padding: .7rem 1rem;
+  border: 1px solid #d7ad60;
+  border-radius: 12px;
+  background: var(--install-gold);
+  color: var(--install-navy);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.install-primary:hover { background: #f3d99f; }
+.install-primary:disabled { cursor: wait; }
+
+.install-status:not(:empty), .install-browser-note {
+  margin: 0 0 .9rem;
+  padding: .8rem 1rem;
+  border-radius: 10px;
+  background: #ede4d3;
+  font-size: .92rem;
+  line-height: 1.5;
+}
+.install-status:empty { margin: 0; }
+
+.install-guide {
+  overflow: hidden;
+  border: 1px solid var(--install-line);
+  border-radius: 16px;
+  background: #fffdf8;
+}
+
+.install-guide details + details { border-top: 1px solid var(--install-line); }
+
+.install-guide summary {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .8rem 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.install-guide summary::-webkit-details-marker { display: none; }
+.install-guide summary:focus-visible { outline-offset: -4px; }
+.install-guide summary:hover, .install-guide details[open] summary { background: #f3ecde; }
+
+.install-guide summary span {
+  margin-left: auto;
+  color: var(--install-muted);
+  font-size: .78rem;
+  font-weight: 600;
+}
+
+.install-guide summary::after {
+  content: "";
+  width: .45rem;
+  height: .45rem;
+  margin-inline: .15rem;
+  border: solid #816320;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translateY(-2px);
+}
+
+.install-guide details[open] summary::after { transform: rotate(225deg) translateY(-2px); }
+
+.install-guide ol, .install-guide ul {
+  margin: 0;
+  padding: .8rem 1rem .9rem 2.4rem;
+  font-size: .94rem;
+  line-height: 1.45;
+}
+
+.install-guide li + li { margin-top: .45rem; }
+.install-guide li::marker { color: #775512; font-weight: 700; }
+
+.install-transfer {
+  margin-top: .9rem;
+  border: 1px solid #bca77c;
+  border-radius: 12px;
+  background: #fffdf8;
+}
+
+.install-transfer summary {
+  position: relative;
+  padding: .75rem 2.25rem .75rem 1rem;
+  border-radius: inherit;
+  color: var(--install-navy);
+  font-size: .94rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.install-transfer summary::-webkit-details-marker { display: none; }
+.install-transfer summary:hover { background: #f3ecde; }
+.install-transfer summary::after {
+  position: absolute;
+  inset: 50% 1rem auto auto;
+  content: "+";
+  color: #775512;
+  transform: translateY(-50%);
+}
+.install-transfer[open] summary::after { content: "−"; }
+
+.install-transfer-body {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .85rem;
+  padding: .2rem 1rem 1rem;
+}
+
+.install-transfer-body > div { flex: 1 1 11rem; min-width: 0; }
+.install-transfer-body img { display: block; border: 1px solid var(--install-line); border-radius: 8px; }
+.install-transfer-body p { margin: 0; color: var(--install-muted); font-size: .9rem; line-height: 1.45; }
+.install-transfer-actions { display: flex; flex-wrap: wrap; gap: .35rem .75rem; margin-top: .55rem; }
+
+.install-transfer-actions a, .install-transfer-actions button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--install-ink);
+  font-size: .88rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: .22em;
+  cursor: pointer;
+}
+
+.install-transfer-status:not(:empty) { margin-top: .55rem; overflow-wrap: anywhere; }
+
+.install-footer-link {
+  margin: 1.15rem 0 0;
+  font-size: .9rem;
+  font-weight: 600;
+}
+.install-footer-link a { text-underline-offset: .22em; }
+
+.install-preview {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: clamp(1.65rem, 5vw, 3rem) 1rem;
+  border: 1px solid #314753;
+  border-radius: 28px;
+  background:
+    radial-gradient(ellipse at 50% 45%, #bd955248, transparent 65%),
+    repeating-radial-gradient(ellipse at 50% 45%, transparent 0 51px, #d0a86922 52px, transparent 53px 77px),
+    linear-gradient(150deg, #243f4b, #081a29 76%);
+  box-shadow: 0 24px 48px #10243122;
+}
+
+.install-device {
+  width: min(65%, 246px);
+  overflow: hidden;
+  padding: 6px;
+  border: 1px solid #ae976c;
+  border-radius: 29px;
+  background: #040e17;
+  box-shadow: 0 16px 36px #0008, 0 0 0 1px #0007;
+}
+
+.install-device img { display: block; width: 100%; height: auto; border-radius: 22px; }
+
+.install-dialog {
+  position: fixed;
+  inset: auto 0 max(1rem, env(safe-area-inset-bottom));
+  width: min(28rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  margin: auto;
+  padding: 1.4rem;
+  border: 1px solid var(--install-line);
+  border-radius: 20px;
+  background: #fffdf8;
+  color: var(--install-ink);
+  box-shadow: 0 20px 55px #0b203059;
+}
+
+.install-dialog::backdrop { background: #0b20308f; }
+.install-dialog img { display: block; border-radius: 14px; }
+.install-dialog h2 { margin: .7rem 0 .3rem; font: 700 2rem / 1.05 "Cormorant Garamond", Georgia, serif; }
+.install-dialog p { margin: 0 0 1rem; color: var(--install-muted); line-height: 1.5; }
+.install-dialog .install-primary { margin-bottom: .3rem; }
+.install-dialog form button {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--install-muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+.install-dialog form button:hover { background: #f3ecde; }
+
+@media (max-width: 740px) {
+  .install-layout { grid-template-columns: 1fr; max-width: 33rem; gap: 1.5rem; padding-block: 1.55rem 2.5rem; }
+  .install-header-inner { min-height: 56px; }
+  .install-app-icon { width: 58px; height: 58px; border-radius: 15px; }
+  .install-preview { border-radius: 22px; }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .install-transfer { display: none; }
+}
