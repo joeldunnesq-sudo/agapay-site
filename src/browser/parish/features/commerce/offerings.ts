@@ -81,6 +81,30 @@ function eventsMoney(cents: unknown) {
   return (Number(cents || 0) / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 }
 
+async function renderCommerceOfferingQr(details: HTMLDetailsElement) {
+  const target = details.querySelector('[data-offering-qr]');
+  const link = details.querySelector<HTMLAnchorElement>('a');
+  const download = details.querySelector<HTMLButtonElement>('button');
+  if (!target || !link || !download || target.querySelector('svg')) return;
+  const qrcode = await window.AgapayMfa.loadQrEncoder().catch(() => null);
+  if (!details.isConnected || !details.open || target.querySelector('svg')) return;
+  if (!qrcode) {
+    target.textContent = 'QR code unavailable. You can still open the guest checkout link.';
+    return;
+  }
+  const qr = qrcode(0, 'H');
+  qr.addData(link.href);
+  qr.make();
+  target.innerHTML = qr.createSvgTag(4, 16).replace('<svg ', '<svg role="img" aria-label="Payment QR code" ');
+  download.hidden = false;
+}
+
+function downloadCommerceOfferingQr(details: HTMLDetailsElement) {
+  const svg = details.querySelector('[data-offering-qr] svg');
+  if (!svg) return;
+  downloadBlob(`listing-${details.dataset.variantId}-qr.svg`, new Blob([svg.outerHTML], { type: 'image/svg+xml' }));
+}
+
 async function loadEventsOversightPanel(offeringKind = 'event', force = false) {
   const kind = commerceOfferingKind(offeringKind);
   const copy = commerceOfferingCopy(kind);
@@ -137,18 +161,21 @@ function renderEventsOversightPanel(offeringKind = 'event') {
         <div class="form-group"><label class="form-label">Start time</label><input name="eventStartTime" type="time" /></div>
         <div class="form-group"><label class="form-label">End time</label><input name="eventEndTime" type="time" /></div>
         <div class="form-group"><label class="form-label">Location</label><input name="eventLocation" maxlength="200" placeholder="Parish Hall" /></div>
-        <div class="form-group"><label class="form-label">Quantity available</label><input name="stockQuantity" type="number" min="0" step="1" value="0" /></div>
+        <div class="form-group"><label class="form-label">Quantity available</label><input name="stockQuantity" type="number" min="0" step="1" placeholder="Leave blank for unlimited" /></div>
         <div class="form-group"><label class="form-label">Limit per order</label><input name="maxQuantityPerOrder" type="number" min="1" step="1" placeholder="Optional" /></div>
         <div class="form-group"><label class="form-label">Sales close</label><input name="salesCloseAt" type="datetime-local" /></div>
         <div class="form-group"><label class="form-label">Publication</label><select name="status"><option value="active">Publish now</option><option value="draft">Save as draft</option></select></div>
-        <label class="form-check full"><input name="trackInventory" type="checkbox" checked /> Track quantity and stop checkout when sold out</label>
         <label class="form-check full"><input name="showOnCalendar" type="checkbox" checked /> Show on the parish calendar when published</label>
         <button class="btn btn-gold" type="submit">Save ${copy.singular}</button>
       </form></div>
     </section>`;
   const rows = items
-    .map(
-      (item) => `<tr>
+    .map((item) => {
+      const guestUrl =
+        item.status === 'active' && item.variantId && currentParish?.parishId
+          ? `/events/${encodeURIComponent(currentParish.parishId)}?item=${encodeURIComponent(item.variantId)}`
+          : '';
+      return `<tr>
       <td><strong>${escapeHtml(item.name)}</strong>${item.description ? `<br><small class="muted">${escapeHtml(item.description)}</small>` : ''}</td>
       <td>${escapeHtml(item.ministryName || 'Parish')}</td>
       <td>${item.eventDate ? escapeHtml(item.eventDate) : '—'}${item.eventStartTime ? ` · ${escapeHtml(item.eventStartTime)}` : ''}${item.eventLocation ? `<br><small class="muted">${escapeHtml(item.eventLocation)}</small>` : ''}<br><small class="muted">${item.showOnCalendar ? 'On parish calendar' : 'Calendar hidden'}</small></td>
@@ -160,9 +187,17 @@ function renderEventsOversightPanel(offeringKind = 'event') {
         <button class="btn btn-ghost btn-sm" type="button" onclick="moveParishCommerceOffering('${escapeHtml(item.id)}','${kind === 'meal' ? 'event' : 'meal'}','${kind}')">Move to ${kind === 'meal' ? 'Events' : 'Meals'}</button>
         <button class="btn btn-ghost btn-sm" type="button" onclick="toggleEventsCalendarVisibility('${escapeHtml(item.id)}',${item.showOnCalendar ? 'false' : 'true'},'${kind}')">${item.showOnCalendar ? 'Hide from calendar' : 'Show on calendar'}</button>
         <button class="btn btn-ghost btn-sm" type="button" onclick="toggleEventsOversightStatus('${escapeHtml(item.id)}','${item.status === 'active' ? 'archived' : 'active'}','${kind}')">${item.status === 'active' ? 'Archive' : 'Publish'}</button>
-      </div></td>
-    </tr>`
-    )
+      </div>${
+        guestUrl
+          ? `<details data-variant-id="${escapeAttr(item.variantId)}">
+        <summary>Payment QR code</summary>
+        <div data-offering-qr></div>
+        <div class="bookstore-header-actions"><a class="btn btn-ghost btn-sm" href="${escapeAttr(guestUrl)}" target="_blank" rel="noopener">Open guest checkout</a><button class="btn btn-ghost btn-sm" type="button" hidden>Download QR (SVG)</button></div>
+      </details>`
+          : ''
+      }</td>
+    </tr>`;
+    })
     .join('');
   const orderRows = orders
     .map(
@@ -192,6 +227,12 @@ function renderEventsOversightPanel(offeringKind = 'event') {
     }
     <div class="acct-list-head"><div><span class="acct-kicker">Recent activity</span><h2>${copy.plural} sales</h2><p>Checkout tax, receipt state, and fulfillment are shown for the latest paid orders.</p></div></div>
     ${orderRows ? `<div class="acct-table-wrap"><table class="acct-table"><thead><tr><th>Order</th><th>Customer</th><th>Subtotal</th><th>Tax</th><th>Total</th><th>Fulfillment</th><th>Receipt</th></tr></thead><tbody>${orderRows}</tbody></table></div>` : `<p class="bk-panel-empty">No paid ${copy.plural.toLowerCase()} orders yet.</p>`}`;
+  for (const details of body.querySelectorAll<HTMLDetailsElement>('details[data-variant-id]')) {
+    details.addEventListener('toggle', () => {
+      if (details.open) void renderCommerceOfferingQr(details);
+    });
+    details.querySelector('button')?.addEventListener('click', () => downloadCommerceOfferingQr(details));
+  }
 }
 
 async function submitParishCommerceOffering(event: SubmitEvent, offeringKind: string) {
@@ -200,6 +241,7 @@ async function submitParishCommerceOffering(event: SubmitEvent, offeringKind: st
   const copy = commerceOfferingCopy(kind);
   const form = event.currentTarget as HTMLFormElement;
   const data = new FormData(form);
+  const stockQuantity = String(data.get('stockQuantity') || '');
   const body = {
     offeringKind: kind,
     name: data.get('name'),
@@ -209,10 +251,10 @@ async function submitParishCommerceOffering(event: SubmitEvent, offeringKind: st
     eventStartTime: data.get('eventStartTime'),
     eventEndTime: data.get('eventEndTime'),
     eventLocation: data.get('eventLocation'),
-    stockQuantity: Number(data.get('stockQuantity') || 0),
+    stockQuantity: Number(stockQuantity),
     maxQuantityPerOrder: data.get('maxQuantityPerOrder') ? Number(data.get('maxQuantityPerOrder')) : null,
     salesCloseAt: data.get('salesCloseAt') || null,
-    trackInventory: data.get('trackInventory') === 'on',
+    trackInventory: stockQuantity !== '',
     showOnCalendar: data.get('showOnCalendar') === 'on',
     status: data.get('status'),
   };
@@ -227,16 +269,8 @@ async function submitParishCommerceOffering(event: SubmitEvent, offeringKind: st
     const result = (await response.json().catch(() => ({}))) as ParishCommerceResponse;
     if (!response.ok) throw new Error(result.error || `Unable to create this ${copy.singular.toLowerCase()}.`);
     form.reset();
-    const inventory = (form.elements as HTMLFormControlsCollection & { trackInventory: HTMLInputElement })
-      .trackInventory;
-    if (inventory) inventory.checked = true;
-    const calendar = (form.elements as HTMLFormControlsCollection & { showOnCalendar: HTMLInputElement })
-      .showOnCalendar;
-    if (calendar) calendar.checked = true;
     setStatus(
-      body.status === 'draft'
-        ? `${copy.singular} saved as a draft.`
-        : `${copy.singular} published and added to the parish calendar.`,
+      body.status === 'draft' ? `${copy.singular} saved as a draft.` : `${copy.singular} published.`,
       'success'
     );
     await loadEventsOversightPanel(kind, true);

@@ -201,7 +201,6 @@ function renderAccountingReadiness(
 let accountingHomeTask = '';
 let accountingViewRequest = 0;
 let accountingHomeTrigger = '';
-let accountingSelectedWorkspace = '';
 
 const ACCOUNTING_WORKSPACES = {
   activity: {
@@ -259,6 +258,7 @@ const ACCOUNTING_WORKSPACES = {
       ],
     ],
   },
+  commerce: { title: 'Commerce', views: ['commerce'], tools: [] },
   funds: {
     title: 'Funds & assets',
     views: ['assets'],
@@ -343,19 +343,6 @@ function accountingWorkspaceDefinition(section: string) {
   return Object.hasOwn(ACCOUNTING_WORKSPACES, section)
     ? ACCOUNTING_WORKSPACES[section as keyof typeof ACCOUNTING_WORKSPACES]
     : null;
-}
-
-function openAccountingWorkspace(section: string | undefined) {
-  if (!section || !accountingWorkspaceDefinition(section)) return;
-  if (section === 'close') return setAccountingView('close');
-  accountingCloseTaskCode = '';
-  accountingSelectedWorkspace = section;
-  setAccountingView('workspace');
-  if (accountingView === 'workspace') {
-    const main = document.querySelector('.acct-suite-main');
-    main?.scrollTo({ top: 0 });
-    document.getElementById('accountingWorkspaceHeading')?.focus({ preventScroll: true });
-  }
 }
 
 function renderAccountingWorkspaceDirectory(pane: HTMLElement) {
@@ -443,6 +430,7 @@ function accountingViewTitle() {
     setup: 'Setup',
     settings: 'Settings',
     integrations: 'Settings',
+    commerce: 'Commerce',
   };
   return titles[accountingView as keyof typeof titles] || 'Overview';
 }
@@ -477,6 +465,8 @@ function syncAccountingWorkspaceNavigation() {
               workspace.views.includes(accountingView)
             )?.[0];
   document.querySelectorAll<HTMLElement>('.acct-workspace-menu button').forEach((button) => {
+    if (button.dataset.accountingWorkspace === 'commerce')
+      button.hidden = accountingData.tier !== 'advanced_operations';
     const selected = (button.dataset.accountingWorkspace || button.dataset.accountingView) === active;
     button.classList.toggle('active', selected);
     if (selected) button.setAttribute('aria-current', 'page');
@@ -485,7 +475,7 @@ function syncAccountingWorkspaceNavigation() {
   const back = document.getElementById('accountingBackToWorkspace') as HTMLButtonElement | null;
   if (!back) return;
   const workspace = active && accountingWorkspaceDefinition(active);
-  back.hidden = !workspace || accountingView === 'workspace' || active === 'close';
+  back.hidden = !workspace || accountingView === 'workspace' || active === 'close' || active === 'commerce';
   if (active && workspace && !back.hidden) {
     back.textContent = `← Back to ${workspace.title}`;
     back.dataset.workspace = active;
@@ -587,6 +577,10 @@ function renderAccountingPane() {
   }
   if (accountingView === 'integrations') {
     renderAccountingIntegrations(pane);
+    return;
+  }
+  if (accountingView === 'commerce') {
+    renderAccountingCommerce(pane);
     return;
   }
   if (accountingView === 'close') {
@@ -788,6 +782,7 @@ function setAccountingView(view: string, onHome = false): void | Promise<void> {
     'budgets',
     'banking',
     'integrations',
+    'commerce',
     'close',
     'governance',
   ].includes(view)

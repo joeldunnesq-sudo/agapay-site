@@ -5,6 +5,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { initializeLedger } from '../src/accounting/index.js';
+import {
+  listCommercePostings,
+  processCommerceSourceEvent,
+  updateCommercePostingMapping,
+} from '../src/accounting/commerce/service.js';
+import { wireCommerceOrderToAccounting, wireCommerceRefundsToAccounting } from '../src/accounting/source-wiring.js';
 import { completeCommerceOrderFromStripe, sendCommerceReceiptIfNeeded } from '../src/handlers/parish-commerce.js';
 import { processStripeWebhookEvent } from '../src/handlers/stripe.js';
 
@@ -64,8 +70,9 @@ commerceSqlite.exec(`
   CREATE TABLE commerce_products (
     id TEXT PRIMARY KEY, parish_id TEXT, commerce_module TEXT, name TEXT,
     description TEXT, item_category TEXT, default_sku TEXT, default_tax_code TEXT,
-    fulfillment_type TEXT, status TEXT, image_url TEXT, created_at TEXT, updated_at TEXT
+    fulfillment_type TEXT, status TEXT, image_url TEXT, created_at TEXT, updated_at TEXT, ministry_id TEXT
   );
+  CREATE TABLE directory_ministries (id TEXT PRIMARY KEY, parish_id TEXT, display_name TEXT);
   CREATE TABLE commerce_product_variants (
     id TEXT PRIMARY KEY, product_id TEXT, parish_id TEXT, commerce_module TEXT,
     sku TEXT, barcode TEXT, variant_name TEXT, unit_price_cents INTEGER,
@@ -146,7 +153,11 @@ await initializeLedger(accountingDb, {
   actor: { id: 'events_test', capabilities: ['accounting.configure'] },
   date: new Date(now),
 });
-for (const file of ['0006_phase2d_give_stripe_integration.sql', '0010_phase3c_commerce_accounting.sql']) {
+for (const file of [
+  '0006_phase2d_give_stripe_integration.sql',
+  '0010_phase3c_commerce_accounting.sql',
+  '0032_commerce_listing_attribution.sql',
+]) {
   accountingSqlite.exec(readFileSync(path.join(root, 'accounting-migrations', file), 'utf8'));
 }
 accountingSqlite.prepare("UPDATE accounting_commerce_settings SET posting_mode='automatic'").run();
@@ -229,6 +240,31 @@ addOrder({
   variantId: 'variant_main',
   quantity: 2,
 });
+
+await processStripeWebhookEvent(env, {
+  id: 'evt_checkout_pending',
+  type: 'checkout.session.completed',
+  data: {
+    object: {
+      id: 'cs_event_main',
+      payment_status: 'unpaid',
+      payment_intent: 'pi_event_main',
+      metadata: { order_id: 'event_order_main', commerce_module: 'events', parish_id: 'parish_events' },
+    },
+  },
+});
+assert.equal(
+  commerceSqlite.prepare("SELECT payment_status FROM commerce_orders WHERE id='event_order_main'").get().payment_status,
+  'pending'
+);
+assert.equal(
+  accountingSqlite
+    .prepare(
+      "SELECT COUNT(*) AS count FROM accounting_integration_source_events WHERE source_object_id='event_order_main'"
+    )
+    .get().count,
+  0
+);
 
 await processStripeWebhookEvent(env, {
   id: 'evt_checkout_main',
@@ -556,6 +592,155 @@ assert.equal(
   'a won dispute must reverse the provisional chargeback through accounting'
 );
 assert.equal(wonSource.status, 'posted');
+
+// An order containing two ministries uses two mappings. Later edits to either
+// a listing or its mapping leave the posted sale, fees and refund allocations reproducible.
+accountingSqlite.exec(`
+  UPDATE accounting_commerce_settings SET posting_mode='review_required';
+  INSERT INTO accounting_funds(id,code,name,restriction_type) VALUES('fund_festival','FESTIVAL','Festival Fund','board_designated');
+`);
+const review = {
+  actor: {
+    id: 'treasurer',
+    capabilities: ['accounting.commerce.view', 'accounting.commerce.review', 'accounting.commerce.configure'],
+  },
+  entitlementTier: 'parish',
+};
+const reviewPage = () =>
+  listCommercePostings(accountingDb, { ...review, channel: 'events', status: 'review', offset: 0 });
+addProduct({ productId: 'review_dinner', variantId: 'review_dinner_variant', price: 1000 });
+addProduct({ productId: 'review_ticket', variantId: 'review_ticket_variant', price: 700 });
+addOrder({
+  orderId: 'review_order',
+  sessionId: 'review_session',
+  productId: 'review_dinner',
+  variantId: 'review_dinner_variant',
+  price: 1000,
+});
+commerceSqlite.exec(`
+  UPDATE commerce_orders SET payment_status='paid', status='completed', tax_cents=133, total_charged_cents=1833,
+    subtotal_cents=1700, completed_at='${now}' WHERE id='review_order';
+  UPDATE commerce_order_items SET snapshot_json='{"ministryId":"hospitality","ministryName":"Hospitality Ministry"}'
+    WHERE id='item_review_order';
+  INSERT INTO commerce_order_items(id,order_id,parish_id,commerce_module,product_id,variant_id,item_category,
+    item_name,quantity,subtotal_cents,tax_cents,snapshot_json,created_at)
+    VALUES('review_ticket_item','review_order','parish_events','events','review_ticket','review_ticket_variant','event',
+    'Festival Admission',1,700,0,'{"ministryId":"festival","ministryName":"Festival Committee"}','${now}');
+`);
+const financials = {
+  stripeFeeSource: 'balance_transaction',
+  stripeFeeCents: 71,
+  stripeBalanceTransactionId: 'txn_review',
+};
+await wireCommerceOrderToAccounting(env, 'review_order', { ...financials, stripeFeeSource: 'estimated' });
+assert.equal(
+  (await reviewPage()).entries.some(({ sourceType }) => sourceType === 'commerce_fee_assessed'),
+  false
+);
+await Promise.all([
+  wireCommerceOrderToAccounting(env, 'review_order', financials),
+  wireCommerceOrderToAccounting(env, 'review_order', financials),
+]);
+let queued = (await reviewPage()).entries;
+const pendingSale = queued.find(
+  ({ orderId, sourceType }) => orderId === 'review_order' && sourceType === 'commerce_sale_completed'
+);
+const feeEntry = queued.find(
+  ({ orderId, sourceType }) => orderId === 'review_order' && sourceType === 'commerce_fee_assessed'
+);
+assert.equal(feeEntry.status, 'waiting_for_source');
+assert.equal(feeEntry.balanceTransactionId, 'txn_review');
+assert.equal(
+  queued.filter(({ orderId, sourceType }) => orderId === 'review_order' && sourceType === 'commerce_fee_assessed')
+    .length,
+  1
+);
+const festival = pendingSale.items.find(({ id }) => id === 'review_ticket');
+assert.equal(festival.ministryName, 'Festival Committee');
+const mapping = {
+  ...review,
+  sourceEventId: pendingSale.id,
+  listingId: festival.id,
+  expectedVersion: festival.version,
+  fundId: 'fund_festival',
+  revenueAccountId: 'acct_4300',
+};
+await updateCommercePostingMapping(accountingDb, mapping);
+await assert.rejects(() => updateCommercePostingMapping(accountingDb, mapping), /mapping changed/);
+await assert.rejects(
+  () =>
+    processCommerceSourceEvent(accountingDb, {
+      ...review,
+      sourceEventId: pendingSale.id,
+      approve: true,
+      expectedProposalHash: pendingSale.proposal.hash,
+    }),
+  /Preview the current entry/
+);
+const post = async (sourceEventId) => {
+  await processCommerceSourceEvent(accountingDb, { ...review, sourceEventId, reviewOnly: true });
+  const current = (await reviewPage()).entries.find(({ id }) => id === sourceEventId);
+  return processCommerceSourceEvent(accountingDb, {
+    ...review,
+    sourceEventId,
+    approve: true,
+    expectedProposalHash: current.proposal.hash,
+  });
+};
+const postedSale = await post(pendingSale.id);
+const postedFee = await post(feeEntry.id);
+const journalAmount = (id, account, fund, side) =>
+  accountingSqlite
+    .prepare(
+      `SELECT SUM(${side}_amount) amount FROM accounting_journal_lines WHERE journal_entry_id=? AND account_id=? AND fund_id=?`
+    )
+    .get(id, account, fund).amount;
+assert.equal(journalAmount(postedSale.journalEntryId, 'acct_4300', 'fund_festival', 'credit'), 700);
+assert.equal(journalAmount(postedSale.journalEntryId, 'acct_4050', 'fund_general', 'credit'), 1000);
+assert.equal(journalAmount(postedFee.journalEntryId, 'acct_5840', 'fund_festival', 'debit'), 29);
+assert.equal(journalAmount(postedFee.journalEntryId, 'acct_5840', 'fund_general', 'debit'), 42);
+await updateCommercePostingMapping(accountingDb, {
+  ...mapping,
+  fundId: 'fund_general',
+  expectedVersion: festival.version + 1,
+});
+commerceSqlite.exec("UPDATE commerce_products SET name='Renamed event' WHERE id='review_ticket'");
+const partials = [
+  { id: 're_part_one', amount: 611, status: 'succeeded', created: 1787151600 },
+  { id: 're_part_two', amount: 1222, status: 'succeeded', created: 1787151601 },
+];
+const refundCharge = { amount: 1833, amount_refunded: 1833, refunds: { data: partials } };
+await wireCommerceRefundsToAccounting(env, 'review_order', refundCharge);
+await wireCommerceRefundsToAccounting(env, 'review_order', refundCharge);
+queued = (await reviewPage()).entries.filter(
+  ({ orderId, sourceType }) => orderId === 'review_order' && sourceType.includes('refunded')
+);
+assert.equal(queued.length, 2);
+assert.equal(
+  queued.reduce((total, entry) => total + entry.salesTaxAmount, 0),
+  133
+);
+assert.ok(queued.every(({ originalSourceEventId }) => originalSourceEventId === pendingSale.id));
+assert.ok(
+  queued.every(({ items }) =>
+    items.some(({ name, ministryId }) => name === 'Festival Admission' && ministryId === 'festival')
+  )
+);
+const refundEntries = await Promise.all(queued.map(({ id }) => post(id)));
+assert.equal(
+  refundEntries.reduce(
+    (total, entry) => total + journalAmount(entry.journalEntryId, 'acct_4300', 'fund_festival', 'debit'),
+    0
+  ),
+  700
+);
+assert.equal(
+  refundEntries.reduce(
+    (total, entry) => total + journalAmount(entry.journalEntryId, 'acct_2100', 'fund_festival', 'debit'),
+    0
+  ),
+  55
+);
 
 const eventsHandlerSource = readServerContractSourceSync('src/handlers/parish-events.js');
 assert.match(

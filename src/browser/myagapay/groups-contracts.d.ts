@@ -102,6 +102,7 @@ export interface GroupUiPayload extends MinistryHomeData {
   members?: GroupUiMember[];
   events?: GroupUiEvent[];
   items?: GroupUiCommerceItem[];
+  canManage?: boolean;
   resources?: GroupUiResource[];
   parishId?: string;
   headcount?: number;

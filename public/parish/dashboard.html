@@ -437,74 +437,74 @@ try {
         </div>
       </div>
 <div class="tab-panel" id="tab-reconcile">
-  <div id="reconcileWorkspace" aria-busy="false">
-    <header class="sw-suite-hero fr-hero">
-      <div class="sw-suite-hero-copy">
-        <span class="sw-suite-eyebrow">Giving clarity · included in every plan</span>
-        <h1 class="sw-suite-heading">Monthly reconciliation</h1>
-        <p class="sw-suite-subhead">One clear record of your payouts, your funds, and your bank check.</p>
-        <p class="sw-tool-card-desc">This checks Stripe deposits against your bank statement. If you use Accounting, also reconcile your full bank account there. Saving this review does not post another entry or change the balances in Stewardship Health.</p>
-      </div>
-      <div class="sw-suite-hero-status"><span class="fr-state" id="pdxRcStatusPill">Choose a month</span></div>
-    </header>
-    <div class="fr-toolbar">
-      <label for="reconcileMonth">Reporting month<select id="reconcileMonth" onchange="loadReconciliation()"></select></label>
-      <div class="fr-actions">
-        <button class="sw-action-btn" type="button" onclick="loadReconciliation(this)">Refresh report</button>
-        <details class="fr-export-menu"><summary class="sw-report-generate-btn">Export report <span aria-hidden="true">↓</span></summary>
-          <div class="fr-export-options">
-            <button type="button" data-reconcile-export disabled onclick="exportFundReconciliation('funds')">Fund summary CSV</button>
-            <button type="button" data-reconcile-export disabled onclick="exportFundReconciliation('transactions')">Transaction detail CSV</button>
-            <button type="button" data-reconcile-export disabled onclick="printReconciliationReport()">Print report</button>
-          </div>
-        </details>
-      </div>
+<div id="reconcileWorkspace" aria-busy="false">
+  <header class="sw-suite-hero fr-hero">
+    <div class="sw-suite-hero-copy">
+      <span class="sw-suite-eyebrow">Giving clarity · included in every plan</span>
+      <h1 class="sw-suite-heading">Monthly reconciliation</h1>
+      <p class="sw-suite-subhead">One clear record of your payouts, your funds, and your bank check.</p>
+      <p class="sw-tool-card-desc">This checks Stripe deposits against your bank statement. If you use Accounting, also reconcile your full bank account there. Saving this review does not post another entry or change the balances in Stewardship Health.</p>
     </div>
-    <p class="fr-source" id="reconcileStatusLine" role="status">Your report will prepare automatically.</p>
-    <div id="reconcileResults" hidden>
-      <section class="fr-summary sw-reports-intelligence" aria-label="Payout and allocation totals">
-        <div class="fr-summary-main"><span>Stripe-paid payouts</span><strong id="reconcileDeposited">—</strong><small id="reconcilePayoutCount">—</small></div>
-        <div><span>Attributed to funds</span><strong id="reconcileMatched">—</strong><small>After actual fees and adjustments</small></div>
-        <div><span>Needs allocation</span><strong id="reconcileUnallocated">—</strong><small id="reconcileReviewCount">—</small></div>
-      </section>
-      <section class="fr-card sw-reports-intelligence">
-        <div class="fr-card-head"><span class="fr-step">01</span><div><h2>Where this money belongs</h2><p>Net cash in this month's paid automatic payouts. Fund names come from Funds &amp; Alms; original gift designations stay in the transaction record.</p></div></div>
-        <div id="reconcileAllocationsPane"></div>
-        <p class="fr-source" id="reconcileReviewNotice"></p>
-      </section>
-      <section class="fr-card sw-reports-intelligence">
-        <div class="fr-card-head"><span class="fr-step">02</span><div><h2>Review the payout trail</h2><p>Every amount should trace back to a payment, a fund, and a Stripe payout.</p></div></div>
-        <div id="reconcileExceptionsPane"></div>
-        <details class="fr-disclosure"><summary>Stripe payouts &amp; source transactions</summary><div id="reconcilePayoutsPane"></div></details>
-        <details class="fr-disclosure"><summary>Gift activity by giving date</summary><p class="fr-source">Gift dates and payout dates differ. These totals are not expected to match.</p><div id="reconcileGiftActivityPane"></div></details>
-        <details class="fr-disclosure"><summary>Optional manual handling notes</summary>
-          <p class="fr-source">Record allocations in your books. If you separately move money between parish bank accounts, you may note it here. AGAPAY does not initiate or approve transfers.</p>
-          <div id="reconcileTransferWorksheetPane"></div>
-          <button class="sw-action-btn" id="reconcileTransferPrintButton" type="button" onclick="printFundTransferWorksheet()" disabled>Print worksheet</button>
-        </details>
-      </section>
-      <section class="fr-card sw-reports-intelligence">
-        <div class="fr-card-head"><span class="fr-step">03</span><div><h2>Compare with your bank</h2><p>Treasurer closeout: confirm only Stripe deposits, not all parish deposits.</p></div></div>
-        <div class="fr-bank-grid">
-          <div>
-            <label for="reconcileBankAmount">Stripe deposits on your bank statement</label>
-            <input id="reconcileBankAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Enter statement total" oninput="updateReconciliationDifference()" />
-            <label class="fr-check"><input id="reconcileBankConfirmed" type="checkbox" onchange="updateReconciliationDifference()" />I checked this amount against the bank statement.</label>
-            <div id="reconcileDifference" class="fr-bank-difference" role="status">Not checked against your bank yet.</div>
-          </div>
-          <div><label for="reconcileNotes">Treasurer notes</label><textarea id="reconcileNotes" rows="4" maxlength="2000" placeholder="Posting dates, references, or a reason to reopen a prior review…"></textarea></div>
+    <div class="sw-suite-hero-status"><span class="fr-state" id="pdxRcStatusPill">Choose a month</span></div>
+  </header>
+  <div class="fr-toolbar">
+    <label for="reconcileMonth">Reporting month<select id="reconcileMonth" onchange="loadReconciliation()"></select></label>
+    <div class="fr-actions">
+      <button class="sw-action-btn" type="button" onclick="loadReconciliation(this)">Refresh report</button>
+      <details class="fr-export-menu"><summary class="sw-report-generate-btn">Export report <span aria-hidden="true">↓</span></summary>
+        <div class="fr-export-options">
+          <button type="button" data-reconcile-export disabled onclick="exportFundReconciliation('funds')">Fund summary CSV</button>
+          <button type="button" data-reconcile-export disabled onclick="exportFundReconciliation('transactions')">Transaction detail CSV</button>
+          <button type="button" data-reconcile-export disabled onclick="printReconciliationReport()">Print report</button>
         </div>
-        <div class="fr-actions fr-bank-actions">
-          <button class="sw-report-generate-btn" id="reconcileSaveButton" type="button" disabled onclick="saveReconciliationClose(true, this)">Save reconciled review</button>
-          <button class="sw-action-btn" id="reconcileReopenButton" type="button" hidden onclick="saveReconciliationClose(false, this)">Reopen review</button>
-        </div>
-        <p class="fr-source">Stripe's expected arrival date may differ from the bank posting date. A difference remains visible until resolved. Saving preserves a report revision; it never moves money.</p>
-        <details class="fr-disclosure"><summary>Saved review history</summary><p class="fr-source">Last 25 saved revisions. Prior snapshots are preserved when a review is reopened.</p><div id="reconcileReviewHistory"></div></details>
-      </section>
+      </details>
     </div>
   </div>
+  <p class="fr-source" id="reconcileStatusLine" role="status">Your report will prepare automatically.</p>
+  <div id="reconcileResults" hidden>
+    <section class="fr-summary sw-reports-intelligence" aria-label="Payout and allocation totals">
+      <div class="fr-summary-main"><span>Stripe-paid payouts</span><strong id="reconcileDeposited">—</strong><small id="reconcilePayoutCount">—</small></div>
+      <div><span>Attributed to funds</span><strong id="reconcileMatched">—</strong><small>After actual fees and adjustments</small></div>
+      <div><span>Needs allocation</span><strong id="reconcileUnallocated">—</strong><small id="reconcileReviewCount">—</small></div>
+    </section>
+    <section class="fr-card sw-reports-intelligence">
+      <div class="fr-card-head"><span class="fr-step">01</span><div><h2>Where this money belongs</h2><p>Net cash in this month's paid automatic payouts. Fund names come from Funds &amp; Alms; original gift designations stay in the transaction record.</p></div></div>
+      <div id="reconcileAllocationsPane"></div>
+      <p class="fr-source" id="reconcileReviewNotice"></p>
+    </section>
+    <section class="fr-card sw-reports-intelligence">
+      <div class="fr-card-head"><span class="fr-step">02</span><div><h2>Review the payout trail</h2><p>Every amount should trace back to a payment, a fund, and a Stripe payout.</p></div></div>
+      <div id="reconcileExceptionsPane"></div>
+      <details class="fr-disclosure"><summary>Stripe payouts &amp; source transactions</summary><div id="reconcilePayoutsPane"></div></details>
+      <details class="fr-disclosure"><summary>Gift activity by giving date</summary><p class="fr-source">Gift dates and payout dates differ. These totals are not expected to match.</p><div id="reconcileGiftActivityPane"></div></details>
+      <details class="fr-disclosure"><summary>Optional manual handling notes</summary>
+        <p class="fr-source">Record allocations in your books. If you separately move money between parish bank accounts, you may note it here. AGAPAY does not initiate or approve transfers.</p>
+        <div id="reconcileTransferWorksheetPane"></div>
+        <button class="sw-action-btn" id="reconcileTransferPrintButton" type="button" onclick="printFundTransferWorksheet()" disabled>Print worksheet</button>
+      </details>
+    </section>
+    <section class="fr-card sw-reports-intelligence">
+      <div class="fr-card-head"><span class="fr-step">03</span><div><h2>Compare with your bank</h2><p>Treasurer closeout: confirm only Stripe deposits, not all parish deposits.</p></div></div>
+      <div class="fr-bank-grid">
+        <div>
+          <label for="reconcileBankAmount">Stripe deposits on your bank statement</label>
+          <input id="reconcileBankAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Enter statement total" oninput="updateReconciliationDifference()" />
+          <label class="fr-check"><input id="reconcileBankConfirmed" type="checkbox" onchange="updateReconciliationDifference()" />I checked this amount against the bank statement.</label>
+          <div id="reconcileDifference" class="fr-bank-difference" role="status">Not checked against your bank yet.</div>
+        </div>
+        <div><label for="reconcileNotes">Treasurer notes</label><textarea id="reconcileNotes" rows="4" maxlength="2000" placeholder="Posting dates, references, or a reason to reopen a prior review…"></textarea></div>
+      </div>
+      <div class="fr-actions fr-bank-actions">
+        <button class="sw-report-generate-btn" id="reconcileSaveButton" type="button" disabled onclick="saveReconciliationClose(true, this)">Save reconciled review</button>
+        <button class="sw-action-btn" id="reconcileReopenButton" type="button" hidden onclick="saveReconciliationClose(false, this)">Reopen review</button>
+      </div>
+      <p class="fr-source">Stripe's expected arrival date may differ from the bank posting date. A difference remains visible until resolved. Saving preserves a report revision; it never moves money.</p>
+      <details class="fr-disclosure"><summary>Saved review history</summary><p class="fr-source">Last 25 saved revisions. Prior snapshots are preserved when a review is reopened.</p><div id="reconcileReviewHistory"></div></details>
+    </section>
+  </div>
 </div>
-      <div class="tab-panel" id="tab-history">
+</div>
+    <div class="tab-panel" id="tab-history">
         <section class="parish-history-hero">
           <div class="parish-history-hero-copy">
             <span class="parish-history-eyebrow">Giving intelligence</span>
@@ -1459,6 +1459,7 @@ Generate Monthly Financial Report
 <button type="button" data-accounting-workspace="activity" onclick="openAccountingWorkspace('activity')">Money in &amp; out</button>
 <button type="button" data-accounting-workspace="bills" onclick="openAccountingWorkspace('bills')">Bills &amp; vendors</button>
 <button type="button" data-accounting-workspace="bank" onclick="openAccountingWorkspace('bank')">Banking &amp; giving</button>
+<button type="button" data-accounting-workspace="commerce" onclick="openAccountingWorkspace('commerce')" hidden>Commerce</button>
 <span class="acct-workspace-menu-label">Books &amp; oversight</span>
 <button type="button" data-accounting-workspace="funds" onclick="openAccountingWorkspace('funds')">Funds &amp; assets</button>
 <button type="button" data-accounting-workspace="reports" onclick="openAccountingWorkspace('reports')">Reports &amp; budgets</button>
@@ -1507,7 +1508,7 @@ Generate Monthly Financial Report
           <div>
             <span>Parish Commerce</span>
             <h2>Commerce is included with the Parish tier</h2>
-            <p>Start with Bookstore payments for books, prayer ropes, icons, and other parish items. Additional Commerce products will appear here as they become available.</p>
+            <p>Accept payments for Bookstore, Meals, and Events.</p>
             <button class="btn btn-gold" type="button" onclick="switchTab('settings');selectParishSettings('billing')">Review Parish tier</button>
           </div>
         </div>
@@ -1930,7 +1931,7 @@ Generate Monthly Financial Report
 </template>
 <script src="/parish/accounting-journey.js?v=8aea4d32b6874f07"></script>
   <template id="parish-accounting-workspace-assets">
-    <script src="/parish/features/accounting/workspace.js?v=b6349fd34d048ba8"></script>
+    <script src="/parish/features/accounting/workspace.js?v=82ee0aaa1dc94aa5"></script>
     <script src="/parish/features/accounting/treasurer.js?v=f9a876fe5c19157a"></script>
     <script src="/parish/features/accounting/ledger.js?v=4aeb41ca795b7cd7"></script>
     <script src="/parish/features/accounting/payables.js?v=68cdfc50849620b3"></script>
@@ -1939,7 +1940,7 @@ Generate Monthly Financial Report
     <script src="/parish/features/accounting/report-loaders.js?v=b12de6791b015bf8"></script>
     <script src="/parish/features/accounting/reports.js?v=97a1ad1d4e494763"></script>
     <script src="/parish/features/accounting/funds.js?v=3e6a3117acd35c59"></script>
-    <script src="/parish/features/accounting/banking.js?v=563a4078fc6fb7d1"></script>
+    <script src="/parish/features/accounting/banking.js?v=3aefc16dc8d1a6c9"></script>
     <script src="/parish/features/accounting/close.js?v=e44a05281e8309c3"></script>
   </template>
   <template id="parish-accounting-fixed-asset-tools">
@@ -1949,12 +1950,12 @@ Generate Monthly Financial Report
     <script src="/parish/features/accounting/migration.js?v=965e6d66dfef545f"></script>
   </template>
 <script src="/parish/features/accounting/activation.js?v=61659da60df4f72d"></script>
-<script src="/parish/features/accounting.js?v=7a46ef2b7cbc3949"></script>
+<script src="/parish/features/accounting.js?v=e2016577cb3e32a3"></script>
 <template data-parish-tab-styles="bookstore">
 <script src="/parish/features/commerce/bookstore-catalog.js?v=b5e4c0d4baeb1364"></script>
 <script src="/parish/features/commerce/bookstore-checkout.js?v=87735aef0d5c55f3"></script>
 <script src="/parish/features/commerce/bookstore-sales.js?v=71cf685bd9dc6eb9"></script>
-<script src="/parish/features/commerce/offerings.js?v=8aa08f521de7ddd6"></script>
+<script src="/parish/features/commerce/offerings.js?v=1e709cc7a6d25f19"></script>
 <script src="/parish/features/commerce/bookstore-counts.js?v=660f430cd2593a6e"></script>
 <script src="/parish/features/commerce/bookstore-inventory.js?v=2685b3ba6bbb82c6"></script>
 <script src="/parish/features/commerce.js?v=6258005f051b468e"></script>

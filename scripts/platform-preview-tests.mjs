@@ -85,16 +85,7 @@ for (const icon of ['heart-give', 'handshake', 'orthodox-cross', 'grid']) {
     `connected-system section should use the canonical ${icon} icon`
   );
 }
-for (const capability of [
-  'Parish Life',
-  'Directory',
-  'Sacraments',
-  'Events',
-  'Meals',
-  'Bookstore',
-  'sales tax',
-  'Accounting',
-]) {
+for (const capability of ['Parish Life', 'Directory', 'Sacraments', 'Bookstore', 'sales tax', 'Accounting']) {
   assert.ok(html.includes(capability), `homepage should surface ${capability}`);
 }
 for (const room of ['give', 'home', 'directory', 'sacraments', 'bookstore']) {
@@ -124,11 +115,8 @@ assert.ok(
   roomTabPositions.every((position, index) => position >= 0 && (index === 0 || position > roomTabPositions[index - 1])),
   'room tabs should mirror the app bottom navigation order'
 );
-assert.match(
-  html,
-  /Ministries can do real work\. The parish keeps the keys\./,
-  'homepage should explain ministry delegation with parish oversight'
-);
+assert.match(html, /Help your ministries serve together\./, 'homepage should introduce the ministry group workspace');
+assert.doesNotMatch(html, /prices a feast-day dinner|guest QR checkout/i);
 assert.match(
   html,
   /Every part of AGAPAY already knows what day it is in the Church\./,

@@ -422,7 +422,8 @@ try {
       assert.equal(await pane.getByRole('heading', { name: 'Posting periods', exact: true }).count(), 0);
       assert.equal(await page.locator('[data-accounting-view]:visible').count(), 1);
       const workspaceNav = page.getByRole('navigation', { name: 'Accounting workspaces' });
-      assert.equal(await workspaceNav.getByRole('button').count(), 8);
+      assert.equal(await workspaceNav.getByRole('button').count(), parishTier ? 9 : 8);
+      assert.equal(await workspaceNav.getByRole('button', { name: 'Commerce', exact: true }).count(), parishTier ? 1 : 0);
       assert.equal(await workspaceNav.getByRole('button', { name: 'More tools' }).count(), 0);
       await pane.getByText('1 in progress', { exact: true }).waitFor();
       await pane.getByText(parishTier ? 'No close in progress' : 'Status unavailable', { exact: true }).waitFor();

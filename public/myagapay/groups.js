@@ -344,7 +344,8 @@ async function loadActiveGroupWorkspace(tab) {
     }
     if (tab === 'commerce') {
       const d = await groupsFetch(`/api/donor/groups/${encodeURIComponent(id)}/commerce`);
-      renderMinistryCommerce(target, d.items || [], d.parishId || '');
+      if (!d || ministryGroupsState.activeGroupId !== id || !target.isConnected) return;
+      renderMinistryCommerce(target, d.items || [], d.parishId || '', d.canManage === true);
     }
     if (tab === 'members') {
       const d = await groupsFetch(`/api/donor/groups/${encodeURIComponent(id)}/members`);

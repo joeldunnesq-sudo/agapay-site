@@ -2,6 +2,7 @@
 import { AccountingDatabaseError, ValidationError } from '../errors.js';
 import { createJournalDraft, postJournalEntry } from '../ledger/service.js';
 import { COMMERCE_ACCOUNTING_SOURCE_TYPES } from '../../payments/classification.js';
+import { listingFeeLines, listingRefundLines, listingSaleLines } from './listing-allocations.js';
 const COMMERCE_SOURCE_TYPES = COMMERCE_ACCOUNTING_SOURCE_TYPES;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 function id(p) {
@@ -59,6 +60,8 @@ function dto(r) {
       orderId: r.source_object_id,
       orderNumber: r.order_number || '',
       channel: r.commerce_channel || '',
+      originalSourceEventId: r.original_source_event_id || '',
+      balanceTransactionId: r.balance_transaction_id || '',
       tenderType: r.tender_type || '',
       grossMerchandiseAmount: Number(r.gross_merchandise_amount),
       discountAmount: Number(r.discount_amount),
@@ -181,6 +184,8 @@ async function ingestCommerceSourceEvent(db, { actor, entitlementTier, event }) 
     taxJurisdiction: event.taxJurisdiction || '',
     taxRateBasisPoints: Number(event.taxRateBasisPoints || 0),
     items: event.items || [],
+    ...(event.originalSourceEventId ? { originalSourceEventId: event.originalSourceEventId } : {}),
+    ...(event.balanceTransactionId ? { balanceTransactionId: event.balanceTransactionId } : {}),
   };
   const payloadHash = await hash(facts),
     prior = await first(
@@ -195,60 +200,87 @@ async function ingestCommerceSourceEvent(db, { actor, entitlementTier, event }) 
   }
   const sourceId = id('source'),
     grossCharge = Math.max(0, facts.gross - facts.discount + facts.tax + facts.shipping + facts.tip);
-  await run(
-    db,
-    `INSERT INTO accounting_integration_source_events(id,source_system,source_type,source_event_id,source_object_id,event_version,occurred_at,received_at,currency,gross_amount,fee_amount,net_amount,refund_amount,status,mapping_status,posting_status,revenue_stream_id,settlement_profile_id,correlation_id,payload_hash,commerce_channel,order_number,tender_type,gross_merchandise_amount,discount_amount,taxable_amount,tax_exempt_amount,sales_tax_amount,shipping_amount,tip_or_donation_amount,tax_jurisdiction,tax_rate_basis_points) VALUES(?,'agapay_commerce',?,?,?,?,?,?,?,?,?,?,?,'received','pending','unposted',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    sourceId,
-    facts.sourceType,
-    facts.sourceEventId,
-    facts.orderId,
-    facts.eventVersion,
-    facts.occurredAt,
-    now(),
-    facts.currency,
-    grossCharge,
-    facts.fee,
-    facts.net,
-    facts.refund,
-    facts.revenueStreamId || null,
-    facts.settlementProfileId || null,
-    event.correlationId || null,
-    payloadHash,
-    facts.channel,
-    event.orderNumber || null,
-    facts.tender,
-    facts.gross,
-    facts.discount,
-    facts.taxable,
-    facts.exempt,
-    facts.tax,
-    facts.shipping,
-    facts.tip,
-    facts.taxJurisdiction || null,
-    facts.taxRateBasisPoints
-  );
-  for (const item of facts.items) {
+  const statement = db
+    .prepare(
+      `INSERT INTO accounting_integration_source_events(id,source_system,source_type,source_event_id,source_object_id,event_version,occurred_at,received_at,currency,gross_amount,fee_amount,net_amount,refund_amount,status,mapping_status,posting_status,revenue_stream_id,settlement_profile_id,correlation_id,payload_hash,commerce_channel,order_number,tender_type,gross_merchandise_amount,discount_amount,taxable_amount,tax_exempt_amount,sales_tax_amount,shipping_amount,tip_or_donation_amount,tax_jurisdiction,tax_rate_basis_points,original_source_event_id,balance_transaction_id,refund_id)
+    VALUES(?,'agapay_commerce',?,?,?,CASE WHEN ? IS NOT NULL THEN (
+      SELECT COALESCE(MAX(event_version),0)+1 FROM accounting_integration_source_events
+      WHERE source_system='agapay_commerce' AND source_type=? AND source_object_id=?
+    ) ELSE ? END,?,?,?,?,?,?,?,'received','pending','unposted',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(source_system,source_event_id) DO NOTHING`
+    )
+    .bind(
+      sourceId,
+      facts.sourceType,
+      facts.sourceEventId,
+      facts.orderId,
+      event.refundId || null,
+      facts.sourceType,
+      facts.orderId,
+      facts.eventVersion,
+      facts.occurredAt,
+      now(),
+      facts.currency,
+      grossCharge,
+      facts.fee,
+      facts.net,
+      facts.refund,
+      facts.revenueStreamId || null,
+      facts.settlementProfileId || null,
+      event.correlationId || null,
+      payloadHash,
+      facts.channel,
+      event.orderNumber || null,
+      facts.tender,
+      facts.gross,
+      facts.discount,
+      facts.taxable,
+      facts.exempt,
+      facts.tax,
+      facts.shipping,
+      facts.tip,
+      facts.taxJurisdiction || null,
+      facts.taxRateBasisPoints,
+      facts.originalSourceEventId || null,
+      facts.balanceTransactionId || null,
+      event.refundId || null
+    );
+  const items = facts.items.map((item) => {
     if (!item.operationalItemId || !Number.isInteger(Number(item.quantity)) || Number(item.quantity) <= 0)
       throw new ValidationError('Commerce items require stable identity and quantity.');
-    await run(
-      db,
-      `INSERT INTO accounting_commerce_source_items(id,source_event_id,operational_item_id,sku_snapshot,barcode_snapshot,name_snapshot,quantity,gross_amount,discount_amount,tax_amount,refund_amount,unit_cost_snapshot,is_resalable_return) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      id('sourceitem'),
-      sourceId,
-      item.operationalItemId,
-      item.sku || null,
-      item.barcode || null,
-      item.name || 'Commerce item',
-      Number(item.quantity),
-      money(item.grossAmount, 'item gross'),
-      money(item.discountAmount, 'item discount'),
-      money(item.taxAmount, 'item tax'),
-      money(item.refundAmount, 'item refund'),
-      item.unitCostSnapshot ?? null,
-      Number(item.isResalableReturn !== false)
-    );
-  }
-  return dto(await first(db, 'SELECT * FROM accounting_integration_source_events WHERE id=?', sourceId));
+    const listing = facts.channel === 'events';
+    return db
+      .prepare(
+        `INSERT INTO accounting_commerce_source_items(id,source_event_id,operational_item_id,sku_snapshot,barcode_snapshot,name_snapshot,quantity,gross_amount,discount_amount,tax_amount,refund_amount,unit_cost_snapshot,is_resalable_return${listing ? ',listing_kind,ministry_id,ministry_name' : ''})
+       SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?${listing ? ',?,?,?' : ''} WHERE EXISTS (SELECT 1 FROM accounting_integration_source_events WHERE id=?)`
+      )
+      .bind(
+        id('sourceitem'),
+        sourceId,
+        item.operationalItemId,
+        item.sku || null,
+        item.barcode || null,
+        item.name || 'Commerce item',
+        Number(item.quantity),
+        money(item.grossAmount, 'item gross'),
+        money(item.discountAmount, 'item discount'),
+        money(item.taxAmount, 'item tax'),
+        money(item.refundAmount, 'item refund'),
+        item.unitCostSnapshot ?? null,
+        Number(item.isResalableReturn !== false),
+        ...(listing ? [item.listingKind || null, item.ministryId || null, item.ministryName || null] : []),
+        sourceId
+      );
+  });
+  await db.batch([statement, ...items]);
+  const stored = await first(
+    db,
+    "SELECT * FROM accounting_integration_source_events WHERE source_system='agapay_commerce' AND source_event_id=?",
+    facts.sourceEventId
+  );
+  if (stored?.payload_hash !== payloadHash)
+    throw new ValidationError('Duplicate commerce event contains conflicting facts.');
+  return dto(stored);
 }
 async function mapping(db, e, item = null) {
   const settings = await first(db, "SELECT * FROM accounting_commerce_settings WHERE id='primary'"),
@@ -267,21 +299,72 @@ async function mapping(db, e, item = null) {
     rows.find(
       (x) =>
         (!x.item_id || x.item_id === item?.operational_item_id) &&
+        (!x.item_category_id || x.item_category_id === item?.category_id) &&
+        (!x.commerce_channel || x.commerce_channel === e.commerce_channel) &&
         (!x.revenue_stream_id || x.revenue_stream_id === e.revenue_stream_id) &&
         (!x.settlement_profile_id || x.settlement_profile_id === e.settlement_profile_id)
     ) || {};
+  const chosen =
+    e.commerce_channel === 'events' && item
+      ? rows.find((row) => row.id === 'listing:' + item.operational_item_id)
+      : void 0;
   return {
-    revenue: r.revenue_account_id || item?.default_revenue_account_id || settings.default_revenue_account_id,
+    revenue:
+      chosen?.revenue_account_id ||
+      r.revenue_account_id ||
+      item?.default_revenue_account_id ||
+      settings.default_revenue_account_id,
     tax: r.sales_tax_liability_account_id || settings.sales_tax_liability_account_id,
     fee: r.fee_expense_account_id || settings.fee_expense_account_id,
     clearing: r.clearing_account_id || settings.stripe_clearing_account_id,
     refund: r.refund_account_id || settings.refund_account_id,
     inventory: r.inventory_asset_account_id || item?.inventory_asset_account_id || settings.inventory_asset_account_id,
     cogs: r.cogs_account_id || item?.cogs_account_id || settings.cogs_account_id,
-    fund: r.fund_id || item?.default_fund_id || settings.default_fund_id,
-    mappingId: r.id || 'defaults',
+    fund: chosen?.fund_id || r.fund_id || item?.default_fund_id || settings.default_fund_id,
+    mappingId: chosen?.id || r.id || 'defaults',
     settings,
   };
+}
+async function originalListingAllocations(db, event) {
+  const original = await first(
+    db,
+    `SELECT * FROM accounting_integration_source_events
+     WHERE source_system='agapay_commerce' AND source_type='commerce_sale_completed' AND source_object_id=?
+       AND (? IS NULL OR id=?)`,
+    event.source_object_id,
+    event.original_source_event_id,
+    event.original_source_event_id
+  );
+  if (original?.status !== 'posted' || !original.journal_entry_id) return null;
+  const proposal = JSON.parse(original.proposal_json || '{}');
+  if (proposal.listingAllocations?.length) return proposal.listingAllocations;
+  const lines = await all(
+    db,
+    'SELECT * FROM accounting_journal_lines WHERE journal_entry_id=? ORDER BY line_number',
+    original.journal_entry_id
+  );
+  const [clearing, revenue] = lines;
+  const tax = lines.find((line) => line.description?.startsWith('Sales tax ·'));
+  if (!clearing?.debit_amount || !revenue?.credit_amount || (original.sales_tax_amount && !tax)) return null;
+  const [items, m] = await Promise.all([
+    all(
+      db,
+      'SELECT * FROM accounting_commerce_source_items WHERE source_event_id=? ORDER BY operational_item_id',
+      original.id
+    ),
+    mapping(db, original),
+  ]);
+  return items.map((item) => ({
+    listingId: item.operational_item_id,
+    name: item.name_snapshot,
+    revenueAmount: item.gross_amount - item.discount_amount,
+    taxAmount: item.tax_amount,
+    fundId: revenue.fund_id,
+    revenueAccountId: revenue.account_id,
+    taxAccountId: tax?.account_id || m.tax,
+    clearingAccountId: clearing.account_id,
+    feeAccountId: m.fee,
+  }));
 }
 function tenderAccount(m, e) {
   if (e.tender_type === 'stripe') return m.clearing;
@@ -292,7 +375,7 @@ function tenderAccount(m, e) {
 async function fail(db, e, code, message, status = 'exception') {
   await run(
     db,
-    "UPDATE accounting_integration_source_events SET status=?,posting_status='failed',exception_code=?,exception_message=?,updated_at=datetime('now') WHERE id=?",
+    "UPDATE accounting_integration_source_events SET status=?,posting_status='failed',exception_code=?,exception_message=?,updated_at=datetime('now') WHERE id=? AND status<>'posted'",
     status,
     code,
     message,
@@ -300,8 +383,11 @@ async function fail(db, e, code, message, status = 'exception') {
   );
   return dto(await first(db, 'SELECT * FROM accounting_integration_source_events WHERE id=?', e.id));
 }
-async function processCommerceSourceEvent(db, { actor, entitlementTier, sourceEventId, approve = false }) {
-  access(actor, approve ? 'accounting.commerce.review' : 'accounting.commerce.post', entitlementTier);
+async function processCommerceSourceEvent(
+  db,
+  { actor, entitlementTier, sourceEventId, approve = false, reviewOnly = false, expectedProposalHash }
+) {
+  access(actor, approve || reviewOnly ? 'accounting.commerce.review' : 'accounting.commerce.post', entitlementTier);
   const e = await first(
     db,
     "SELECT * FROM accounting_integration_source_events WHERE id=? AND source_system='agapay_commerce'",
@@ -311,18 +397,88 @@ async function processCommerceSourceEvent(db, { actor, entitlementTier, sourceEv
   if (e.status === 'posted') return dto(e);
   const items = await all(
       db,
-      'SELECT si.*,i.id item_config_id,i.category_id,i.default_revenue_account_id,i.default_fund_id,i.is_inventory_tracked,i.inventory_asset_account_id,i.cogs_account_id,i.current_unit_cost,i.quantity_on_hand FROM accounting_commerce_source_items si LEFT JOIN accounting_commerce_items i ON i.operational_item_id=si.operational_item_id WHERE si.source_event_id=?',
+      'SELECT si.*,i.id item_config_id,i.category_id,i.default_revenue_account_id,i.default_fund_id,i.is_inventory_tracked,i.inventory_asset_account_id,i.cogs_account_id,i.current_unit_cost,i.quantity_on_hand FROM accounting_commerce_source_items si LEFT JOIN accounting_commerce_items i ON i.operational_item_id=si.operational_item_id WHERE si.source_event_id=? ORDER BY si.operational_item_id',
       e.id
     ),
     m = await mapping(db, e, items[0]);
   if (!tenderAccount(m, e) && e.source_type.includes('sale'))
     return fail(db, e, 'unsupported_tender', 'Commerce tender is not supported.');
+  let listingAllocations;
   let lines = [],
     inventory = [];
   const saleNet = Number(e.gross_merchandise_amount) - Number(e.discount_amount) + Number(e.shipping_amount),
     tax = Number(e.sales_tax_amount),
     tip = Number(e.tip_or_donation_amount);
-  if (e.source_type === 'commerce_sale_completed') {
+  if (e.commerce_channel === 'events' && e.source_type === 'commerce_sale_completed' && items.length) {
+    listingAllocations = await Promise.all(
+      items.map(async (item) => {
+        const itemMapping = await mapping(db, e, item);
+        return {
+          listingId: item.operational_item_id,
+          name: item.name_snapshot,
+          revenueAmount: Number(item.gross_amount) - Number(item.discount_amount),
+          taxAmount: Number(item.tax_amount),
+          fundId: itemMapping.fund,
+          revenueAccountId: itemMapping.revenue,
+          taxAccountId: itemMapping.tax,
+          clearingAccountId: tenderAccount(itemMapping, e),
+          feeAccountId: itemMapping.fee,
+        };
+      })
+    );
+    if (
+      listingAllocations.reduce((sum, item) => sum + item.revenueAmount, 0) !== saleNet ||
+      listingAllocations.reduce((sum, item) => sum + item.taxAmount, 0) !== tax ||
+      tip
+    )
+      return fail(db, e, 'listing_allocation_mismatch', 'Listing allocations must match the paid order totals.');
+    lines = listingSaleLines(listingAllocations);
+  } else if (
+    e.commerce_channel === 'events' &&
+    (e.source_type === 'commerce_fee_assessed' ||
+      ['commerce_sale_partially_refunded', 'commerce_sale_refunded'].includes(e.source_type))
+  ) {
+    const original = await originalListingAllocations(db, e);
+    if (!original?.length)
+      return fail(
+        db,
+        e,
+        'original_sale_required',
+        'Post the original sale before posting this entry.',
+        'waiting_for_source'
+      );
+    if (e.source_type === 'commerce_fee_assessed') lines = listingFeeLines(original, Number(e.fee_amount));
+    else {
+      const refundItems = items.length
+        ? items
+        : original.length === 1
+          ? [
+              {
+                operational_item_id: original[0].listingId,
+                refund_amount: e.refund_amount,
+                tax_amount: tax,
+              },
+            ]
+          : [];
+      const refunds = refundItems.map((item) => ({
+        listingId: item.operational_item_id,
+        amount: Number(item.refund_amount),
+        tax: Number(item.tax_amount),
+      }));
+      if (
+        refunds.reduce((sum, item) => sum + item.amount, 0) !== Number(e.refund_amount) ||
+        refunds.reduce((sum, item) => sum + item.tax, 0) !== tax ||
+        refunds.some((item) => item.tax > item.amount || !original.some((sale) => sale.listingId === item.listingId))
+      )
+        return fail(
+          db,
+          e,
+          'refund_allocation_mismatch',
+          'Refund allocations must match the original listings and tax.'
+        );
+      lines = listingRefundLines(original, refunds);
+    }
+  } else if (e.source_type === 'commerce_sale_completed') {
     const total = saleNet + tax + tip;
     lines.push(
       {
@@ -352,32 +508,6 @@ async function processCommerceSourceEvent(db, { actor, entitlementTier, sourceEv
         creditAmount: tip,
         description: 'Explicit voluntary additional donation',
       });
-    for (const item of items) {
-      if (!item.is_inventory_tracked) continue;
-      const cost = item.unit_cost_snapshot ?? item.current_unit_cost;
-      if (cost === null) {
-        inventory.push({ item, status: 'pending_cost', cost: null });
-        continue;
-      }
-      if (Number(item.quantity) > Number(item.quantity_on_hand))
-        return fail(db, e, 'negative_inventory', 'Inventory-tracked sale exceeds quantity on hand.');
-      const totalCost = Number(item.quantity) * Number(cost);
-      lines.push(
-        {
-          accountId: item.cogs_account_id || m.cogs,
-          fundId: item.default_fund_id || m.fund,
-          debitAmount: totalCost,
-          description: `COGS · ${item.name_snapshot}`,
-        },
-        {
-          accountId: item.inventory_asset_account_id || m.inventory,
-          fundId: item.default_fund_id || m.fund,
-          creditAmount: totalCost,
-          description: `Inventory sold · ${item.name_snapshot}`,
-        }
-      );
-      inventory.push({ item, status: 'committed', cost: Number(cost), totalCost });
-    }
   } else if (e.source_type === 'commerce_fee_assessed' || e.source_type === 'commerce_chargeback_fee') {
     if (!e.fee_amount) return fail(db, e, 'invalid_fee', 'Actual fee amount is required.');
     lines = [
@@ -462,6 +592,35 @@ async function processCommerceSourceEvent(db, { actor, entitlementTier, sourceEv
     );
     return dto(await first(db, 'SELECT * FROM accounting_integration_source_events WHERE id=?', e.id));
   }
+  if (e.source_type === 'commerce_sale_completed') {
+    for (const item of items) {
+      if (!item.is_inventory_tracked) continue;
+      const cost = item.unit_cost_snapshot ?? item.current_unit_cost;
+      if (cost === null) {
+        inventory.push({ item, status: 'pending_cost', cost: null });
+        continue;
+      }
+      if (Number(item.quantity) > Number(item.quantity_on_hand))
+        return fail(db, e, 'negative_inventory', 'Inventory-tracked sale exceeds quantity on hand.');
+      const totalCost = Number(item.quantity) * Number(cost);
+      const listingFund = listingAllocations?.find(({ listingId }) => listingId === item.operational_item_id)?.fundId;
+      lines.push(
+        {
+          accountId: item.cogs_account_id || m.cogs,
+          fundId: listingFund || item.default_fund_id || m.fund,
+          debitAmount: totalCost,
+          description: `COGS · ${item.name_snapshot}`,
+        },
+        {
+          accountId: item.inventory_asset_account_id || m.inventory,
+          fundId: listingFund || item.default_fund_id || m.fund,
+          creditAmount: totalCost,
+          description: `Inventory sold · ${item.name_snapshot}`,
+        }
+      );
+      inventory.push({ item, status: 'committed', cost: Number(cost), totalCost });
+    }
+  }
   const debit = lines.reduce((s, l) => s + Number(l.debitAmount || 0), 0),
     credit = lines.reduce((s, l) => s + Number(l.creditAmount || 0), 0);
   if (!lines.length || debit !== credit)
@@ -474,23 +633,38 @@ async function processCommerceSourceEvent(db, { actor, entitlementTier, sourceEv
     sourceId: e.id,
     lines,
     mappingId: m.mappingId,
+    ...(listingAllocations ? { listingAllocations } : {}),
   };
-  if (m.settings.posting_mode === 'review_required' && !approve) {
+  const proposalHash = await hash(proposal);
+  if (expectedProposalHash !== void 0 && expectedProposalHash !== proposalHash)
+    throw new ValidationError('This posting changed. Preview the current entry before posting.', {
+      details: { conflict: true },
+    });
+  if (reviewOnly || (m.settings.posting_mode === 'review_required' && !approve)) {
     await run(
       db,
-      "UPDATE accounting_integration_source_events SET status='waiting_for_review',posting_status='pending_review',mapping_status='resolved',proposal_json=?,updated_at=datetime('now') WHERE id=?",
+      "UPDATE accounting_integration_source_events SET status='waiting_for_review',posting_status='pending_review',mapping_status='resolved',proposal_json=?,exception_code=NULL,exception_message=NULL,updated_at=datetime('now') WHERE id=? AND status<>'posted'",
       JSON.stringify(proposal),
       e.id
     );
     return dto(await first(db, 'SELECT * FROM accounting_integration_source_events WHERE id=?', e.id));
   }
   const elevated = {
-      ...actor,
-      capabilities: [
-        .../* @__PURE__ */ new Set([...actor.capabilities, 'accounting.journals.create', 'accounting.journals.post']),
-      ],
-    },
-    draft = await createJournalDraft(db, {
+    ...actor,
+    capabilities: [
+      .../* @__PURE__ */ new Set([...actor.capabilities, 'accounting.journals.create', 'accounting.journals.post']),
+    ],
+  };
+  const findDraft = () =>
+    first(
+      db,
+      'SELECT id,version,status FROM accounting_journal_entries WHERE source_type=? AND source_id=?',
+      proposal.sourceType,
+      e.id
+    );
+  const draft =
+    (await findDraft()) ||
+    (await createJournalDraft(db, {
       actor: elevated,
       entryDate: proposal.postingDate,
       description: proposal.description,
@@ -498,39 +672,76 @@ async function processCommerceSourceEvent(db, { actor, entitlementTier, sourceEv
       sourceId: e.id,
       lines,
       correlationId: e.correlation_id || '',
-    }),
-    posted = await postJournalEntry(db, {
-      actor: elevated,
-      journalEntryId: draft.id,
-      idempotencyKey: `commerce:${e.source_event_id}:${e.source_type}`,
-      requestHash: await hash(proposal),
-      expectedVersion: 1,
-      correlationId: e.correlation_id || '',
-    });
-  for (const movement of inventory) {
-    await run(
+    }).catch(async (error) => {
+      const concurrent = await findDraft();
+      if (!concurrent) throw error;
+      return concurrent;
+    }));
+  if (draft.status === 'draft') {
+    const draftLines = await all(
       db,
-      `INSERT OR IGNORE INTO accounting_inventory_movements(id,item_id,movement_type,quantity,unit_cost,total_cost,source_type,source_id,occurred_at,journal_entry_id,status,correlation_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
-      id('inventory'),
-      movement.item.item_config_id,
-      movement.returning ? 'return' : 'sale',
-      movement.returning ? Number(movement.item.quantity) : -Number(movement.item.quantity),
-      movement.cost,
-      movement.totalCost ?? null,
-      e.source_type,
-      e.source_event_id,
-      e.occurred_at,
-      posted.id,
-      movement.status,
-      e.correlation_id || null
+      'SELECT * FROM accounting_journal_lines WHERE journal_entry_id=? ORDER BY line_number',
+      draft.id
     );
-    if (movement.status === 'committed')
-      await run(
+    if (
+      draftLines.length !== lines.length ||
+      draftLines.some((line, index) => {
+        const expected = lines[index];
+        return (
+          line.account_id !== expected.accountId ||
+          line.fund_id !== expected.fundId ||
+          line.debit_amount !== (expected.debitAmount || 0) ||
+          line.credit_amount !== (expected.creditAmount || 0)
+        );
+      })
+    )
+      return fail(
         db,
-        "UPDATE accounting_commerce_items SET quantity_on_hand=quantity_on_hand+?,version=version+1,updated_at=datetime('now') WHERE id=?",
-        movement.returning ? Number(movement.item.quantity) : -Number(movement.item.quantity),
-        movement.item.item_config_id
+        e,
+        'journal_draft_changed',
+        'The saved journal draft differs from the current Commerce proposal.'
       );
+  }
+  const posted = await postJournalEntry(db, {
+    actor: elevated,
+    journalEntryId: draft.id,
+    idempotencyKey: `commerce:${e.source_event_id}:${e.source_type}`,
+    requestHash: proposalHash,
+    expectedVersion: 1,
+    correlationId: e.correlation_id || '',
+  });
+  for (const movement of inventory) {
+    const movementId = id('inventory');
+    const quantity = movement.returning ? Number(movement.item.quantity) : -Number(movement.item.quantity);
+    const insert = db
+      .prepare(
+        `INSERT OR IGNORE INTO accounting_inventory_movements(id,item_id,movement_type,quantity,unit_cost,total_cost,source_type,source_id,occurred_at,journal_entry_id,status,correlation_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`
+      )
+      .bind(
+        movementId,
+        movement.item.item_config_id,
+        movement.returning ? 'return' : 'sale',
+        quantity,
+        movement.cost,
+        movement.totalCost ?? null,
+        e.source_type,
+        e.source_event_id,
+        e.occurred_at,
+        posted.id,
+        movement.status,
+        e.correlation_id || null
+      );
+    if (movement.status === 'committed') {
+      await db.batch([
+        insert,
+        db
+          .prepare(
+            `UPDATE accounting_commerce_items SET quantity_on_hand=quantity_on_hand+?,version=version+1,updated_at=datetime('now')
+         WHERE id=? AND EXISTS (SELECT 1 FROM accounting_inventory_movements WHERE id=?)`
+          )
+          .bind(quantity, movement.item.item_config_id, movementId),
+      ]);
+    } else await insert.run();
   }
   await run(
     db,
@@ -544,20 +755,166 @@ async function processCommerceSourceEvent(db, { actor, entitlementTier, sourceEv
   const missing = inventory.some((x) => x.status === 'pending_cost');
   await run(
     db,
-    "UPDATE accounting_integration_source_events SET status='posted',posting_status='posted',mapping_status='resolved',journal_entry_id=?,exception_code=?,exception_message=?,updated_at=datetime('now') WHERE id=?",
+    "UPDATE accounting_integration_source_events SET status='posted',posting_status='posted',mapping_status='resolved',journal_entry_id=?,proposal_json=?,exception_code=?,exception_message=?,updated_at=datetime('now') WHERE id=? AND status<>'posted'",
     posted.id,
+    JSON.stringify(proposal),
     missing ? 'missing_unit_cost' : null,
     missing ? 'Revenue posted; inventory cost remains pending.' : null,
     e.id
   );
   return dto(await first(db, 'SELECT * FROM accounting_integration_source_events WHERE id=?', e.id));
 }
+async function listCommercePostings(db, { actor, entitlementTier, channel, status, offset }) {
+  access(actor, 'accounting.commerce.view', entitlementTier);
+  const limit = 20;
+  const events = await all(
+    db,
+    `
+    SELECT e.*, j.entry_number FROM accounting_integration_source_events e
+    LEFT JOIN accounting_journal_entries j ON j.id=e.journal_entry_id
+    WHERE e.source_system='agapay_commerce'
+      AND (?='' OR e.commerce_channel=?)
+      AND (?='all' OR (?='posted' AND e.status='posted')
+        OR (?='review' AND e.status NOT IN ('posted','ignored','superseded')))
+    ORDER BY e.occurred_at DESC,e.id DESC LIMIT ? OFFSET ?
+  `,
+    channel,
+    channel,
+    status,
+    status,
+    status,
+    limit + 1,
+    offset
+  );
+  const page = events.slice(0, limit);
+  const itemSourceIds = [
+    ...new Set(
+      page.map((event) =>
+        event.source_type === 'commerce_fee_assessed' ? event.original_source_event_id || event.id : event.id
+      )
+    ),
+  ];
+  const [items, accounts, funds] = await Promise.all([
+    itemSourceIds.length
+      ? all(
+          db,
+          `
+      SELECT si.*, i.default_revenue_account_id, i.default_fund_id, i.version, i.category_id
+      FROM accounting_commerce_source_items si
+      LEFT JOIN accounting_commerce_items i ON i.operational_item_id=si.operational_item_id
+      WHERE si.source_event_id IN (${itemSourceIds.map(() => '?').join(', ')}) ORDER BY si.name_snapshot,si.operational_item_id
+    `,
+          ...itemSourceIds
+        )
+      : [],
+    all(
+      db,
+      'SELECT id,account_number,name,account_type_id,is_active,is_posting_account FROM accounting_accounts ORDER BY account_number'
+    ),
+    all(db, 'SELECT id,code,name,is_active FROM accounting_funds ORDER BY code'),
+  ]);
+  return {
+    entries: await Promise.all(
+      page.map(async (event) => {
+        const proposal = event.proposal_json ? JSON.parse(event.proposal_json) : null;
+        const itemSourceId =
+          event.source_type === 'commerce_fee_assessed' ? event.original_source_event_id || event.id : event.id;
+        return {
+          ...dto(event),
+          occurredAt: event.occurred_at,
+          journalEntryNumber: event.entry_number || '',
+          proposal: proposal ? { lines: proposal.lines, hash: await hash(proposal) } : null,
+          items: items
+            .filter((item) => item.source_event_id === itemSourceId)
+            .map((item) => ({
+              id: item.operational_item_id,
+              name: item.name_snapshot,
+              kind: item.listing_kind || item.category_id || '',
+              ministryId: item.ministry_id || '',
+              ministryName: item.ministry_name || '',
+              fundId: item.default_fund_id || '',
+              revenueAccountId: item.default_revenue_account_id || '',
+              amount: item.refund_amount || item.gross_amount,
+              tax: item.tax_amount,
+              version: item.version || 0,
+            })),
+        };
+      })
+    ),
+    accounts: accounts.map((account) => ({
+      id: account.id,
+      label: `${account.account_number} · ${account.name}`,
+      selectable: account.account_type_id === 'type_revenue' && !!account.is_active && !!account.is_posting_account,
+    })),
+    funds: funds.map((fund) => ({ id: fund.id, label: `${fund.code} · ${fund.name}`, selectable: !!fund.is_active })),
+    canMap: actor.capabilities.includes('accounting.commerce.configure'),
+    canReview: actor.capabilities.includes('accounting.commerce.review'),
+    nextOffset: events.length > limit ? offset + limit : null,
+  };
+}
+async function updateCommercePostingMapping(
+  db,
+  { actor, entitlementTier, sourceEventId, listingId, revenueAccountId, fundId, expectedVersion }
+) {
+  access(actor, 'accounting.commerce.configure', entitlementTier);
+  const [listing, revenue, fund] = await Promise.all([
+    first(
+      db,
+      `SELECT i.id,i.version FROM accounting_commerce_items i
+      JOIN accounting_commerce_source_items si ON si.operational_item_id=i.operational_item_id
+      JOIN accounting_integration_source_events e ON e.id=si.source_event_id
+      WHERE e.source_system='agapay_commerce' AND e.source_type='commerce_sale_completed'
+        AND e.commerce_channel='events' AND e.id=? AND si.operational_item_id=?`,
+      sourceEventId,
+      listingId
+    ),
+    first(
+      db,
+      "SELECT id FROM accounting_accounts WHERE id=? AND account_type_id='type_revenue' AND is_active=1 AND is_posting_account=1",
+      revenueAccountId
+    ),
+    first(db, 'SELECT id FROM accounting_funds WHERE id=? AND is_active=1', fundId),
+  ]);
+  if (!listing || !revenue || !fund)
+    throw new ValidationError('Choose an active revenue account and fund for this sale item.');
+  if (listing.version !== expectedVersion)
+    throw new ValidationError('This item mapping changed. Reload the Commerce section and try again.', {
+      details: { conflict: true },
+    });
+  const results = await db.batch([
+    db
+      .prepare(
+        `INSERT INTO accounting_commerce_mappings(id,commerce_channel,item_id,revenue_account_id,fund_id)
+      SELECT ?, 'events', operational_item_id, ?, ? FROM accounting_commerce_items WHERE id=? AND version=?
+      ON CONFLICT(id) DO UPDATE SET revenue_account_id=excluded.revenue_account_id,fund_id=excluded.fund_id,
+      version=accounting_commerce_mappings.version+1,updated_at=datetime('now')`
+      )
+      .bind('listing:' + listingId, revenueAccountId, fundId, listing.id, expectedVersion),
+    db
+      .prepare(
+        `UPDATE accounting_commerce_items SET default_revenue_account_id=?,default_fund_id=?,
+      version=version+1,updated_at=datetime('now') WHERE id=? AND version=?`
+      )
+      .bind(revenueAccountId, fundId, listing.id, expectedVersion),
+  ]);
+  if (!results[1]?.meta?.changes)
+    throw new ValidationError('This item mapping changed. Reload the Commerce section and try again.', {
+      details: { conflict: true },
+    });
+}
 async function commerceOverview(db, { actor, entitlementTier, startDate, endDate }) {
   access(actor, 'accounting.commerce.view', entitlementTier);
   if (!DATE.test(startDate) || !DATE.test(endDate)) throw new ValidationError('Valid commerce dates are required.');
   const r = await first(
     db,
-    `SELECT COALESCE(SUM(CASE WHEN source_type='commerce_sale_completed' AND status='posted' THEN gross_merchandise_amount ELSE 0 END),0) gross_sales,COALESCE(SUM(CASE WHEN source_type LIKE 'commerce_sale_%refunded' AND status='posted' THEN refund_amount ELSE 0 END),0) refunds,COALESCE(SUM(CASE WHEN source_type='commerce_sale_completed' AND status='posted' THEN sales_tax_amount ELSE 0 END),0) tax,COALESCE(SUM(CASE WHEN source_type='commerce_fee_assessed' AND status='posted' THEN fee_amount ELSE 0 END),0) fees,SUM(CASE WHEN status NOT IN('posted','ignored') THEN 1 ELSE 0 END) unposted,SUM(CASE WHEN exception_code IS NOT NULL THEN 1 ELSE 0 END) exceptions FROM accounting_integration_source_events WHERE source_system='agapay_commerce' AND date(occurred_at) BETWEEN ? AND ?`,
+    `SELECT COALESCE(SUM(CASE WHEN source_type='commerce_sale_completed' AND status='posted' THEN gross_merchandise_amount ELSE 0 END),0) gross_sales,
+      COALESCE(SUM(CASE WHEN source_type LIKE 'commerce_sale_%refunded' AND status='posted' THEN refund_amount ELSE 0 END),0) refunds,
+      COALESCE(SUM(CASE WHEN source_type LIKE 'commerce_sale_%refunded' AND status='posted' THEN refund_amount-sales_tax_amount ELSE 0 END),0) merchandise_refunds,
+      COALESCE(SUM(CASE WHEN source_type='commerce_sale_completed' AND status='posted' THEN sales_tax_amount ELSE 0 END),0) tax,
+      COALESCE(SUM(CASE WHEN source_type='commerce_fee_assessed' AND status='posted' THEN fee_amount ELSE 0 END),0) fees,
+      SUM(CASE WHEN status NOT IN('posted','ignored','superseded') THEN 1 ELSE 0 END) unposted,
+      SUM(CASE WHEN exception_code IS NOT NULL THEN 1 ELSE 0 END) exceptions
+      FROM accounting_integration_source_events WHERE source_system='agapay_commerce' AND date(occurred_at) BETWEEN ? AND ?`,
     startDate,
     endDate
   );
@@ -566,7 +923,7 @@ async function commerceOverview(db, { actor, entitlementTier, startDate, endDate
     endDate,
     grossSales: Number(r.gross_sales),
     refunds: Number(r.refunds),
-    netSales: Number(r.gross_sales) - Number(r.refunds),
+    netSales: Number(r.gross_sales) - Number(r.merchandise_refunds),
     salesTaxCollected: Number(r.tax),
     stripeFees: Number(r.fees),
     unposted: Number(r.unposted),
@@ -634,7 +991,9 @@ export {
   commerceReportCsv,
   configureCommerceItem,
   ingestCommerceSourceEvent,
+  listCommercePostings,
   previewCommerceBackfill,
   processCommerceSourceEvent,
   salesTaxLiabilityReport,
+  updateCommercePostingMapping,
 };

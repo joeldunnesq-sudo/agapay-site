@@ -443,7 +443,13 @@ export async function completeCommerceOrderFromStripe(
       };
     }
     await promotePaidScannedBooksToCatalog(env, replayedOrder, replayNow);
-    return replayedOrder;
+    return {
+      ...replayedOrder,
+      accountingFinancials:
+        kind === 'session' && order.commerce_module === 'events' && paymentIntentId
+          ? await stripePaymentIntentFinancialUpdates(env, paymentIntentId, order.parish_id)
+          : undefined,
+    };
   }
 
   const fees = paymentIntentId
@@ -518,6 +524,7 @@ export async function completeCommerceOrderFromStripe(
     parish_net_cents: netCents,
     stripe_payment_intent_id: paymentIntentId || order.stripe_payment_intent_id || '',
     completed_at: completedAt,
+    accountingFinancials: fees,
   };
 }
 

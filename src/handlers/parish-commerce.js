@@ -345,7 +345,13 @@ async function completeCommerceOrderFromStripe(env, object = {}, kind = 'session
       };
     }
     await promotePaidScannedBooksToCatalog(env, replayedOrder, replayNow);
-    return replayedOrder;
+    return {
+      ...replayedOrder,
+      accountingFinancials:
+        kind === 'session' && order.commerce_module === 'events' && paymentIntentId
+          ? await stripePaymentIntentFinancialUpdates(env, paymentIntentId, order.parish_id)
+          : void 0,
+    };
   }
   const fees = paymentIntentId
     ? await stripePaymentIntentFinancialUpdates(env, paymentIntentId, order.parish_id, {
@@ -415,6 +421,7 @@ async function completeCommerceOrderFromStripe(env, object = {}, kind = 'session
     parish_net_cents: netCents,
     stripe_payment_intent_id: paymentIntentId || order.stripe_payment_intent_id || '',
     completed_at: completedAt,
+    accountingFinancials: fees,
   };
 }
 async function refundCommerceOrderFromStripe(env, charge = {}) {

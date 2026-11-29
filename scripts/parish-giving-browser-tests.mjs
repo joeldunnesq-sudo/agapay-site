@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import { entitlementsSummary } from '../src/lib/entitlements.js';
 import { openParishFixture, parish, origin } from './lib/parish-browser-fixture.mjs';
 
-/* global loadGivingHistory, loadGivingSummary, loadCommemorations */
+/* global loadGivingHistory, loadGivingSummary, loadCommemorations, renderQrCode */
 
 const now = new Date();
 const year = now.getFullYear();
@@ -135,6 +135,18 @@ try {
       assert.equal(await page.locator('#commemorationQueuePane img').count(), 0);
       assert.equal(await page.locator('#givingUrlHeroInput').inputValue(), `${origin}/give/synthetic-parish`);
       await page.locator('#qrCodeHero svg[aria-label="AGAPAY giving QR code"]').waitFor();
+      await page.evaluate(async () => {
+        const loadQrEncoder = window.AgapayMfa.loadQrEncoder;
+        window.AgapayMfa.loadQrEncoder = async () => {
+          throw new Error('QR code unavailable');
+        };
+        try {
+          await renderQrCode();
+        } finally {
+          window.AgapayMfa.loadQrEncoder = loadQrEncoder;
+        }
+      });
+      assert.equal(await page.locator('#qrCodeHero').textContent(), 'QR unavailable');
       summaryFails = true;
       await page.evaluate(() => loadGivingSummary());
       await page.locator('#givingSummaryStatus').waitFor({ state: 'visible' });

@@ -238,6 +238,9 @@ try {
         await rangeRequest;
         await page.getByRole('button', { name: 'View events' }).click();
         await page.locator('[data-commerce-panel="events"]').waitFor();
+        await page.getByText('Payment QR code', { exact: true }).click();
+        await page.locator('[data-offering-qr] svg[aria-label="Payment QR code"]').waitFor();
+        assert.equal(requests.filter((path) => path === '/vendor/qrcode.js').length, 1);
         await page.getByRole('tab', { name: 'Meals' }).click();
         await page.locator('[data-commerce-panel="meals"]').waitFor();
         await page.getByRole('tab', { name: 'Overview' }).click();
@@ -251,7 +254,19 @@ try {
         '/bookstore/count-sessions': { body: { sessions: [] } },
         '/bookstore/starter-catalog': { body: { catalog: [] } },
         '/bookstore/sales': { body: { kpis: {}, orders: [] } },
-        '/events': { body: { items: [] } },
+        '/events': {
+          body: {
+            items: [
+              {
+                id: 'fixture-event',
+                variantId: 'synthetic-event',
+                name: 'Synthetic parish event',
+                status: 'active',
+                priceCents: 1200,
+              },
+            ],
+          },
+        },
         '/events/sales': { body: { kpis: {}, orders: [] } },
       }
     );

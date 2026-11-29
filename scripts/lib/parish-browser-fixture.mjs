@@ -43,8 +43,7 @@ const background = {
 };
 
 // Fulfill every request locally, including real checked-in HTML, JS, and CSS.
-// Fonts and the external QR dependency are empty: this exercises the existing
-// offline QR fallback, not the third-party encoder. No real service is contacted.
+// External assets are empty. The vendored QR encoder is served locally.
 export async function openParishFixture(browser, dashboardResponse = () => ({ parish }), apiResponses = {}) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const page = await context.newPage();
