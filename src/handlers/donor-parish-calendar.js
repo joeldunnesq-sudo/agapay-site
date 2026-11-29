@@ -1,6 +1,6 @@
 // Generated from src/handlers/donor-parish-calendar.ts by npm run build:server. Do not edit.
 import { json, unauthorized } from '../lib/core.js';
-import { calendarMidnight, parishCalendarDate, parishReportingTimezone } from '../lib/fund-report-period.js';
+import { calendarMidnight, parishCalendarDate } from '../lib/fund-report-period.js';
 import { fetchKoinoniaCalendarIcs, normalizeKoinoniaCalendarUrl } from '../lib/koinonia-calendar.js';
 import { loadPublishedCommerceCalendarEvents } from './parish-events.js';
 import { findRegistrationByParishId, requireDonor } from './parish.js';
@@ -300,6 +300,17 @@ function parseKoinoniaCalendarIcs(text, fromDate = /* @__PURE__ */ new Date(), t
     .sort((left, right) => left.startsAt.localeCompare(right.startsAt))
     .slice(0, 180);
 }
+function donorParishCalendarTimezone(configured, calendarText = '') {
+  const feedTimezone = /^X-WR-TIMEZONE(?:;[^:\r\n]+)?:([^\r\n]+)/im.exec(calendarText)?.[1];
+  for (const candidate of [configured, feedTimezone]) {
+    const timeZone = typeof candidate === 'string' ? candidate.trim() : '';
+    if (!timeZone) continue;
+    try {
+      return new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone;
+    } catch {}
+  }
+  return '';
+}
 async function handleDonorParishCalendar(request, env) {
   if (request.method !== 'GET') return json({ error: 'Method not allowed' }, { status: 405 });
   const donor = await requireDonor(request, env);
@@ -312,9 +323,10 @@ async function handleDonorParishCalendar(request, env) {
     found?.registration || {}
   );
   const sourceUrl = String(found?.registration?.koinoniaCalendarUrl || '').trim();
+  let timezone = donorParishCalendarTimezone(found?.registration?.timezone);
   if (!sourceUrl) {
     return json(
-      { connected: false, internal: true, events: commerceEvents },
+      { connected: false, internal: true, events: commerceEvents, timezone },
       { headers: { 'Cache-Control': 'private, max-age=300' } }
     );
   }
@@ -323,30 +335,38 @@ async function handleDonorParishCalendar(request, env) {
     subscriptionUrl = normalizeKoinoniaCalendarUrl(sourceUrl);
   } catch {
     return json(
-      { connected: true, internal: true, events: commerceEvents, unavailable: true },
+      { connected: true, internal: true, events: commerceEvents, unavailable: true, timezone },
       { headers: { 'Cache-Control': 'private, no-store' } }
     );
   }
   try {
     const text = await fetchKoinoniaCalendarIcs(subscriptionUrl);
+    timezone ||= donorParishCalendarTimezone(void 0, text);
     const now = /* @__PURE__ */ new Date();
     let from = now;
     if (new URL(request.url).searchParams.get('view') === 'month') {
-      const timezone = parishReportingTimezone(found?.registration);
-      const startOfMonth = `${parishCalendarDate(now, timezone).slice(0, 7)}-01`;
-      from = new Date(calendarMidnight(startOfMonth, timezone));
+      const periodTimezone = timezone || 'UTC';
+      const startOfMonth = `${parishCalendarDate(now, periodTimezone).slice(0, 7)}-01`;
+      from = new Date(calendarMidnight(startOfMonth, periodTimezone));
     }
     const through = new Date(now.getTime() + 180 * 864e5);
     const events = [...parseKoinoniaCalendarIcs(text, from, through), ...commerceEvents]
       .sort((left, right) => String(left.startsAt || '').localeCompare(String(right.startsAt || '')))
       .slice(0, 240);
     return json(
-      { connected: true, internal: true, subscriptionUrl, events, syncedAt: /* @__PURE__ */ new Date().toISOString() },
+      {
+        connected: true,
+        internal: true,
+        subscriptionUrl,
+        events,
+        timezone,
+        syncedAt: /* @__PURE__ */ new Date().toISOString(),
+      },
       { headers: { 'Cache-Control': 'private, max-age=300' } }
     );
   } catch {
     return json(
-      { connected: true, internal: true, subscriptionUrl, events: commerceEvents, unavailable: true },
+      { connected: true, internal: true, subscriptionUrl, events: commerceEvents, unavailable: true, timezone },
       { headers: { 'Cache-Control': 'private, no-store' } }
     );
   }

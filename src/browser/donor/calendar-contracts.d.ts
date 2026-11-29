@@ -75,6 +75,7 @@ interface DonorPagePayload {
   events?: DonorParishCalendarEvent[];
   connected?: boolean;
   unavailable?: boolean;
+  timezone?: string;
   milestones?: DonorCalendarCelebrations;
 }
 interface AppHeaderParish {
@@ -85,6 +86,7 @@ interface AppHeaderParish {
   parishPatronalFeastName?: string;
   patronalFeastName?: string;
   parishName?: string;
+  city?: string;
   parishPatronalFeastDate?: string;
   patronalFeastDate?: string;
   patronalFeastChurchDate?: string;

@@ -1046,6 +1046,8 @@ async function requestBookstoreFeature() {
 
 function renderBookstorePayload(payload: DonorPagePayload = {}) {
   const list = document.getElementById('bookstoreOrderList') as HTMLElement;
+  const parishId = bookstoreFeatureRequestParishId();
+  if (parishId && payload.featureRequestSent) bookstoreFeatureRequests.set(parishId, 'sent');
   const available = payload.available !== false; // default to showing the form while first loading
   setBookstoreAvailability(available);
   bookstoreProducts = Array.isArray(payload.products) ? payload.products : [];

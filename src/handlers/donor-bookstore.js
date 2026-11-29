@@ -16,7 +16,7 @@ import {
   unauthorized,
 } from '../lib/core.js';
 import { bookstoreEnabledFor } from '../lib/entitlements.js';
-import { recordParishFeatureRequest } from '../lib/parish-feature-requests.js';
+import { hasParishFeatureRequest, recordParishFeatureRequest } from '../lib/parish-feature-requests.js';
 import { resolveSettlementProfileId } from '../lib/settlement-profiles.js';
 import { stripeFormConnectedRequest } from '../lib/stripe-connect.js';
 import { donorName } from '../lib/stripe-fees.js';
@@ -457,8 +457,19 @@ async function handleDonorBookstore(request, env, publicParishId = '') {
       ? await resolvePublicBookstoreParish(env, publicParishId)
       : await resolveDonorBookstoreParish(request, env, donor);
     if (resolved2.error) return resolved2.error;
+    const requestStatus =
+      !resolved2.available && donor?.email && donor.defaultParishId === resolved2.parishId
+        ? {
+            featureRequestSent: await hasParishFeatureRequest(env, {
+              parishId: resolved2.parishId,
+              featureId: 'bookstore',
+              donorEmail: donor.email,
+            }),
+          }
+        : {};
     return json({
       available: Boolean(resolved2.available),
+      ...requestStatus,
       parish: {
         id: resolved2.parishId,
         name: resolved2.registration?.name || resolved2.registration?.parishName || '',

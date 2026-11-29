@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { transformSync } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import * as dashboard from '../src/handlers/parish-dashboard-handler.js';
-import { handleDonorBookstoreRequestFeature } from '../src/handlers/donor-bookstore.js';
+import { handleDonorBookstore, handleDonorBookstoreRequestFeature } from '../src/handlers/donor-bookstore.js';
 import { handleDonorParishCalendar } from '../src/handlers/donor-parish-calendar.js';
 import * as parishFacade from '../src/handlers/parish.js';
 import { issueParishDashboardSession, verifyParishDashboardPassword, parishIdIndexKey } from '../src/lib/core.js';
@@ -331,10 +331,29 @@ try {
       }),
       interest.env
     );
+  const getBookstore = async (session = shopper) =>
+    (
+      await handleDonorBookstore(
+        new Request('https://example.test/api/donor/bookstore', {
+          headers: { authorization: `Bearer ${session.token}`, 'X-AGAPAY-Donor-Email': session.donor.email },
+        }),
+        interest.env
+      )
+    ).json();
+  assert.equal((await getBookstore()).featureRequestSent, false);
   assert.equal((await requestBookstore('a', 'invalid')).status, 401);
   assert.equal((await requestBookstore('b')).status, 409);
   assert.equal((await requestBookstore('a')).status, 201);
   assert.deepEqual(await (await requestBookstore('a')).json(), { ok: true, alreadySent: true });
+  assert.equal((await getBookstore()).featureRequestSent, true);
+  const otherShopper = await issueDonorSession(interest.env, {
+    email: 'other-shopper@example.test',
+    emailVerifiedAt: new Date().toISOString(),
+    defaultParishId: 'a',
+  });
+  assert.equal((await getBookstore(otherShopper)).featureRequestSent, false);
+  const guestBookstore = await handleDonorBookstore(new Request('https://example.test/bookstore'), interest.env, 'a');
+  assert.equal(Object.hasOwn(await guestBookstore.json(), 'featureRequestSent'), false);
   for (const featureId of ['ministry-service', 'pledge-tracker', 'giving-plus', 'unknown'])
     await recordParishFeatureRequest(interest.env, { parishId: 'a', featureId, donorEmail: 'person@example.test' });
   const requests = (await (await interest.call()).json()).featureRequests;
@@ -357,6 +376,7 @@ try {
   assert.equal((await dismiss('POST', interest.session.token, 'unknown')).status, 404);
   assert.equal((await dismiss('POST', interest.session.token, 'giving-plus')).status, 200);
   assert.equal((await dismiss('POST', interest.session.token, 'bookstore')).status, 200);
+  assert.equal((await getBookstore()).featureRequestSent, true);
   assert.equal(
     (await (await interest.call()).json()).featureRequests.some((item) =>
       ['giving-plus', 'bookstore'].includes(item.featureId)
@@ -373,7 +393,7 @@ try {
   globalThis.fetch = async (url) => {
     assert.equal(url, calendarUrl);
     return new Response(
-      `BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:${firstDay}T000000Z\nSUMMARY:Monthly Divine Liturgy\nEND:VEVENT\nEND:VCALENDAR`
+      `BEGIN:VCALENDAR\nX-WR-TIMEZONE:America/Chicago\nBEGIN:VEVENT\nDTSTART:${firstDay}T000000Z\nSUMMARY:Monthly Divine Liturgy\nEND:VEVENT\nEND:VCALENDAR`
     );
   };
   try {
@@ -387,10 +407,16 @@ try {
         )
       ).json();
     assert.deepEqual((await calendar('')).events, []);
+    assert.equal((await calendar('')).timezone, 'UTC');
     assert.deepEqual(
       (await calendar('?view=month')).events.map(({ title }) => title),
       ['Monthly Divine Liturgy']
     );
+    await interest.env.AGAPAY_REGISTRATIONS.put(
+      'REG-A',
+      JSON.stringify({ ...(await interest.saved()), timezone: 'not-a-time-zone' })
+    );
+    assert.equal((await calendar('?view=month')).timezone, 'America/Chicago');
   } finally {
     globalThis.fetch = fixtureFetch;
   }

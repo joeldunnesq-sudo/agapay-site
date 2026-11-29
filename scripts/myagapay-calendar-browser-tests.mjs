@@ -6,6 +6,7 @@ import { captureBrowserErrors } from './lib/browser-error-gate.mjs';
 const parish = {
   id: 'st-catherine-lubbock',
   name: 'St. Catherine Orthodox Church',
+  city: 'Lubbock',
   liturgicalCalendar: 'julian',
   patronalFeast: 'st-catherine-the-great-martyr',
   patronalFeastName: 'St. Catherine the Great Martyr',
@@ -38,7 +39,7 @@ try {
   const context = await browser.newContext({
     viewport: { width: 412, height: 915 },
     isMobile: true,
-    timezoneId: 'America/Chicago',
+    timezoneId: 'Europe/London',
     serviceWorkers: 'block',
   });
   let expireSession = false;
@@ -47,6 +48,7 @@ try {
   const blockedMemberRequests = [];
   let submittedReply;
   let requestedMonth = false;
+  let monthFeedUnavailable = true;
   // All traffic is fulfilled locally, including API and external resources.
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
@@ -70,13 +72,15 @@ try {
       else if (url.pathname === '/api/donor/parish-calendar') {
         const month = url.searchParams.get('view') === 'month';
         requestedMonth ||= month;
+        if (month && monthFeedUnavailable) return route.fulfill({ status: 503, json: { error: 'Unavailable' } });
         payload = {
           connected: true,
+          timezone: 'America/Chicago',
           subscriptionUrl: 'https://calendar.example.test/parish.ics',
           events: month
             ? [
                 { title: 'November Divine Liturgy', startsAt: '2026-11-15T15:00:00Z' },
-                { title: 'Readers Vespers', startsAt: '2026-12-06T00:00:00Z' },
+                { title: 'Readers Vespers', startsAt: '2026-12-06T00:00:00Z', location: 'St. Catherine Church' },
                 { title: 'Patronal Feast Divine Liturgy', startsAt: '2026-12-07T15:00:00Z' },
               ]
             : [],
@@ -235,10 +239,22 @@ try {
   await page.getByRole('button', { name: 'Close Scripture readings' }).click();
   await readingDialog.waitFor({ state: 'hidden' });
   const agenda = page.locator('#parishCalendarEventList');
+  const retryCalendar = page.getByRole('button', { name: 'Retry calendar' });
+  await retryCalendar.waitFor();
+  assert.equal(await page.locator('#parishCalendarStatus').textContent(), 'Calendar unavailable');
+  monthFeedUnavailable = false;
+  await retryCalendar.click();
   await agenda.getByText('November Divine Liturgy', { exact: true }).waitFor();
+  assert.equal(await retryCalendar.isVisible(), false);
+  assert.equal(await page.locator('#parishCalendarTimezone').textContent(), 'Times shown in Lubbock time.');
   assert.equal(requestedMonth, true);
   await page.locator('#parishCalendarNextMonth').click();
   await agenda.getByText('Readers Vespers', { exact: true }).waitFor();
+  const vespers = agenda.locator('article').filter({ hasText: 'Readers Vespers' });
+  assert.equal(await vespers.locator('small').textContent(), '6:00 PM · St. Catherine Church');
+  await page.getByRole('button', { name: /^Saturday, December 5,/ }).click();
+  assert.equal(await vespers.isVisible(), true, 'Lubbock Saturday stays Saturday for a London viewer');
+  await page.getByRole('button', { name: 'Show full month' }).click();
   assert.equal(await agenda.getByText('Patronal Feast Divine Liturgy', { exact: true }).isVisible(), true);
   await page.getByRole('button', { name: /^Monday, December 7,/ }).click();
   assert.equal(await agenda.getByText('Readers Vespers', { exact: true }).isVisible(), false);
@@ -261,6 +277,8 @@ try {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    if (width === 390)
+      assert.equal(await vespers.locator('small').evaluate((el) => getComputedStyle(el).fontSize), '14px');
   }
   await page.setViewportSize({ width: 412, height: 915 });
   errors.assertClean();
