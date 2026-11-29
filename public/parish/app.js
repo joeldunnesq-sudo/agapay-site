@@ -1607,10 +1607,13 @@ const identityEmailStorageKey = 'agapay_identity_email';
     if (id && parishIdField2) parishIdField2.value = id;
     if (token && parishTokenField) parishTokenField.value = token;
     if (id && token && isDashboardPage) {
-      setTimeout(() => {
+      const openDashboard = () => {
         const btn = document.getElementById('loadBtn');
-        loadDashboard(btn);
-      }, 120);
+        void loadDashboard(btn);
+      };
+      if (document.readyState === 'loading')
+        document.addEventListener('DOMContentLoaded', openDashboard, { once: true });
+      else queueMicrotask(openDashboard);
     }
   } catch {}
 })();
