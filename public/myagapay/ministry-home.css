@@ -320,3 +320,12 @@
     gap: 8px;
   }
 }
+.ministry-commerce-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ministry-commerce-form-actions [hidden] {
+  display: none;
+}

@@ -72,22 +72,27 @@ function renderMinistryCommerce(target, items, parishId, canManage) {
   target.innerHTML = `<div class="group-signups-head"><div><h3>Meals &amp; Events</h3>${canManage ? '<p>Publish a listing to get a printable QR code. Guests can pay on the web.</p>' : ''}</div></div>
     ${
       canManage
-        ? `<details class="group-signup-create" id="ministryCommerceCreatePanel"><summary>+ Add an item</summary>
-      <form id="ministryCommerceCreateForm" onsubmit="createMinistryCommerceItemUI(event)">
+        ? `<details class="group-signup-create" id="ministryCommerceCreatePanel"><summary>Add a meal or event</summary>
+      <form id="ministryCommerceCreateForm">
+        <p class="ministry-commerce-duplicate-note is-wide" id="ministryCommerceEditNote" hidden></p>
         <label>Listing type<select name="offeringKind" required><option value="event">Event</option><option value="meal">Meal</option></select></label>
-        <label>Item name<input name="name" required maxlength="180" placeholder="Adult dinner plate" /></label>
-        <label>Price<div class="money-input"><i>$</i><input name="priceCents" type="number" min="0.01" step="0.01" required placeholder="18.00" /></div></label>
-        <label>Event date<input name="eventDate" type="date" required /></label>
+        <label>Listing name<input name="name" required maxlength="180" placeholder="Feast-day dinner" /></label>
+        <label>Price per plate or ticket<div class="money-input"><i>$</i><input name="priceCents" type="number" min="0.01" step="0.01" required placeholder="18.00" /></div></label>
+        <label>Date<input name="eventDate" type="date" required /></label>
         <label>Start time<input name="eventStartTime" type="time" /></label>
         <label>End time<input name="eventEndTime" type="time" /></label>
         <label>Location<input name="eventLocation" maxlength="200" placeholder="Parish Hall" /></label>
         <label>Quantity available <small>(leave blank for unlimited)</small><input name="stockQuantity" type="number" min="0" step="1" placeholder="e.g. 60" /></label>
         <label>Limit per order <small>(optional)</small><input name="maxQuantityPerOrder" type="number" min="1" step="1" placeholder="e.g. 6" /></label>
-        <label>Publication<select name="status"><option value="active">Publish now</option><option value="draft">Save as draft</option></select></label>
         <label class="is-wide">Description<textarea name="description" rows="2" maxlength="600" placeholder="Roast lamb, rice pilaf, salad, and bread"></textarea></label>
         <label class="is-wide ministry-commerce-calendar-check"><input name="showOnCalendar" type="checkbox" checked /><span>Show on the parish calendar when published</span></label>
-        <p class="ministry-commerce-duplicate-note" id="ministryCommerceDuplicateNote" hidden>Duplicating <strong id="ministryCommerceDuplicateSource"></strong> — pick a new date before saving.</p>
-        <button class="btn btn-gold" type="submit">Save listing</button>
+        <p class="is-wide" id="ministryCommerceFormError" role="alert" hidden></p>
+        <div class="ministry-commerce-form-actions is-wide">
+          <button class="btn btn-ghost" type="submit" value="draft">Save draft</button>
+          <button class="btn btn-gold" type="submit" value="active">Publish listing</button>
+          <button class="btn btn-gold" type="submit" value="edit" hidden disabled>Save changes</button>
+          <button class="btn btn-ghost" type="button" data-commerce-cancel>Cancel</button>
+        </div>
       </form>
     </details>`
         : ''
@@ -97,7 +102,7 @@ function renderMinistryCommerce(target, items, parishId, canManage) {
         ? items
             .map(
               (item) => `<article class="ministry-commerce-card">
-      <div><span class="eyebrow">${item.offeringKind === 'meal' ? 'Meal' : 'Event'} · ${item.eventDate ? groupsEscape(item.eventDate) : 'No date set'}${item.eventStartTime ? ` · ${groupsEscape(item.eventStartTime)}` : ''}${item.eventLocation ? ` · ${groupsEscape(item.eventLocation)}` : ''}</span><h3>${groupsEscape(item.name)}</h3><p>${groupsEscape(item.description || '')}</p><p><strong>${ministryCommerceMoney(item.priceCents)}</strong>${item.trackInventory ? ` · ${Number(item.stockQuantity || 0)} available` : ''} · <em>${item.status === 'active' ? 'Published' : item.status === 'draft' ? 'Draft' : 'Archived'}</em> · ${item.showOnCalendar ? 'On parish calendar' : 'Calendar hidden'}</p></div>
+      <div><span class="eyebrow">${item.offeringKind === 'meal' ? 'Meal' : 'Event'} · ${item.eventDate ? groupsEscape(item.eventDate) : 'No date set'}${item.eventStartTime ? ` · ${groupsEscape(item.eventStartTime)}` : ''}${item.eventLocation ? ` · ${groupsEscape(item.eventLocation)}` : ''}</span><h3>${groupsEscape(item.name)}</h3><p>${groupsEscape(item.description || '')}</p><p><strong>${ministryCommerceMoney(item.priceCents)}</strong>${item.trackInventory ? ` · ${Number(item.stockQuantity || 0)} available` : ''} · <em>${item.status === 'active' ? 'Published' : item.status === 'draft' ? 'Draft' : 'Archived'}</em>${item.status === 'active' ? (item.showOnCalendar ? ' · On parish calendar' : ' · Calendar hidden') : ''}</p></div>
       ${
         item.status === 'active' && item.variantId
           ? canManage
@@ -118,9 +123,14 @@ function renderMinistryCommerce(target, items, parishId, canManage) {
       ${
         canManage
           ? `<div class="ministry-commerce-card-actions">
-        <button type="button" onclick="duplicateMinistryCommerceItem('${groupsEscape(item.id)}')">Duplicate for next year</button>
-        <button type="button" onclick="toggleMinistryCommerceCalendar('${groupsEscape(item.id)}',${item.showOnCalendar ? 'false' : 'true'})">${item.showOnCalendar ? 'Hide from calendar' : 'Show on calendar'}</button>
-        <button class="group-signup-delete" onclick="toggleMinistryCommerceItemStatus('${groupsEscape(item.id)}','${item.status === 'active' ? 'archived' : 'active'}')">${item.status === 'active' ? 'Archive' : 'Publish'}</button>
+        <button type="button" data-commerce-product="${groupsEscape(item.id)}" data-commerce-action="edit">${item.status === 'draft' ? 'Edit draft' : 'Edit listing'}</button>
+        <button type="button" data-commerce-product="${groupsEscape(item.id)}" data-commerce-action="duplicate">Duplicate for next year</button>
+        ${
+          item.status === 'active'
+            ? `<button type="button" onclick="toggleMinistryCommerceCalendar('${groupsEscape(item.id)}',${item.showOnCalendar ? 'false' : 'true'})">${item.showOnCalendar ? 'Hide from calendar' : 'Show on calendar'}</button>
+        <button type="button" class="group-signup-delete" data-commerce-product="${groupsEscape(item.id)}" data-commerce-action="archive">Archive</button>`
+            : ''
+        }
       </div>`
           : ''
       }
@@ -129,6 +139,16 @@ function renderMinistryCommerce(target, items, parishId, canManage) {
             .join('')
         : '<div class="group-signups-empty"><strong>No listings yet</strong></div>'
     }</div>`;
+  target.querySelector('form')?.addEventListener('submit', saveMinistryCommerceListing);
+  target.querySelector('[data-commerce-cancel]')?.addEventListener('click', () => resetMinistryCommerceEditor(true));
+  target.querySelectorAll('[data-commerce-product]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const productId = button.dataset.commerceProduct;
+      const action = button.dataset.commerceAction;
+      if (action === 'archive') void archiveMinistryCommerceListing(productId);
+      else openMinistryCommerceEditor(productId, action === 'duplicate');
+    });
+  });
 }
 function renderGroupSignupManager() {
   const target = document.getElementById('groupSignupsWorkspace');
@@ -277,41 +297,82 @@ async function copyMinistryCommerceLink(parishId, variantId) {
     groupStatus(url);
   }
 }
-function duplicateMinistryCommerceItem(productId) {
+function configureMinistryCommerceEditor(form, published) {
+  form.querySelectorAll('button[type="submit"]').forEach((button) => {
+    button.hidden = button.value === 'edit' ? !published : published;
+    button.disabled = button.hidden;
+  });
+}
+function resetMinistryCommerceEditor(close = false) {
+  const form = document.getElementById('ministryCommerceCreateForm');
+  if (!form || form.dataset.saving) return;
+  form.reset();
+  delete form.dataset.productId;
+  configureMinistryCommerceEditor(form, false);
+  form.querySelectorAll('#ministryCommerceEditNote, #ministryCommerceFormError').forEach((message) => {
+    message.hidden = true;
+    message.textContent = '';
+  });
+  const panel = form.closest('details');
+  const summary = panel?.querySelector('summary');
+  if (summary) summary.textContent = 'Add a meal or event';
+  if (close && panel) {
+    panel.open = false;
+    summary?.focus();
+  }
+}
+function openMinistryCommerceEditor(productId, duplicate) {
   const source = (ministryGroupsState.commerceItems || []).find((item) => item.id === productId);
   if (!source) return;
   const panel = document.getElementById('ministryCommerceCreatePanel');
   const form = document.getElementById('ministryCommerceCreateForm');
-  if (!panel || !form) return;
+  if (!panel || !form || form.dataset.saving) return;
+  resetMinistryCommerceEditor();
   panel.open = true;
+  if (!duplicate) form.dataset.productId = productId;
+  const editingPublished = !duplicate && source.status === 'active';
+  configureMinistryCommerceEditor(form, editingPublished);
+  const summary = panel.querySelector('summary');
+  if (summary) {
+    summary.textContent = duplicate ? 'Duplicate listing' : source.status === 'draft' ? 'Edit draft' : 'Edit listing';
+  }
   form.elements.name.value = source.name || '';
   form.elements.offeringKind.value = source.offeringKind === 'meal' ? 'meal' : 'event';
   form.elements.priceCents.value = source.priceCents ? (source.priceCents / 100).toFixed(2) : '';
-  form.elements.eventDate.value = '';
+  form.elements.eventDate.value = duplicate ? '' : source.eventDate || '';
   form.elements.eventStartTime.value = source.eventStartTime || '';
   form.elements.eventEndTime.value = source.eventEndTime || '';
   form.elements.eventLocation.value = source.eventLocation || '';
   form.elements.stockQuantity.value = source.trackInventory ? String(source.stockQuantity ?? 0) : '';
   form.elements.maxQuantityPerOrder.value = String(source.maxQuantityPerOrder || '');
   form.elements.description.value = source.description || '';
-  form.elements.status.value = 'draft';
   form.elements.showOnCalendar.checked = source.showOnCalendar !== false;
-  const note = document.getElementById('ministryCommerceDuplicateNote');
-  const noteSource = document.getElementById('ministryCommerceDuplicateSource');
-  if (note && noteSource) {
-    noteSource.textContent = source.name;
+  const note = document.getElementById('ministryCommerceEditNote');
+  if (note) {
+    note.textContent = duplicate
+      ? `Copying ${source.name}. Choose a new date before saving.`
+      : editingPublished
+        ? `Changes to ${source.name} will appear on its existing payment link.`
+        : `Editing ${source.name}.`;
     note.hidden = false;
   }
   panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  form.elements.eventDate.focus();
+  (duplicate ? form.elements.eventDate : form.elements.name).focus();
 }
-async function createMinistryCommerceItemUI(event) {
+async function saveMinistryCommerceListing(event) {
   event.preventDefault();
   const form = event.currentTarget;
+  if (form.dataset.saving) return;
+  const source = ministryGroupsState.commerceItems?.find((item) => item.id === form.dataset.productId);
+  if (form.dataset.productId && !source) return;
+  const action = event.submitter?.value;
+  const status = source?.status === 'active' ? void 0 : action === 'active' ? 'active' : 'draft';
   const d = new FormData(form);
   const priceCents = Math.round(Number(d.get('priceCents') || 0) * 100);
   const stockQuantity = String(d.get('stockQuantity') || '');
   const groupId = ministryGroupsState.activeGroupId;
+  const expectedStock = source?.trackInventory ? String(source.stockQuantity ?? 0) : '';
+  const stockChanged = !source || stockQuantity !== expectedStock;
   const body = {
     offeringKind: d.get('offeringKind'),
     name: d.get('name'),
@@ -321,40 +382,65 @@ async function createMinistryCommerceItemUI(event) {
     eventStartTime: d.get('eventStartTime'),
     eventEndTime: d.get('eventEndTime'),
     eventLocation: d.get('eventLocation'),
-    stockQuantity: Number(stockQuantity),
-    trackInventory: stockQuantity !== '',
+    ...(stockChanged
+      ? {
+          stockQuantity: Number(stockQuantity),
+          trackInventory: stockQuantity !== '',
+          ...(source
+            ? { expectedStockQuantity: source.stockQuantity ?? 0, expectedTrackInventory: !!source.trackInventory }
+            : {}),
+        }
+      : {}),
     maxQuantityPerOrder: d.get('maxQuantityPerOrder') ? Number(d.get('maxQuantityPerOrder')) : null,
     showOnCalendar: d.get('showOnCalendar') === 'on',
-    status: d.get('status'),
+    status,
   };
-  const button = form.querySelector('button[type="submit"]');
-  if (button) button.disabled = true;
+  const buttons = form.querySelectorAll('button');
+  const errorMessage = form.querySelector('#ministryCommerceFormError');
+  errorMessage.hidden = true;
+  form.dataset.saving = 'true';
+  buttons.forEach((button) => {
+    button.disabled = true;
+  });
   try {
-    const result = await groupsFetch(`/api/donor/groups/${encodeURIComponent(groupId)}/commerce`, {
-      method: 'POST',
+    const base = `/api/donor/groups/${encodeURIComponent(groupId)}/commerce`;
+    const result = await groupsFetch(source ? `${base}/${encodeURIComponent(source.id)}` : base, {
+      method: source ? 'PATCH' : 'POST',
       body: JSON.stringify(body),
     });
     if (!result || ministryGroupsState.activeGroupId !== groupId) return;
-    groupStatus(body.status === 'draft' ? `${body.name} was saved as a draft.` : `${body.name} was published.`);
-    form.reset();
+    groupStatus(
+      status === 'active'
+        ? `${body.name} was published.`
+        : status === 'draft'
+          ? `${body.name} was saved as a draft.`
+          : `Changes to ${body.name} were saved.`
+    );
     await loadActiveGroupWorkspace('commerce');
-    const details = document.getElementById(`commerceQr-${result.variantId}`)?.closest('details');
+    const details =
+      status === 'active'
+        ? document.getElementById(`commerceQr-${source?.variantId || result.variantId}`)?.closest('details')
+        : null;
     if (details?.isConnected && !details.closest('[hidden]')) {
       details.open = true;
       details.scrollIntoView({ block: 'nearest' });
     }
   } catch (error) {
-    groupStatus(error.message);
+    errorMessage.textContent = error.message;
+    errorMessage.hidden = false;
   } finally {
-    if (button) button.disabled = false;
+    delete form.dataset.saving;
+    buttons.forEach((button) => {
+      button.disabled = button.hasAttribute('hidden');
+    });
   }
 }
-async function toggleMinistryCommerceItemStatus(productId, nextStatus) {
+async function archiveMinistryCommerceListing(productId) {
   await groupsFetch(
     `/api/donor/groups/${encodeURIComponent(ministryGroupsState.activeGroupId)}/commerce/${encodeURIComponent(productId)}`,
-    { method: 'PATCH', body: JSON.stringify({ status: nextStatus }) }
+    { method: 'PATCH', body: JSON.stringify({ status: 'archived' }) }
   );
-  groupStatus(nextStatus === 'archived' ? 'Listing archived.' : 'Listing published.');
+  groupStatus('Listing archived.');
   await loadActiveGroupWorkspace('commerce');
 }
 async function toggleMinistryCommerceCalendar(productId, showOnCalendar) {
