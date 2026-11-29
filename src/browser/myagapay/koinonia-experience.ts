@@ -67,7 +67,7 @@ interface Window {
             ? window.MyAgapayShell?.icons.sacraments || ''
             : `<svg viewBox="0 0 24 24" aria-hidden="true">${iconPaths[id]}</svg>`;
         const content = `${icon}<span>${label}</span>`;
-        if (hasKoinoniaAccess && enabled) {
+        if (enabled && (hasKoinoniaAccess || id === 'prayers')) {
           const badge = ['signups', 'exchange', 'prayers'].includes(id)
             ? `<b class="koinonia-shortcut-badge" data-community-tool-badge="${id}" hidden></b>`
             : '';

@@ -55,7 +55,9 @@ try {
             'groups',
             ...paths.slice(3).filter((_, i) => mask & (1 << (i + 3))),
           ]
-        : [];
+        : parish.prayerRequestsEnabled
+          ? ['prayer-requests']
+          : [];
       assert.deepEqual(
         await shortcuts.locator('a').evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
         expected.map((path) => `/myagapay/${path}`)

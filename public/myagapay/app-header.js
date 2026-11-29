@@ -45,18 +45,17 @@
     .replace(/^\/myagapay\/?/, '')
     .replace(/\.html$/, '')
     .replace(/\/$/, '');
-  const key =
-    route === ''
-      ? 'parish-life'
-      : route === 'calendar'
-        ? 'giving/calendar'
-        : route === 'services'
-          ? 'sacraments'
-          : route === 'media/watch'
-            ? 'watch'
-            : route === 'dashboard' || route === 'index'
-              ? 'giving'
-              : route;
+  const aliases = {
+    '': 'parish-life',
+    calendar: 'giving/calendar',
+    services: 'sacraments',
+    'media/watch': 'watch',
+    dashboard: 'giving',
+    index: 'giving',
+    'giving/offerings': 'giving/history',
+    settings: 'account',
+  };
+  const key = aliases[route] ?? route;
   if (!titles[key]) return;
   const switchIcon =
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7h11l-3-3M16 17H5l3 3M19 7l-3 3M5 17l3-3"/></svg>';
@@ -179,6 +178,7 @@
     header = document.createElement('header');
     header.className = 'app-page-header';
     header.innerHTML = `<div class="app-header-bar koinonia-mobile-appbar"><a class="app-header-brand" href="/myagapay/"><img src="/images/app/icon-192.png" alt=""><span>MY AGAPAY<small data-app-church-name>Loading your church…</small></span></a><div class="app-header-tools"><div class="app-header-switch"><button type="button" data-app-switch-church aria-label="Switch churches">${switchIcon}</button></div><button class="app-header-menu-button" type="button" data-myagapay-app-menu-toggle aria-label="Open My AGAPAY navigation">${window.MyAgapayShell.icons.menu}</button></div></div><nav id="appHeaderNavigation" class="koinonia-mobile-menu" data-myagapay-app-menu aria-label="My AGAPAY navigation" hidden></nav><div class="app-header-body"><div class="app-header-title-row"><h1 data-app-page-title></h1><div class="app-header-actions"></div></div></div>`;
+    const headerBody = header.querySelector('.app-header-body');
     const pageTitle = header.querySelector('[data-app-page-title]');
     if (key === 'giving') {
       header.classList.add('app-giving-header');
@@ -192,12 +192,10 @@
         statusStrip.setAttribute('aria-hidden', 'true');
         document.body.prepend(statusStrip);
       }
-    }
-    if (key === 'bookstore' || key === 'directory' || key === 'account') {
+      main.prepend(header);
+    } else {
       header.classList.add('app-page-header--full-width');
       main.parentElement.prepend(header);
-    } else {
-      main.prepend(header);
     }
     const description = document.createElement('p');
     description.className = 'app-header-description';
@@ -254,7 +252,8 @@
         copy.classList.add('app-header-replaced');
       });
     });
-    if (description.textContent) header.querySelector('.app-header-body').append(description);
+    if (description.textContent) headerBody.append(description);
+    if (key !== 'parish-life') main.prepend(headerBody);
     window.MyAgapayShell.initializeMobileAppMenus(header);
     const menu = header.querySelector('[data-myagapay-app-menu]');
     menu?.addEventListener('click', (event) => {

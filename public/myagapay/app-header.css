@@ -69,6 +69,7 @@
   stroke-width: 1.7;
 }
 .app-header-body {
+  width: 100%;
   max-width: 1100px;
   margin-inline: auto;
   padding: 16px 20px 0;
@@ -493,7 +494,7 @@
   .app-shared-header-page .app-header-bar { --app-header-inline-padding: 12px; }
 }
 
-.app-giving-header .app-header-body:not(:has(.app-header-actions > :not([hidden]))) { display: none; }
+.app-giving-header ~ main > .app-header-body:not(:has(.app-header-actions > :not([hidden]))) { display: none; }
 
 .app-shared-header-page .app-page-header--full-width {
   align-self: start;
@@ -520,20 +521,9 @@
 @media (max-width: 900px) {
   .app-shared-header-page .app-page-header--full-width ~ .donor-mobile-content {
     align-content: start;
-    padding-inline: 0;
     padding-top: 0;
   }
-}
-@media (min-width: 901px) {
-  .app-shared-header-page .app-page-header--full-width {
-    display: grid;
-    grid-template-columns: 292px minmax(0, 1fr);
-  }
-  .app-page-header--full-width .app-header-bar {
-    grid-column: 1 / -1;
-  }
-  .app-page-header--full-width .app-header-body {
-    grid-column: 2;
-    width: 100%;
+  .app-shared-header-page:is(.donor-bookstore-page, .donor-settings-page) .app-page-header--full-width ~ .donor-mobile-content {
+    padding-inline: 0;
   }
 }

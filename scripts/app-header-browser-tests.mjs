@@ -48,6 +48,7 @@ try {
   let activeParish = parish;
   let rejectSwitch = false;
   let koinoniaApprovalRequired = false;
+  let submittedPrayer = null;
   let startedFamily = null;
   const secondParish = {
     ...parish,
@@ -78,6 +79,13 @@ try {
       if (url.pathname === '/api/parishes') return route.fulfill({ json: { parishes: [parish, secondParish] } });
       if (url.pathname === '/api/donor/koinonia-access' && koinoniaApprovalRequired)
         return route.fulfill({ status: 403, json: { code: 'household_verification_required' } });
+      if (url.pathname === '/api/donor/koinonia/prayer-requests') {
+        if (route.request().method() === 'POST') {
+          submittedPrayer = route.request().postDataJSON();
+          return route.fulfill({ status: 201, json: { approvalRequired: true } });
+        }
+        return route.fulfill({ json: { requests: [], privateOnly: koinoniaApprovalRequired } });
+      }
       if (url.pathname === '/api/donor/dashboard') {
         if (route.request().method() === 'PATCH') {
           if (rejectSwitch) return route.fulfill({ status: 503, json: { error: 'Please try again.' } });
@@ -107,8 +115,11 @@ try {
     }
     let filename = url.pathname;
     if (filename === '/myagapay' || filename === '/myagapay/') filename = '/myagapay/parish-life.html';
-    else if (filename === '/myagapay/giving') filename = '/myagapay/index.html';
+    else if (filename === '/myagapay/giving' || filename === '/myagapay/dashboard') filename = '/myagapay/index.html';
     else if (filename === '/myagapay/calendar') filename = '/myagapay/giving/calendar.html';
+    else if (filename === '/myagapay/media/watch') filename = '/myagapay/watch.html';
+    else if (filename === '/myagapay/settings') filename = '/myagapay/account.html';
+    else if (filename === '/myagapay/giving/offerings') filename = '/myagapay/giving/history.html';
     else if (!filename.split('/').at(-1).includes('.')) filename += '.html';
     try {
       return route.fulfill({
@@ -144,9 +155,12 @@ try {
 
   const routes = [
     'bookstore',
-    'parish-life',
+    'giving',
+    'dashboard',
+    'calendar',
     'giving/calendar',
     'account',
+    'settings',
     'directory',
     'events',
     'exchange',
@@ -154,6 +168,7 @@ try {
     'groups',
     'library',
     'media',
+    'media/watch',
     'news',
     'prayer-requests',
     'sacraments',
@@ -161,6 +176,7 @@ try {
     'teaching',
     'watch',
     'giving/history',
+    'giving/offerings',
     'giving/give',
   ];
   for (const route of routes) {
@@ -180,8 +196,21 @@ try {
     );
     await page.keyboard.press('Escape');
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false', route);
-    const headerFits = await page.locator('.app-page-header').evaluate((el) => el.scrollWidth <= innerWidth);
-    assert.ok(headerFits, route + ' header overflow');
+    const bar = page.locator('.app-header-bar');
+    for (const width of [390, 540, 860, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const bounds = await bar.boundingBox();
+      const viewportWidth = await page.evaluate(() => document.documentElement.clientWidth);
+      assert.equal(bounds.x, 0, `${route} header starts at the left at ${width}px`);
+      assert.equal(bounds.y, 0, `${route} header starts at the top at ${width}px`);
+      assert.equal(bounds.width, viewportWidth, `${route} header spans the viewport at ${width}px`);
+      assert.ok(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth), `${route} header overflow at ${width}px`);
+      const sidebar = page.locator('.app > .sidebar');
+      if (width === 1440 && (await sidebar.isVisible())) {
+        assert.equal((await sidebar.boundingBox()).y, bounds.y + bounds.height, `${route} sidebar below the header`);
+      }
+    }
+    await page.setViewportSize({ width: 412, height: 915 });
   }
   await page.goto('https://agapay.test/myagapay/giving/calendar');
   await page.locator('[data-app-switch-church]').click();
@@ -206,18 +235,6 @@ try {
     const name = page.locator('[data-app-church-name]');
     assert.ok(await name.evaluate((el) => getComputedStyle(el).whiteSpace === 'nowrap'));
     assert.ok(await page.locator('.app-header-bar').evaluate((el) => el.scrollWidth <= el.clientWidth));
-  }
-  for (const feature of ['bookstore', 'directory', 'account']) {
-    await page.goto(`https://agapay.test/myagapay/${feature}`);
-    const header = page.locator('.app-header-bar');
-    await header.waitFor();
-    for (const width of [390, 540, 860, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      const bounds = await header.boundingBox();
-      assert.equal(bounds.x, 0, `${feature} header starts at the left at ${width}px`);
-      assert.equal(bounds.y, 0, `${feature} header starts at the top at ${width}px`);
-      assert.equal(bounds.width, width, `${feature} header spans the viewport at ${width}px`);
-    }
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => sessionStorage.setItem('fixture-browser-tab', '1'));
@@ -434,10 +451,27 @@ try {
   assert.match(await availability.textContent(), /Your parish needs to approve your membership/);
   await page.keyboard.press('Escape');
   assert.equal(await availability.isVisible(), false);
+  await shortcuts.getByRole('link', { name: 'Prayer Requests', exact: true }).click();
+  await page.waitForURL('**/myagapay/prayer-requests');
+  await page.locator('#prayerPrivateNotice').waitFor();
+  assert.equal(await page.locator('.prayer-filter-bar').isVisible(), false);
+  await page.getByRole('button', { name: 'New request' }).click();
+  const prayerComposer = page.getByRole('dialog', { name: 'Share a prayer request' });
+  assert.equal(await prayerComposer.getByRole('radio', { name: /Clergy only/ }).isChecked(), true);
+  assert.equal(await prayerComposer.getByRole('radio', { name: /Parish community/ }).count(), 0);
+  const prayerBody = 'Please pray for our family.';
+  await prayerComposer.getByRole('textbox').fill(prayerBody);
+  await prayerComposer.getByRole('button', { name: 'Share request' }).click();
+  await page.getByText('Your request was sent to the parish for review.').waitFor();
+  assert.deepEqual(submittedPrayer, { body: prayerBody, visibility: 'clergy_only', anonymous: false });
   koinoniaApprovalRequired = false;
 
   activeParish = { ...secondParish, bookstoreEnabled: false, directoryEnabled: false, libraryEnabled: false };
   await page.goto('https://agapay.test/myagapay/');
+  assert.equal(
+    await shortcuts.getByRole('link', { name: 'Prayer Requests', exact: true }).getAttribute('href'),
+    '/myagapay/prayer-requests'
+  );
   assert.equal(
     await shortcuts.getByRole('link', { name: 'Parish Exchange', exact: true }).getAttribute('href'),
     '/myagapay/exchange'
