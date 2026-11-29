@@ -21,9 +21,6 @@ assert.match(html, /id="ministriesWeekMount"/);
 assert.match(html, /id="ministriesTeamsPanel"/);
 assert.ok(html.includes('/parish/features/this-week.js'));
 assert.ok(html.includes('/parish/this-week.css'));
-assert.match(html, /id="tab-home"/);
-assert.match(html, /id="parishHomeTasks"/);
-assert.match(html, /id="parishLifeSourceIssues"/);
 const checkedAssets = [
   '/parish/overview-tasks.js',
   '/parish/redesign.css',
@@ -41,6 +38,11 @@ await Promise.all(checkedAssets.map(async (path) => {
     'Staging asset should match the checked build ' + path
   );
 }));
+const homeMarkup = await (await get('/parish/overview-tasks.js')).text();
+assert.match(homeMarkup, /id="tab-home"/);
+assert.match(homeMarkup, /id="parishHomeTasks"/);
+const parishLifeMarkup = await (await get('/parish/features/koinonia.js')).text();
+assert.match(parishLifeMarkup, /id="parishLifeSourceIssues"/);
 const feature = await get('/parish/features/this-week.js');
 assert.equal(feature.status, 200);
 assert.match(await feature.text(), /id="parishWeekPanel"/);
