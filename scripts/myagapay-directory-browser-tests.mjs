@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
@@ -155,6 +156,7 @@ try {
       }
     });
     await page.goto('https://agapay.test/myagapay/directory.html');
+    const availability = page.locator('#directoryAvailability');
     await page.getByRole('tab', { name: 'Family Information' }).click();
     await page.getByRole('button', { name: 'Create a new household' }).click();
     const starter = page.locator('#startProfileForm');
@@ -195,6 +197,20 @@ try {
     await page.getByRole('heading', { name: 'Review your directory listing' }).waitFor();
 
     directoryEnabled = false;
+    await page.goto('https://agapay.test/myagapay/directory');
+    await availability.getByRole('heading', { name: 'Get to know your parish family' }).waitFor();
+    await availability.getByText('Your parish directory isn’t open yet.', { exact: false }).waitFor();
+    const icon = availability.getByRole('img', { name: /Holy Trinity/ });
+    await icon.evaluate((image) => image.decode());
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    const setup = availability.getByRole('button', { name: 'Set up family information' });
+    assert.ok((await setup.boundingBox()).height >= 44);
+    if (process.env.AGAPAY_DIRECTORY_PREVIEW) {
+      await mkdir('output', { recursive: true });
+      await page.screenshot({ path: `output/directory-inactive-${width}.png` });
+    }
+    await setup.click();
+    assert.equal(await availability.isVisible(), false);
     await page.goto('https://agapay.test/myagapay/account.html');
     await page.getByRole('link', { name: 'Manage household' }).click();
     await page.getByRole('button', { name: 'Invite Test Spouse' }).waitFor();
