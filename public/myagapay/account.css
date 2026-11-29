@@ -4,7 +4,7 @@
   --account-muted: #53636e;
 }
 
-.donor-settings-page .app-page-header--full-width .app-header-body {
+.donor-settings-page .app-header-body {
   width: min(100%, 760px);
   padding-inline: clamp(16px, 4vw, 32px);
 }

@@ -226,15 +226,13 @@ try {
   await page.locator('#parishLifeListenItems').getByText('A public episode').waitFor();
   await page.locator('#parishLifeNewsMount').getByText('Story 0').waitFor();
   assert.ok(await shortcuts.isVisible());
-  assert.deepEqual(await shortcuts.locator('button.koinonia-shortcut[aria-haspopup="dialog"] > span').allTextContents(), [
-    'Signups',
-    'Exchange',
-    'Prayers',
-    'Ministries',
-    'Directory',
-    'Sacraments',
+  assert.deepEqual(
+    await shortcuts.locator('button.koinonia-shortcut[aria-haspopup="dialog"] > span').allTextContents(),
+    ['Signups', 'Exchange', 'Ministries', 'Directory', 'Sacraments']
+  );
+  assert.deepEqual(await shortcuts.locator('a[href]').evaluateAll((links) => links.map((link) => link.pathname)), [
+    '/myagapay/prayer-requests',
   ]);
-  assert.equal(await shortcuts.locator('a[href]').count(), 0);
   assert.equal(
     await shortcuts
       .locator('.koinonia-shortcut')

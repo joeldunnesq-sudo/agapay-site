@@ -1,5 +1,5 @@
 /* Use the existing Koinonia frame, typefaces, surfaces, and controls. */
-.donor-groups-page.is-group-thread-open .app-page-header {
+.donor-groups-page.is-group-thread-open :is(.app-page-header, .app-header-body) {
   display: none;
 }
 .donor-groups-page.is-ministry-open:not(.is-group-thread-open) .app-header-title-row,
