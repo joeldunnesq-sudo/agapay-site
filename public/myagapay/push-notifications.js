@@ -64,7 +64,7 @@
   }
   async function currentRegistration() {
     const existing = await navigator.serviceWorker.getRegistration('/');
-    return existing || navigator.serviceWorker.ready;
+    return existing?.active ? existing : navigator.serviceWorker.ready;
   }
   async function initializeCard(card) {
     const enable = card.querySelector('[data-push-enable]');

@@ -43,6 +43,7 @@ try {
         },
       };
       const registration = {
+        active: { state: 'activated' },
         pushManager: {
           getSubscription: async () => (state.existing ? subscription : null),
           subscribe: async (request) => {
@@ -52,10 +53,19 @@ try {
           },
         },
       };
+      const installing = {
+        active: null,
+        pushManager: {
+          getSubscription: async () => {
+            throw new Error('The service worker has not activated yet.');
+          },
+        },
+      };
       Object.defineProperty(navigator, 'serviceWorker', {
         configurable: true,
         value: {
-          getRegistration: async () => (options.readyFallback ? undefined : registration),
+          getRegistration: async () =>
+            options.installing ? installing : options.readyFallback ? undefined : registration,
           ready: Promise.resolve(registration),
         },
       });
@@ -134,6 +144,7 @@ try {
     { existing: true },
     { ios: true, standalone: true },
     { readyFallback: true },
+    { installing: true },
   ]) {
     const page = await setup(options);
     const state = await page.evaluate(() => ({
