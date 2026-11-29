@@ -46,6 +46,7 @@ interface DonorPagePayload {
   parish?: DonorBookstoreParish | null;
   products?: DonorBookstoreExperienceProduct[];
   available?: boolean;
+  featureRequestSent?: boolean;
   alreadySent?: boolean;
   url?: string;
   message?: string;

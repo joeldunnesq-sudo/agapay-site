@@ -10,15 +10,15 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/htmx.org@1.9.12"></script>
   <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js" defer></script>
-  <link rel="stylesheet" href="/donor/style.css?v=0827b53392c46b76" />
+  <link rel="stylesheet" href="/donor/style.css?v=47d3a9f85bce0227" />
   <link rel="stylesheet" href="/myagapay/koinonia-inner.css?v=20260915spacing1" />
   <script src="/security.js?v=75eba12e9a4d5837"></script>
   <script src="/pwa-register.js?v=b41a4196ec973449" defer></script>
   <script src="/donor/session.js?v=c516cd6a6611e3be"></script>
   <script src="/myagapay-shell.js?v=cc175c8d4e172fad"></script>
   <script src="/donor/bookstore-presentation.js?v=d76ce3754db2ef2b" defer></script>
-  <script src="/donor/controllers/bookstore.js?v=969d5d0af9d34fc3" defer></script>
-  <script src="/donor/controllers/calendar.js?v=aa2fe1c5c97a1023" defer></script>
+  <script src="/donor/controllers/bookstore.js?v=b70d5048f59805aa" defer></script>
+  <script src="/donor/controllers/calendar.js?v=654127bbad4ef6d9" defer></script>
   <script src="/donor/controllers/history.js?v=5634795bbdf2fb25" defer></script>
   <script src="/donor/controllers/sacraments.js?v=0fcb331d33fa2cd0" defer></script>
   <script src="/donor/app.js?v=e74635ff6bfc2af3" defer></script>
@@ -373,7 +373,15 @@
     .bookstore-storefront-card > .card-body { padding:0; }
     .bookstore-store-context { margin-bottom:14px; border-color:rgba(178,138,60,.22); border-radius:14px; padding:11px 13px; background:rgba(255,253,249,.86); box-shadow:0 5px 18px rgba(6,21,34,.05); }
     .bookstore-boutique :is(.boutique-bag, .bookstore-app-scan, #bookstoreProductSearch):disabled { cursor:not-allowed; opacity:.72; }
-    #bookstoreFeatureRequest { margin-top:12px; }
+    #bookstoreFeatureRequest:not([hidden]) {
+      display:flex; align-items:center; justify-content:center; width:fit-content; max-width:100%;
+      min-height:46px; margin:16px auto 4px; padding:10px 22px; border:1px solid #c49a49;
+      border-radius:999px; background:#18394c; color:#fff9ea; box-shadow:0 5px 14px rgba(18,50,71,.17);
+      font:700 14px/1.25 "DM Sans",sans-serif; text-align:center;
+    }
+    #bookstoreFeatureRequest:hover:not(:disabled) { background:#244f66; border-color:#e3bd70; }
+    #bookstoreFeatureRequest:focus-visible { outline:2px solid #90702a; outline-offset:3px; }
+    #bookstoreFeatureRequest:disabled { opacity:1; box-shadow:none; cursor:default; }
     .bookstore-catalog-pane { min-width:0; }
     .bookstore-catalog-heading { align-items:center; margin-bottom:10px; border-radius:14px; padding:15px 17px; background:#fff; box-shadow:0 7px 22px rgba(6,21,34,.065); }
     .bookstore-catalog-heading h2 { font-size:26px; }
@@ -561,7 +569,7 @@
                 <button class="bookstore-app-scan" type="button" onclick="startBookstoreBookScan()" aria-label="Scan book barcode"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M3 10V4h6M31 4h6v6M37 22v6h-6M9 28H3v-6M9 9v14M12 9v14M16 9v14M19 9v14M24 9v14M27 9v14M31 9v14"/></svg>Scan</button>
               </div>
               <p class="notice" id="bookstoreUnavailableNotice" role="status" hidden></p>
-              <button id="bookstoreFeatureRequest" class="btn btn-ghost" type="button" onclick="requestBookstoreFeature()" hidden>Ask parish to enable Bookstore</button>
+              <button id="bookstoreFeatureRequest" type="button" onclick="requestBookstoreFeature()" hidden>Ask parish to enable Bookstore</button>
               <form id="bookstoreForm" onsubmit="submitBookstoreOrder(event)">
                 <button class="bookstore-mobile-cart-bar" id="bookstoreMobileCartBar" type="button" aria-controls="bookstoreCartPanel" aria-expanded="false" onclick="toggleBookstoreMobileCart()" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 10h10.9l2-7H6"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/></svg><span>Cart <span class="bookstore-mobile-cart-count" id="bookstoreMobileCartCount">0</span></span><strong id="bookstoreMobileCartTotal">$0.00</strong><em id="bookstoreMobileCartAction">View</em></button>
                 <div class="bookstore-shop-grid" id="bookstoreShopGrid">

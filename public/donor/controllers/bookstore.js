@@ -943,6 +943,8 @@ async function requestBookstoreFeature() {
 }
 function renderBookstorePayload(payload = {}) {
   const list = document.getElementById('bookstoreOrderList');
+  const parishId = bookstoreFeatureRequestParishId();
+  if (parishId && payload.featureRequestSent) bookstoreFeatureRequests.set(parishId, 'sent');
   const available = payload.available !== false;
   setBookstoreAvailability(available);
   bookstoreProducts = Array.isArray(payload.products) ? payload.products : [];

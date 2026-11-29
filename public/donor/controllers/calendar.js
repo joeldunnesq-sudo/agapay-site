@@ -7,8 +7,63 @@ function donorParishCalendarEventCategory(event = {}) {
   if (/fellowship|youth|class|study|meeting|festival|community|choir|coffee|ministry/.test(title)) return 'blue';
   return 'plum';
 }
+function donorParishCalendarDateFormatter(timezone) {
+  if (!timezone) return void 0;
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+}
+function donorParishCalendarZonedDateKey(date, formatter) {
+  if (!formatter) return donorParishCalendarDateKey(date);
+  const parts = formatter.formatToParts(date);
+  const { year, month, day } = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${year}-${month}-${day}`;
+}
+function donorParishCalendarToday(timezone = donorParishCalendarView.timezone) {
+  return /* @__PURE__ */ new Date(
+    `${donorParishCalendarZonedDateKey(/* @__PURE__ */ new Date(), donorParishCalendarDateFormatter(timezone))}T12:00:00`
+  );
+}
+function indexDonorParishCalendarEvents(events, timezone) {
+  const eventsByDate = /* @__PURE__ */ new Map();
+  const formatter = donorParishCalendarDateFormatter(timezone);
+  for (const event of events) {
+    const startsAt = String(event.startsAt || '');
+    const date = new Date(startsAt);
+    if (Number.isNaN(date.getTime())) continue;
+    const dateKey = event.allDay ? startsAt.slice(0, 10) : donorParishCalendarZonedDateKey(date, formatter);
+    const dayEvents = eventsByDate.get(dateKey) || [];
+    dayEvents.push(event);
+    eventsByDate.set(dateKey, dayEvents);
+  }
+  return eventsByDate;
+}
+function renderDonorParishCalendarAvailability(payload, hasEvents) {
+  const retry = document.getElementById('parishCalendarRetry');
+  if (retry) retry.hidden = !payload.unavailable;
+  const timezone = document.getElementById('parishCalendarTimezone');
+  if (timezone) {
+    timezone.hidden = !hasEvents;
+    timezone.textContent = donorParishCalendarView.timezoneLabel;
+  }
+}
+async function retryDonorParishCalendar(button) {
+  if (button.disabled) return;
+  button.disabled = true;
+  button.textContent = 'Refreshing…';
+  try {
+    await loadDonorCalendarPage(true);
+    if (button.hidden) document.getElementById('parishCalendarStatus')?.focus();
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Retry calendar';
+  }
+}
 function donorParishCalendarEventsOn(dateKey) {
-  return donorParishCalendarView.events.filter((event) => donorParishCalendarEventDateKey(event) === dateKey);
+  return donorParishCalendarView.eventsByDate.get(dateKey) || [];
 }
 function donorParishCalendarCelebrationsOn(dateKey) {
   return donorParishCalendarView.celebrations.filter((item) => item.date === dateKey);
@@ -50,10 +105,13 @@ function donorParishCalendarDayHtml(dateKey, includeEmpty) {
     .join(' · ');
   const eventHtml = events
     .map((event) => {
-      const eventDate = donorParishCalendarEventDate(event);
       const time = event.allDay
         ? 'All day'
-        : eventDate.toLocaleTimeString(void 0, { hour: 'numeric', minute: '2-digit' });
+        : new Date(event.startsAt || '').toLocaleTimeString(void 0, {
+            hour: 'numeric',
+            minute: '2-digit',
+            timeZone: donorParishCalendarView.timezone || void 0,
+          });
       const location = String(event.location || '').trim();
       const description = String(event.description || '').trim();
       const context = [event.typeLabel, event.hostName, event.availabilityLabel].filter(Boolean).join(' · ');
@@ -799,20 +857,9 @@ function donorParishCalendarPlatform() {
   if (/iphone|ipad|ipod/i.test(userAgent)) return 'ios';
   return 'other';
 }
-function donorParishCalendarEventDate(event = {}) {
-  const startsAt = String(event.startsAt || '');
-  if (event.allDay && /^\d{4}-\d{2}-\d{2}/.test(startsAt))
-    return /* @__PURE__ */ new Date(`${startsAt.slice(0, 10)}T12:00:00`);
-  return new Date(startsAt);
-}
 function donorParishCalendarDateKey(date) {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '';
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-function donorParishCalendarEventDateKey(event = {}) {
-  const startsAt = String(event.startsAt || '');
-  if (event.allDay && /^\d{4}-\d{2}-\d{2}/.test(startsAt)) return startsAt.slice(0, 10);
-  return donorParishCalendarDateKey(donorParishCalendarEventDate(event));
 }
 const DONOR_CALENDAR_CELEBRATION_ICONS = {
   birthday:
@@ -823,12 +870,14 @@ const DONOR_CALENDAR_CELEBRATION_ICONS = {
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1.7 1.8 2.6 3.3 2.6 4.8a2.6 2.6 0 0 1-5.2 0C9.4 6.3 10.3 4.8 12 3Z"/><path d="M8.5 11h7l-.8 9h-5.4zM7.5 20h9"/></svg>',
 };
 let donorParishCalendarView = {
-  events: [],
+  eventsByDate: /* @__PURE__ */ new Map(),
   celebrations: [],
   viewMode: 'week',
   periodDate: null,
   selectedDate: '',
   unavailable: false,
+  timezone: '',
+  timezoneLabel: '',
 };
 function donorParishCalendarStartOfWeek(date) {
   const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -844,7 +893,7 @@ function renderDonorParishCalendarMonth() {
   const monthViewButton = document.getElementById('parishCalendarMonthView');
   const periodDate = donorParishCalendarView.periodDate;
   if (!label || !grid || !previous || !next || !(periodDate instanceof Date)) return;
-  const today = /* @__PURE__ */ new Date();
+  const today = donorParishCalendarToday();
   const todayKey = donorParishCalendarDateKey(today);
   const latestRangeDate = new Date(today.getTime() + 180 * 864e5);
   const dates = [];
@@ -916,7 +965,7 @@ function setDonorParishCalendarView(viewMode) {
   if (!['week', 'month'].includes(viewMode)) return;
   const selected = /^\d{4}-\d{2}-\d{2}$/.test(donorParishCalendarView.selectedDate)
     ? /* @__PURE__ */ new Date(`${donorParishCalendarView.selectedDate}T12:00:00`)
-    : /* @__PURE__ */ new Date();
+    : donorParishCalendarToday();
   donorParishCalendarView.viewMode = viewMode;
   donorParishCalendarView.periodDate = selected;
   donorParishCalendarView.selectedDate = viewMode === 'month' ? '' : donorParishCalendarDateKey(selected);
@@ -925,7 +974,7 @@ function setDonorParishCalendarView(viewMode) {
 function changeDonorParishCalendarPeriod(offset) {
   const current = donorParishCalendarView.periodDate;
   if (!(current instanceof Date) || !Number.isInteger(offset)) return;
-  const today = /* @__PURE__ */ new Date();
+  const today = donorParishCalendarToday();
   const rangeEnd = new Date(today.getTime() + 180 * 864e5);
   let periodStart;
   let periodEnd;
@@ -950,9 +999,7 @@ function changeDonorParishCalendarPeriod(offset) {
   donorParishCalendarView.selectedDate =
     donorParishCalendarView.viewMode === 'month'
       ? ''
-      : donorParishCalendarView.events
-          .map(donorParishCalendarEventDateKey)
-          .find((key) => key >= startKey && key <= endKey) || startKey;
+      : [...donorParishCalendarView.eventsByDate.keys()].find((key) => key >= startKey && key <= endKey) || startKey;
   renderDonorParishCalendarMonth();
 }
 function renderDonorParishCalendar(payload = {}, parish = null, celebrationPayload = {}) {
@@ -975,17 +1022,20 @@ function renderDonorParishCalendar(payload = {}, parish = null, celebrationPaylo
   const calendarAvailable = connected || events.length > 0 || celebrations.length > 0;
   const hasSubscriptionControls = Boolean(subscribe && subscribeButton && googleButton && copyButton && help);
   if (title.dataset.calendarTitle !== 'fixed') title.textContent = `${parishName} Calendar`;
-  status.classList.toggle('is-connected', connected);
+  status.classList.toggle('is-connected', connected && !payload.unavailable);
   if (subscribe) subscribe.hidden = !connected;
   if (help) help.hidden = !connected;
   monthView.hidden = !calendarAvailable;
   if (!calendarAvailable) {
-    status.textContent = 'Not connected';
-    intro.textContent = parish
-      ? hasSubscriptionControls
-        ? 'Your parish has not connected its public calendar yet. Feast highlights are still available below.'
-        : 'Your parish has not connected its public calendar yet.'
-      : 'Sign in and choose your home parish to load its connected calendar.';
+    renderDonorParishCalendarAvailability(payload, false);
+    status.textContent = payload.unavailable ? 'Calendar unavailable' : 'Not connected';
+    intro.textContent = payload.unavailable
+      ? 'We could not load the parish calendar right now. Try refreshing it.'
+      : parish
+        ? hasSubscriptionControls
+          ? 'Your parish has not connected its public calendar yet. Feast highlights are still available below.'
+          : 'Your parish has not connected its public calendar yet.'
+        : 'Sign in and choose your home parish to load its connected calendar.';
     target.innerHTML = '';
     return;
   }
@@ -1007,23 +1057,25 @@ function renderDonorParishCalendar(payload = {}, parish = null, celebrationPaylo
     googleButton.hidden = isAndroid || !googleUrl;
     if (googleUrl) googleButton.href = googleUrl;
   }
-  status.textContent = connected
-    ? payload.unavailable
-      ? 'Published events · external calendar unavailable'
-      : 'Connected'
-    : events.length
-      ? 'Published events'
-      : 'Shared celebrations';
-  intro.textContent = connected
-    ? payload.unavailable
-      ? 'AGAPAY events and meals are available below. The connected external calendar could not be refreshed right now.'
-      : hasSubscriptionControls
+  status.textContent = payload.unavailable
+    ? 'Calendar unavailable'
+    : connected
+      ? 'Connected'
+      : events.length
+        ? 'Published events'
+        : 'Shared celebrations';
+  intro.textContent = payload.unavailable
+    ? 'We could not refresh the parish calendar right now. Any available events and celebrations are shown below.'
+    : connected
+      ? hasSubscriptionControls
         ? 'Services and events from your parish calendar, including published meals and registrations.'
         : 'Events published by your parish for the selected week.'
-    : events.length
-      ? 'Events and meals published by your parish or its ministries. Select a listing to view details or register.'
-      : 'Your church calendar is not connected, but directory celebrations are available in the month view.';
-  const today = /* @__PURE__ */ new Date();
+      : events.length
+        ? 'Events and meals published by your parish or its ministries. Select a listing to view details or register.'
+        : 'Your church calendar is not connected, but directory celebrations are available in the month view.';
+  const timezone = payload.timezone || '';
+  const today = donorParishCalendarToday(timezone);
+  const eventsByDate = indexDonorParishCalendarEvents(events, timezone);
   const defaultView = monthView.dataset.calendarDefaultView === 'month' ? 'month' : 'week';
   const periodStart =
     defaultView === 'month'
@@ -1036,18 +1088,26 @@ function renderDonorParishCalendar(payload = {}, parish = null, celebrationPaylo
   const periodStartKey = donorParishCalendarDateKey(periodStart);
   const periodEndKey = donorParishCalendarDateKey(periodEnd);
   donorParishCalendarView = {
-    events,
+    eventsByDate,
     celebrations,
     viewMode: defaultView,
     periodDate: today,
     selectedDate:
       defaultView === 'month'
         ? ''
-        : [...events.map(donorParishCalendarEventDateKey), ...celebrations.map((item) => item.date)].find(
+        : [...eventsByDate.keys(), ...celebrations.map((item) => item.date)].find(
             (key) => key >= periodStartKey && key <= periodEndKey
           ) || donorParishCalendarDateKey(today),
     unavailable: Boolean(payload.unavailable),
+    timezone,
+    timezoneLabel: timezone
+      ? `Times shown in ${parish?.city ? `${parish.city} time` : timezone.replaceAll('_', ' ')}.`
+      : 'Times shown in your device’s time zone.',
   };
+  renderDonorParishCalendarAvailability(
+    payload,
+    events.some((event) => !event.allDay)
+  );
   renderDonorParishCalendarMonth();
 }
 function donorCalendarCelebrationRequestPath() {
@@ -1085,7 +1145,7 @@ async function copyDonorParishCalendarUrl(button) {
     }, 1800);
   }
 }
-async function loadDonorCalendarPage() {
+async function loadDonorCalendarPage(refreshCalendar = false) {
   const session = donorSession();
   if (!session.email || !session.token) {
     renderDonorCalendarFeasts(null);
@@ -1101,7 +1161,10 @@ async function loadDonorCalendarPage() {
     const [data, sacramentPayload, parishCalendarPayload, celebrationPayload] = await Promise.all([
       donorApi('/api/donor/dashboard'),
       donorApi('/api/donor/sacraments').catch(() => ({ requests: [] })),
-      donorApi(parishCalendarPath).catch(() => ({ connected: false, events: [] })),
+      donorApi(parishCalendarPath, refreshCalendar ? { cache: 'no-store' } : {}).catch(() => ({
+        unavailable: true,
+        events: [],
+      })),
       donorApi(donorCalendarCelebrationRequestPath()).catch(() => ({ milestones: { items: [] } })),
     ]);
     setDonorProfile(data.donor);

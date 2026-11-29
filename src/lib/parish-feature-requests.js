@@ -129,6 +129,27 @@ async function recordParishFeatureRequest(env, { parishId, featureId, donorEmail
     ),
   };
 }
+async function hasParishFeatureRequest(env, { parishId, featureId, donorEmail }) {
+  const donorHash = await sha256Hex(
+    String(donorEmail || '')
+      .trim()
+      .toLowerCase()
+  );
+  if (d1(env)) {
+    return Boolean(
+      await d1First(
+        env,
+        'SELECT 1 AS found FROM parish_feature_requests WHERE parish_id = ? AND feature_id = ? AND donor_hash = ? LIMIT 1',
+        parishId,
+        featureId,
+        donorHash
+      )
+    );
+  }
+  const store = await readFeatureRequestStore(env, parishId);
+  const entry = Object.hasOwn(store.features, featureId) ? store.features[featureId] : void 0;
+  return Array.isArray(entry?.requestors) && entry.requestors.includes(donorHash);
+}
 async function loadPendingParishFeatureRequests(env, parishId) {
   if (d1(env)) {
     const rows = await d1All(
@@ -183,4 +204,9 @@ async function dismissParishFeatureRequest(env, parishId, featureId) {
   await writeFeatureRequestStore(env, parishId, store);
   return true;
 }
-export { dismissParishFeatureRequest, loadPendingParishFeatureRequests, recordParishFeatureRequest };
+export {
+  dismissParishFeatureRequest,
+  hasParishFeatureRequest,
+  loadPendingParishFeatureRequests,
+  recordParishFeatureRequest,
+};

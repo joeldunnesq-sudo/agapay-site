@@ -892,8 +892,8 @@ async function loadParishLife() {
         ? parishLifeFetch('/api/donor/koinonia/signups/upcoming', headers).catch(() => null)
         : Promise.resolve({ signups: [], actions: [] });
     const calendarPromise = Promise.all([
-      parishLifeFetch('/api/donor/parish-calendar', headers),
-      parishLifeFetch('/api/donor/sacraments', headers),
+      parishLifeFetch('/api/donor/parish-calendar', headers).catch(() => ({ unavailable: true, events: [] })),
+      parishLifeFetch('/api/donor/sacraments', headers).catch(() => null),
       signupPayloadPromise,
     ])
       .then(([parishCalendar, sacramentRequests, signupCommitments]) => {
@@ -908,7 +908,7 @@ async function loadParishLife() {
           parish
         );
       })
-      .catch(() => renderDonorParishCalendar({}, parish));
+      .catch(() => renderDonorParishCalendar({ unavailable: true }, parish));
     const podcastProgressPromise = loadParishLifeContinueListening(headers);
     const podcastsPromise = loadRecentPodcastEpisodes(headers);
     const parishNewsPromise = hasKoinoniaAccess

@@ -10235,6 +10235,12 @@ textarea {
 .donor-calendar-page .cal-parish-event-marker { width: 10px; height: 10px; box-shadow: 0 0 0 4px rgba(196, 151, 55, .09); }
 .donor-calendar-page .cal-parish-event-body>strong { color: #18384a; font-size: 19px; }
 .donor-calendar-page .cal-parish-event-body>small { color: #7a6d5b; font-weight: 600; }
+.donor-calendar-page .cal-parish-timezone { margin: 10px 0 4px; color: #596b75; font-weight: 600; font-size: 13px; }
+.donor-calendar-page .cal-parish-calendar-retry:not([hidden]) { margin: 0 0 12px; min-height: 42px; }
+.donor-calendar-page .cal-parish-calendar-retry[hidden] { display: none; }
+@media (max-width: 719px) {
+  .donor-calendar-page .cal-parish-event .cal-parish-event-body>small { font-size: 14px; overflow-wrap: anywhere; }
+}
 .donor-calendar-page .cal-parish-celebration { border-left:4px solid #bd667a; padding:12px 14px 12px 11px; box-shadow:0 6px 17px rgba(12,38,52,.045); }
 .donor-calendar-page .cal-parish-celebration .cal-parish-event-body>strong { color:#18384a; font-size:18px; }
 .donor-calendar-page .cal-parish-subscribe-help {

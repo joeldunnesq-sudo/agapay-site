@@ -7,8 +7,69 @@ function donorParishCalendarEventCategory(event: DonorParishCalendarEvent = {}) 
   return 'plum';
 }
 
+function donorParishCalendarDateFormatter(timezone: string) {
+  if (!timezone) return undefined;
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+}
+
+function donorParishCalendarZonedDateKey(date: Date, formatter?: Intl.DateTimeFormat) {
+  if (!formatter) return donorParishCalendarDateKey(date);
+  const parts = formatter.formatToParts(date);
+  const { year, month, day } = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${year}-${month}-${day}`;
+}
+
+function donorParishCalendarToday(timezone = donorParishCalendarView.timezone) {
+  return new Date(
+    `${donorParishCalendarZonedDateKey(new Date(), donorParishCalendarDateFormatter(timezone))}T12:00:00`
+  );
+}
+
+function indexDonorParishCalendarEvents(events: DonorParishCalendarEvent[], timezone: string) {
+  const eventsByDate = new Map<string, DonorParishCalendarEvent[]>();
+  const formatter = donorParishCalendarDateFormatter(timezone);
+  for (const event of events) {
+    const startsAt = String(event.startsAt || '');
+    const date = new Date(startsAt);
+    if (Number.isNaN(date.getTime())) continue;
+    const dateKey = event.allDay ? startsAt.slice(0, 10) : donorParishCalendarZonedDateKey(date, formatter);
+    const dayEvents = eventsByDate.get(dateKey) || [];
+    dayEvents.push(event);
+    eventsByDate.set(dateKey, dayEvents);
+  }
+  return eventsByDate;
+}
+
+function renderDonorParishCalendarAvailability(payload: DonorPagePayload, hasEvents: boolean) {
+  const retry = document.getElementById('parishCalendarRetry');
+  if (retry) retry.hidden = !payload.unavailable;
+  const timezone = document.getElementById('parishCalendarTimezone');
+  if (timezone) {
+    timezone.hidden = !hasEvents;
+    timezone.textContent = donorParishCalendarView.timezoneLabel;
+  }
+}
+
+async function retryDonorParishCalendar(button: HTMLButtonElement) {
+  if (button.disabled) return;
+  button.disabled = true;
+  button.textContent = 'Refreshing…';
+  try {
+    await loadDonorCalendarPage(true);
+    if (button.hidden) document.getElementById('parishCalendarStatus')?.focus();
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Retry calendar';
+  }
+}
+
 function donorParishCalendarEventsOn(dateKey: string) {
-  return donorParishCalendarView.events.filter((event) => donorParishCalendarEventDateKey(event) === dateKey);
+  return donorParishCalendarView.eventsByDate.get(dateKey) || [];
 }
 
 function donorParishCalendarCelebrationsOn(dateKey: string) {
@@ -54,10 +115,13 @@ function donorParishCalendarDayHtml(dateKey: string, includeEmpty: boolean) {
     .join(' · ');
   const eventHtml = events
     .map((event) => {
-      const eventDate = donorParishCalendarEventDate(event);
       const time = event.allDay
         ? 'All day'
-        : eventDate.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+        : new Date(event.startsAt || '').toLocaleTimeString(undefined, {
+            hour: 'numeric',
+            minute: '2-digit',
+            timeZone: donorParishCalendarView.timezone || undefined,
+          });
       const location = String(event.location || '').trim();
       const description = String(event.description || '').trim();
       const context = [event.typeLabel, event.hostName, event.availabilityLabel].filter(Boolean).join(' · ');

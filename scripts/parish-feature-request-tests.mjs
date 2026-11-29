@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import {
   dismissParishFeatureRequest,
+  hasParishFeatureRequest,
   loadPendingParishFeatureRequests,
   recordParishFeatureRequest
 } from "../src/lib/parish-feature-requests.js";
@@ -123,6 +124,9 @@ let d1Pending = await loadPendingParishFeatureRequests(d1Env, "holy-cross");
 assert.equal(d1Pending[0].count, 2, "D1 should deduplicate donors through its composite primary key");
 await dismissParishFeatureRequest(d1Env, "holy-cross", "pledge-tracker");
 assert.deepEqual(await loadPendingParishFeatureRequests(d1Env, "holy-cross"), []);
+const savedRequest = { parishId: "holy-cross", featureId: "pledge-tracker", donorEmail: "FIRST@example.org" };
+assert.equal(await hasParishFeatureRequest(d1Env, savedRequest), true);
+assert.equal(await hasParishFeatureRequest(d1Env, { ...savedRequest, donorEmail: "unlisted@example.org" }), false);
 await recordParishFeatureRequest(d1Env, {
   parishId: "holy-cross",
   featureId: "pledge-tracker",

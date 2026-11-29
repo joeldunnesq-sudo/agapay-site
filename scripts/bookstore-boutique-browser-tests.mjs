@@ -82,6 +82,7 @@ try {
           catalogParishes.push(parishId);
           payload = {
             available: bookstoreEnabled,
+            featureRequestSent: featureRequests.length > 1 && parishId === 'parish-a',
             products: !bookstoreEnabled
               ? []
               : parishId === 'parish-b'
@@ -284,9 +285,11 @@ try {
     assert.equal(await page.locator('#bookstoreForm').isVisible(), false);
     assert.equal(await setup.locator('img, button').count(), 0);
     assert.equal(await requestCheckout.isVisible(), true);
-    assert.ok(
-      (await requestCheckout.boundingBox()).y >= (await setup.boundingBox()).y + (await setup.boundingBox()).height
-    );
+    const buttonBounds = await requestCheckout.boundingBox();
+    const noticeBounds = await setup.boundingBox();
+    assert.ok(buttonBounds.y >= noticeBounds.y + noticeBounds.height);
+    assert.ok(Math.abs(buttonBounds.x + buttonBounds.width / 2 - noticeBounds.x - noticeBounds.width / 2) < 2);
+    assert.ok(buttonBounds.height >= 44);
     for (const control of [cart, search, scan]) {
       assert.equal(await control.isVisible(), true);
       assert.equal(await control.isDisabled(), true);
@@ -322,6 +325,9 @@ try {
   assert.equal(await requestCheckout.isEnabled(), true);
   await requestCheckout.click();
   await page.getByText('Your parish will see your request in its dashboard.', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Request sent' }).isDisabled(), true);
+  await page.reload();
+  await page.getByRole('button', { name: 'Request sent' }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'Request sent' }).isDisabled(), true);
   assert.deepEqual(featureRequests, [{ parishId: 'parish-a' }, { parishId: 'parish-a' }]);
   bookstoreEnabled = true;

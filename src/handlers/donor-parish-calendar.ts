@@ -29,7 +29,7 @@ interface IcsEvent {
   [key: string]: string | IcsParams | { value: string; params: IcsParams }[] | undefined;
 }
 import { json, unauthorized } from '../lib/core.js';
-import { calendarMidnight, parishCalendarDate, parishReportingTimezone } from '../lib/fund-report-period.js';
+import { calendarMidnight, parishCalendarDate } from '../lib/fund-report-period.js';
 import { fetchKoinoniaCalendarIcs, normalizeKoinoniaCalendarUrl } from '../lib/koinonia-calendar.js';
 import { loadPublishedCommerceCalendarEvents } from './parish-events.js';
 import { findRegistrationByParishId, requireDonor } from './parish.js';
@@ -345,6 +345,20 @@ export function parseKoinoniaCalendarIcs(text: unknown, fromDate: Date = new Dat
     .slice(0, 180);
 }
 
+function donorParishCalendarTimezone(configured: unknown, calendarText = '') {
+  const feedTimezone = /^X-WR-TIMEZONE(?:;[^:\r\n]+)?:([^\r\n]+)/im.exec(calendarText)?.[1];
+  for (const candidate of [configured, feedTimezone]) {
+    const timeZone = typeof candidate === 'string' ? candidate.trim() : '';
+    if (!timeZone) continue;
+    try {
+      return new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone;
+    } catch {
+      // A legacy setting may be invalid. Try the calendar's declared time zone.
+    }
+  }
+  return '';
+}
+
 export async function handleDonorParishCalendar(request: Request, env: Partial<Env>) {
   if (request.method !== 'GET') return json({ error: 'Method not allowed' }, { status: 405 });
   const donor = await requireDonor(request, env);
@@ -357,9 +371,10 @@ export async function handleDonorParishCalendar(request: Request, env: Partial<E
     found?.registration || {}
   );
   const sourceUrl = String(found?.registration?.koinoniaCalendarUrl || '').trim();
+  let timezone = donorParishCalendarTimezone(found?.registration?.timezone);
   if (!sourceUrl) {
     return json(
-      { connected: false, internal: true, events: commerceEvents },
+      { connected: false, internal: true, events: commerceEvents, timezone },
       { headers: { 'Cache-Control': 'private, max-age=300' } }
     );
   }
@@ -368,30 +383,31 @@ export async function handleDonorParishCalendar(request: Request, env: Partial<E
     subscriptionUrl = normalizeKoinoniaCalendarUrl(sourceUrl);
   } catch {
     return json(
-      { connected: true, internal: true, events: commerceEvents, unavailable: true },
+      { connected: true, internal: true, events: commerceEvents, unavailable: true, timezone },
       { headers: { 'Cache-Control': 'private, no-store' } }
     );
   }
   try {
     const text = await fetchKoinoniaCalendarIcs(subscriptionUrl);
+    timezone ||= donorParishCalendarTimezone(undefined, text);
     const now = new Date();
     let from = now;
     if (new URL(request.url).searchParams.get('view') === 'month') {
-      const timezone = parishReportingTimezone(found?.registration);
-      const startOfMonth = `${parishCalendarDate(now, timezone).slice(0, 7)}-01`;
-      from = new Date(calendarMidnight(startOfMonth, timezone));
+      const periodTimezone = timezone || 'UTC';
+      const startOfMonth = `${parishCalendarDate(now, periodTimezone).slice(0, 7)}-01`;
+      from = new Date(calendarMidnight(startOfMonth, periodTimezone));
     }
     const through = new Date(now.getTime() + 180 * 86400000);
     const events = [...parseKoinoniaCalendarIcs(text, from, through), ...commerceEvents]
       .sort((left, right) => String(left.startsAt || '').localeCompare(String(right.startsAt || '')))
       .slice(0, 240);
     return json(
-      { connected: true, internal: true, subscriptionUrl, events, syncedAt: new Date().toISOString() },
+      { connected: true, internal: true, subscriptionUrl, events, timezone, syncedAt: new Date().toISOString() },
       { headers: { 'Cache-Control': 'private, max-age=300' } }
     );
   } catch {
     return json(
-      { connected: true, internal: true, subscriptionUrl, events: commerceEvents, unavailable: true },
+      { connected: true, internal: true, subscriptionUrl, events: commerceEvents, unavailable: true, timezone },
       { headers: { 'Cache-Control': 'private, no-store' } }
     );
   }

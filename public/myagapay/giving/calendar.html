@@ -9,12 +9,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/htmx.org@1.9.12"></script>
-  <link rel="stylesheet" href="/donor/style.css?v=0827b53392c46b76" />
+  <link rel="stylesheet" href="/donor/style.css?v=47d3a9f85bce0227" />
   <script src="/liturgical-calendar.js?v=87b139e0c72b838d"></script>
   <script src="/pwa-register.js?v=b41a4196ec973449" defer></script>
   <script src="/donor/session.js?v=c516cd6a6611e3be"></script>
   <script src="/myagapay-shell.js?v=cc175c8d4e172fad"></script>
-  <script src="/donor/controllers/calendar.js?v=aa2fe1c5c97a1023" defer></script>
+  <script src="/donor/controllers/calendar.js?v=654127bbad4ef6d9" defer></script>
   <script src="/donor/controllers/history.js?v=5634795bbdf2fb25" defer></script>
   <script src="/donor/controllers/sacraments.js?v=0fcb331d33fa2cd0" defer></script>
   <script src="/donor/app.js?v=e74635ff6bfc2af3" defer></script>
@@ -93,9 +93,10 @@
                   <div class="cal-card-title-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="16" y1="3" x2="16" y2="7"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>
                   <span id="parishCalendarTitle">Your Church Calendar</span>
                 </div>
-                <span class="cal-parish-calendar-status" id="parishCalendarStatus">Checking connection…</span>
+                <span class="cal-parish-calendar-status" id="parishCalendarStatus" role="status" tabindex="-1">Checking connection…</span>
               </div>
               <p class="cal-parish-calendar-intro" id="parishCalendarIntro">Loading the calendar connected by your parish.</p>
+              <button class="cal-btn cal-btn-outline cal-parish-calendar-retry" id="parishCalendarRetry" type="button" onclick="retryDonorParishCalendar(this)" hidden>Retry calendar</button>
               <div class="cal-parish-subscribe" id="parishCalendarSubscribe" hidden>
                 <a class="cal-btn cal-btn-gold" id="parishCalendarSubscribeButton" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M12 14v5M9.5 16.5h5"/></svg><span data-calendar-subscribe-label>Add to phone calendar</span></a>
                 <a class="cal-btn cal-btn-outline" id="parishCalendarGoogleButton" href="#" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>Add to Google Calendar</a>
@@ -112,6 +113,7 @@
                 <div class="cal-parish-month-key"><span><i class="gold"></i>Service</span><span><i class="blue"></i>Parish life</span><span><i class="plum"></i>Other event</span><span><i class="celebration"></i>Celebrations</span></div>
               </div>
               <button class="btn btn-ghost btn-sm" id="parishCalendarShowMonth" type="button" onclick="selectDonorParishCalendarDate('')" hidden>Show full month</button>
+              <p class="cal-parish-timezone" id="parishCalendarTimezone" hidden></p>
               <div class="cal-parish-event-list" id="parishCalendarEventList" aria-live="polite"></div>
               <details class="cal-parish-subscribe-help" id="parishCalendarSubscribeHelp" hidden>
                 <summary>How calendar subscription works</summary>
