@@ -327,14 +327,6 @@ a { color: inherit; }
 .give-install-copy .give-section-head { margin-bottom: 1rem; }
 .give-install-intro { color: var(--give-muted); font-size: .9rem; line-height: 1.7; }
 .give-install-actions { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 1.5rem; }
-.give-install-actions button { font-family: inherit; cursor: pointer; }
-.give-install-actions button:disabled { cursor: default; opacity: .7; transform: none; }
-.give-install-status { min-height: 1.5rem; color: #3f5f4b; font-size: .82rem; font-weight: 700; line-height: 1.6; }
-.give-install-steps { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .65rem; margin-top: 1rem; }
-.give-install-steps > div { padding: .9rem; border: 1px solid var(--give-line); border-radius: 10px; background: rgba(255,255,255,.65); }
-.give-install-steps span { display: block; color: var(--give-gold-dark); font-size: .65rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
-.give-install-steps strong { display: block; margin-top: .5rem; font-size: .78rem; line-height: 1.55; }
-.give-install-steps .is-highlighted { border-color: var(--give-gold-dark); background: #fffaf0; }
 .give-install-note { color: var(--give-muted); font-size: .76rem; line-height: 1.7; }
 .give-install-visual { display: grid; justify-items: center; gap: 1rem; padding: clamp(1rem,4vw,2rem); border: 1px solid rgba(169,121,34,.3); border-radius: 24px; background: var(--give-navy); box-shadow: var(--give-shadow); }
 .give-install-visual > .preview-device-frame { width: min(100%,220px); }
@@ -397,7 +389,6 @@ a { color: inherit; }
   .give-orthodox-actions .give-button { width: 100%; }
   .give-app-feature { grid-template-columns: minmax(0,1fr) 112px; gap: 1rem; padding: 1.1rem; }
   .give-app-feature-copy > p:not(.give-eyebrow) { font-size: .8rem; }
-  .give-install-steps { grid-template-columns: 1fr; }
   .give-install-actions .give-button { width: 100%; }
   .give-campaign-actions .give-button { width: 100%; }
   .give-wrap { width: min(100% - 1rem, 1180px); }

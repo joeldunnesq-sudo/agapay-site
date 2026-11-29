@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Install My AGAPAY directly from your browser and keep parish life a tap away." />
+  <meta name="theme-color" content="#0b2030" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="My AGAPAY" />
+  <title>Get the App | My AGAPAY</title>
+  <link rel="canonical" href="https://agapay.app/myagapay/install" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicons/favicon-32x32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/app/apple-touch-icon-blue.png" />
+  <link rel="manifest" href="/myagapay/manifest.webmanifest?v=e964b08b0ddac3d9" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&amp;family=DM+Sans:wght@400;600;700&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/myagapay/install.css?v=7c48019f40249f5c" />
+  <script src="/pwa-home-install.js?v=e5540428ecd32d90" defer></script>
+  <script src="/pwa-register.js?v=b41a4196ec973449" defer></script>
+</head>
+<body>
+  <header class="install-header">
+    <div class="install-header-inner">
+      <a class="install-brand" href="/" aria-label="AGAPAY home">
+        <img src="/mark.png" alt="" width="36" height="36" />
+        <span>AGAPAY</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="install-layout" id="appInstaller">
+    <div class="install-intro">
+      <h1>Get the My AGAPAY App</h1>
+      <img class="install-app-icon" src="/images/app/icon-192.png" alt="" width="72" height="72" />
+      <p>Install My AGAPAY for quick access to giving and parish life. No app store needed.</p>
+    </div>
+
+    <div class="install-content">
+      <p class="install-browser-note" id="installBrowserNote" hidden></p>
+      <button class="install-primary" id="appInstallButton" type="button" hidden>Install My AGAPAY</button>
+      <p class="install-status" id="appInstallStatus" role="status"></p>
+
+      <section class="install-guide" id="appInstallGuide" aria-label="Installation instructions">
+        <details name="install-device" data-install-device="ios" open>
+          <summary>iPhone &amp; iPad <span>Safari</span></summary>
+          <ol>
+            <li>Tap <strong>Share</strong> in Safari. It may be in the page menu.</li>
+            <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+            <li>Turn on <strong>Open as Web App</strong> if shown, then tap <strong>Add</strong>.</li>
+          </ol>
+        </details>
+        <details name="install-device" data-install-device="android">
+          <summary>Android <span>Chrome</span></summary>
+          <ol>
+            <li>Tap the <strong>three-dot menu</strong> in Chrome.</li>
+            <li>Choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
+            <li>Tap <strong>Install</strong> when asked.</li>
+          </ol>
+        </details>
+        <details name="install-device" data-install-device="desktop">
+          <summary>Computer <span>Browser menu</span></summary>
+          <ul>
+            <li><strong>Chrome or Edge:</strong> Use the install icon in the address bar or look for an install option in the browser menu.</li>
+            <li><strong>Safari on Mac:</strong> Choose <strong>File</strong> → <strong>Add to Dock</strong>, then click <strong>Add</strong>.</li>
+          </ul>
+        </details>
+      </section>
+
+      <details class="install-transfer" id="installTransfer">
+        <summary>Send to my phone</summary>
+        <div class="install-transfer-body">
+          <img src="/images/app/install-qr.png" alt="QR code for the My AGAPAY installer" width="116" height="116" loading="lazy" />
+          <div>
+            <p>Scan with your phone’s camera, or send yourself the link.</p>
+            <div class="install-transfer-actions">
+              <button type="button" id="installShareLink" hidden>Share link</button>
+              <a href="mailto:?subject=Install%20My%20AGAPAY&amp;body=Get%20the%20app%3A%20https%3A%2F%2Fagapay.app%2Fmyagapay%2Finstall">Email link</a>
+              <button type="button" id="installCopyLink" hidden>Copy link</button>
+            </div>
+            <p class="install-transfer-status" id="installTransferStatus" role="status"></p>
+          </div>
+        </div>
+      </details>
+
+      <p class="install-footer-link"><a href="/myagapay/login">Open My AGAPAY in your browser</a></p>
+    </div>
+
+    <figure class="install-preview">
+      <div class="install-device">
+        <img src="/images/app/screenshots/preview/home.jpg?v=a12b98c0aa07" alt="My AGAPAY home screen with the Church calendar and parish shortcuts" width="720" height="1560" decoding="async" />
+      </div>
+    </figure>
+  </main>
+
+  <dialog class="install-dialog" id="androidInstallDialog" aria-labelledby="androidInstallTitle">
+    <img src="/images/app/icon-192.png" alt="" width="56" height="56" />
+    <h2 id="androidInstallTitle">Install My AGAPAY</h2>
+    <p>Add the app to your home screen for quick access to giving and parish life.</p>
+    <button class="install-primary" id="androidInstallButton" type="button">Show install steps</button>
+    <form method="dialog">
+      <button type="submit" autofocus>Not now</button>
+    </form>
+  </dialog>
+</body>
+</html>

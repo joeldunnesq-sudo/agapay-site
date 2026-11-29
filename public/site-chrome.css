@@ -271,6 +271,31 @@ body:not(.agp-shell-ready):not([data-no-site-chrome="true"])::before {
   outline-offset: 2px;
 }
 
+.site-header[data-shell="canonical"] .mobile-app-link {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding-inline: .8rem;
+  border: 1px solid var(--agp-gold);
+  border-radius: 8px;
+  background: var(--agp-gold);
+  color: var(--agp-nav-bg);
+  font-size: .84rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.site-header[data-shell="canonical"] .mobile-app-link:hover {
+  background: #FFE4A4;
+}
+
+.site-header[data-shell="canonical"] .mobile-app-link:focus-visible {
+  outline: 2px solid var(--agp-gold);
+  outline-offset: 3px;
+}
+
 .site-header[data-shell="canonical"] .mobile-menu-btn {
   display: none;
   width: 44px;
@@ -609,11 +634,21 @@ body.drawer-open {
 
 @media (max-width: 1160px) {
   .site-header[data-shell="canonical"] .nav {
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .site-header[data-shell="canonical"] .brand-tagline {
+    display: none;
+  }
+
+  .site-header[data-shell="canonical"] .mobile-app-link {
+    display: inline-flex;
   }
 
   .site-header[data-shell="canonical"] .nav-links,
-  .site-header[data-shell="canonical"] .nav-actions {
+  .site-header[data-shell="canonical"] .nav-actions,
+  .site-header[data-shell="canonical"] .nav-signin,
+  .site-footer[data-shell="canonical"] .footer-col .signin-parish {
     display: none;
   }
 
@@ -638,6 +673,7 @@ body.drawer-open {
   .site-header[data-shell="canonical"] .nav {
     width: min(100%, calc(100% - 1rem));
     min-height: 76px;
+    gap: 0.5rem;
   }
 
   .site-header[data-shell="canonical"] .brand-mark,
@@ -692,31 +728,10 @@ body.drawer-open {
   }
 }
 
-@media (max-width: 560px) {
-  body:not(.agp-shell-ready):not([data-no-site-chrome="true"])::before {
-    min-height: 114px;
-  }
-
-  .site-header[data-shell="canonical"] .nav {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.5rem;
-    padding-block: 0.5rem;
-  }
-
-  .site-header[data-shell="canonical"] .nav-signin {
-    grid-column: 1 / -1;
-    justify-self: stretch;
-  }
-
-  .site-header[data-shell="canonical"] .nav-signin a {
-    flex: 1;
-    padding-inline: 0.55rem;
-  }
-
-  .site-header[data-shell="canonical"] .mobile-menu-btn {
-    grid-column: 2;
-    grid-row: 1;
-  }
+@media (max-width: 360px) {
+  .site-header[data-shell="canonical"] .brand { gap: .45rem; }
+  .site-header[data-shell="canonical"] .brand-mark { width: 38px; height: 38px; }
+  .site-header[data-shell="canonical"] .brand-name strong { font-size: 1.45rem; }
 }
 
 .stripe-nonprofit-rate-link {

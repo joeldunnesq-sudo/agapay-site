@@ -5,16 +5,22 @@
   const isHomepage = path === '/' || path === '/index.html';
   if (/^\/(?:admin|parish|donor|myagapay)(?:\/|$)/.test(path)) return;
   void import('/attribution.js').catch(() => {});
+  const APP_LINK = { href: '/myagapay/install', label: 'Get the App', key: 'install' };
   const PRIMARY_LINKS = [
     { href: '/give', label: 'Platform', key: 'platform' },
     { href: '/about', label: 'About', key: 'about' },
     { href: '/contact', label: 'Contact', key: 'contact' },
+    APP_LINK,
   ];
   const DEMO_LINK = { href: '/give/request-demo', label: 'Request a Demo', key: 'demo' };
-  const SIGN_IN_LINKS = [
-    { href: '/myagapay/login', label: 'My AGAPAY', className: 'signin-personal', icon: 'user' },
-    { href: '/give/login', label: 'Parish Dashboard', className: 'signin-parish', icon: 'parish-church' },
-  ];
+  const PERSONAL_SIGN_IN = { href: '/myagapay/login', label: 'My AGAPAY', className: 'signin-personal', icon: 'user' };
+  const PARISH_SIGN_IN = {
+    href: '/give/login',
+    label: 'Parish Dashboard',
+    className: 'signin-parish',
+    icon: 'parish-church',
+  };
+  const SIGN_IN_LINKS = [PERSONAL_SIGN_IN, PARISH_SIGN_IN];
   const SOCIAL_ACCOUNTS = [
     { platform: 'facebook', href: 'https://www.facebook.com/profile.php?id=61590403694587' },
     { platform: 'instagram', href: 'https://www.instagram.com/agapayapp/' },
@@ -111,6 +117,7 @@
             ).join('')}
           </div>
 
+          <a class="mobile-app-link" href="${APP_LINK.href}">${APP_LINK.label}</a>
           <button class="mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="mobileDrawer">
             ${shellIcon('menu')}
           </button>
@@ -128,6 +135,8 @@
         <div class="drawer-scroll">
           <nav class="drawer-links" aria-label="Drawer navigation">
             ${PRIMARY_LINKS.map((item) => navLink(item, activeKey)).join('')}
+            <a href="${PERSONAL_SIGN_IN.href}">${PERSONAL_SIGN_IN.label} login</a>
+            <a href="${PARISH_SIGN_IN.href}">${PARISH_SIGN_IN.label}</a>
           </nav>
           <div class="drawer-actions">
             <a class="drawer-demo" href="${DEMO_LINK.href}">${DEMO_LINK.label}</a>
@@ -182,7 +191,8 @@
             </nav>
             <nav class="footer-col" aria-label="Account">
               <h4>Account</h4>
-              ${SIGN_IN_LINKS.map((item) => `<a href="${item.href}">${item.label}</a>`).join('')}
+              ${SIGN_IN_LINKS.map((item) => `<a class="${item.className}" href="${item.href}">${item.label}</a>`).join('')}
+              <a href="${APP_LINK.href}">${APP_LINK.label}</a>
               <a href="/myagapay/login?next=%2Fmyagapay%2Flearn%2Fdashboard">AGAPAY Learn</a>
             </nav>
             <nav class="footer-col" aria-label="Legal">
