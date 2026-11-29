@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import { entitlementsSummary } from '../src/lib/entitlements.js';
 import { openParishFixture, parish, origin } from './lib/parish-browser-fixture.mjs';
 
-/* global loadGivingHistory, loadGivingSummary, loadCommemorations */
+/* global loadGivingHistory, loadGivingSummary, loadCommemorations, renderQrCode */
 
 const now = new Date();
 const year = now.getFullYear();
@@ -134,6 +134,12 @@ try {
       assert.equal(await page.locator('.pdx-commemoration-names').first().textContent(), 'Living <name>');
       assert.equal(await page.locator('#commemorationQueuePane img').count(), 0);
       assert.equal(await page.locator('#givingUrlHeroInput').inputValue(), `${origin}/give/synthetic-parish`);
+      await page.locator('#qrCodeHero svg').waitFor();
+      await page.evaluate(async () => {
+        await renderQrCode();
+        window.qrcode = undefined;
+        await renderQrCode();
+      });
       assert.equal(await page.locator('#qrCodeHero').textContent(), 'QR unavailable');
       summaryFails = true;
       await page.evaluate(() => loadGivingSummary());

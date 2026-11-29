@@ -216,7 +216,7 @@ jobs:
           AGAPAY_MONITOR_CANARY_TOKEN: ${{ secrets.AGAPAY_MONITOR_CANARY_TOKEN }}
 
       - name: Run Test Lubbock authenticated accounting and Stripe health
-        run: node scripts/accounting-health-live.mjs
+        run: node scripts/accounting-health-live.mjs --verify-commerce
         env:
           TEST_LUBBOCK_PARISH_SESSION: ${{ secrets.TEST_LUBBOCK_PARISH_SESSION }}
           TEST_LUBBOCK_PARISH_PASSWORD: ${{ secrets.TEST_LUBBOCK_PARISH_PASSWORD }}

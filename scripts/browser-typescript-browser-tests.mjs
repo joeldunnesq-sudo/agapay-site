@@ -367,6 +367,7 @@ try {
       else if (url.pathname === root + '/commerce')
         body = {
           parishId: 'fixture-parish',
+          canManage: true,
           items: [
             {
               id: 'item',

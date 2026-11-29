@@ -9,11 +9,15 @@ const baseUrl = 'https://agapay.app';
 const parishId = 'test-lubbock';
 const root = `/api/parish/dashboard/${parishId}`;
 const secretNames = ['TEST_LUBBOCK_STAFF_PROFILE_ID', 'TEST_LUBBOCK_STAFF_PIN'];
+const commercePostingsPath = `${root}/accounting/commerce/postings?channel=events&status=all`;
+const offeringPaths = ['meal', 'event'].map((kind) => [kind, `${root}/events?offeringKind=${kind}`]);
 const reads = new Set([
   '/api/health',
   `${root}/payout-diagnostics`,
   `${root}/accounting-access/profiles`,
   `${root}/accounting/payables/bills`,
+  commercePostingsPath,
+  ...offeringPaths.map(([, path]) => path),
   ...ACCOUNTING_READ_SMOKE_PATHS.map(([, suffix]) => `${root}/accounting${suffix}`),
 ]);
 
@@ -23,6 +27,7 @@ export async function runAccountingHealth({
   now = new Date(),
   allowRecovery = false,
   requireAttachments = true,
+  verifyCommerce = false,
 } = {}) {
   const suppliedSession = String(env.TEST_LUBBOCK_PARISH_SESSION || '').trim();
   const required = suppliedSession ? secretNames : ['TEST_LUBBOCK_PARISH_PASSWORD', ...secretNames];
@@ -295,11 +300,26 @@ export async function runAccountingHealth({
       }
     })
   );
+  if (verifyCommerce) {
+    await Promise.all([
+      check(
+        'accounting-commerce',
+        commercePostingsPath,
+        (p) => Array.isArray(p?.entries) && Array.isArray(p.accounts) && Array.isArray(p.funds)
+      ),
+      ...offeringPaths.map(([kind, path]) =>
+        check(`commerce-${kind}-listings`, path, (p) => p?.offeringKind === kind && Array.isArray(p.items))
+      ),
+    ]);
+  }
   return { ...evidence, status: evidence.checks.every((c) => c.passed || c.skipped) ? 'passed' : 'failed' };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const evidence = await runAccountingHealth({ allowRecovery: process.argv.includes('--use-recovery-code') });
+  const evidence = await runAccountingHealth({
+    allowRecovery: process.argv.includes('--use-recovery-code'),
+    verifyCommerce: process.argv.includes('--verify-commerce'),
+  });
   await mkdir('artifacts/accounting-health', { recursive: true });
   await writeFile('artifacts/accounting-health/test-lubbock.json', `${JSON.stringify(evidence, null, 2)}\n`);
   for (const check of evidence.checks)
