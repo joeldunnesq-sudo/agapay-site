@@ -61,7 +61,11 @@ import {
 } from '../lib/core.js';
 import { hasModuleAccess } from '../lib/entitlements.js';
 import { recordAuditEvent } from '../lib/audit-log.js';
-import { getParishLibrarySettings, setParishLibraryEnabled } from '../lib/parish-library.js';
+import {
+  getParishLibrarySettings,
+  setParishLibraryEnabled,
+  ST_FIACRE_LIBRARY_DEMO_RESOURCES,
+} from '../lib/parish-library.js';
 import { validateSafeExternalUrl } from '../lib/safe-external-url.js';
 import {
   bindOrganizationAuthorizationContext,
@@ -531,15 +535,115 @@ export async function handleParishLibrary(request: Request, env: LibraryEnv, par
   }
 }
 
+const libraryPlaceholderIds = new Set([
+  'demo_library_st_fiacre_liturgical_texts',
+  'demo_library_st_fiacre_annual_cycles',
+  'demo_library_st_fiacre_building_library',
+]);
+const libraryPlaceholders = ST_FIACRE_LIBRARY_DEMO_RESOURCES.filter(({ id }) => libraryPlaceholderIds.has(id)).map(
+  ({ id, title, description, category, url }) => ({ id, title, description, category, url, resourceType: 'link' })
+);
+const agapayLibraryGuides = [
+  [
+    'attending-orthodox-worship',
+    'Attending Orthodox Worship',
+    'A practical guide for visitors and parishioners.',
+    'newcomers',
+  ],
+  [
+    'prayers-before-holy-communion',
+    'Prayers Before Holy Communion',
+    'Selected prayers from the public-domain English translation by Isabel Hapgood.',
+    'prayer_worship',
+  ],
+  [
+    'prayers-after-holy-communion',
+    'Prayers After Holy Communion',
+    'Prayers of thanksgiving from Isabel Hapgood’s English service book.',
+    'prayer_worship',
+  ],
+].map(([id, title, description, category]) => ({
+  id: `guide-${id}`,
+  title,
+  description,
+  category,
+  url: `/myagapay/resources/${id}.pdf`,
+  resourceType: 'public_pdf',
+}));
+
+const stCatherineLibraryLinks = [
+  [
+    'confession',
+    'A Brief Confession',
+    'A reflection guide for preparing for confession with your spiritual father.',
+    'prayer_worship',
+    '/documents/a-brief-confession-before-ones-spiritual-father.pdf',
+  ],
+  [
+    'prosphora-holy-water',
+    'Prosphora & Holy Water',
+    'A prayer before receiving prosphora and holy water at home.',
+    'prayer_worship',
+    '/documents/prayer-before-consuming-prosphora-and-holy-water.pdf',
+  ],
+  [
+    'meal-prayers',
+    'Meal Prayers: Complete Collection',
+    'The parish’s printable collection of prayers for the table.',
+    'prayer_worship',
+    '/documents/meal-prayers/complete-collection.pdf',
+  ],
+  [
+    'breakfast-and-noon',
+    'Meal Prayers: Breakfast and Noon',
+    'The printable morning and midday prayer sheet.',
+    'prayer_worship',
+    '/documents/meal-prayers/breakfast-and-noon.pdf',
+  ],
+  [
+    'evening-boston',
+    'Meal Prayers: Evening (Boston)',
+    'The parish’s printable evening prayer sheet in the Boston tradition.',
+    'prayer_worship',
+    '/documents/meal-prayers/evening-boston.pdf',
+  ],
+  [
+    'evening-jordanville',
+    'Meal Prayers: Evening (Jordanville)',
+    'The parish’s printable evening prayer sheet in the Jordanville tradition.',
+    'prayer_worship',
+    '/documents/meal-prayers/evening-jordanville.pdf',
+  ],
+  [
+    'great-feasts',
+    'Meal Prayers: Great Feasts',
+    'Printable prayers for meals on the great feasts.',
+    'prayer_worship',
+    '/documents/meal-prayers/great-feasts.pdf',
+  ],
+].map(([id, title, description, category, path]) => ({
+  id: `st-catherine-website-${id}`,
+  title,
+  description,
+  category,
+  url: `https://stcatherinelubbock.org${path}`,
+  resourceType: 'public_pdf',
+  pinned: ['confession', 'prosphora-holy-water', 'meal-prayers'].includes(id),
+}));
+
 export async function handleDonorParishLibrary(request: Request, env: LibraryEnv, subpath = '') {
   if (!hasProductionStore(env)) return missingProductionStoreResponse();
   const db = database(env)!;
   const donor = await requireDonor(request, env);
   if (!donor) return unauthorized();
+  const listing = !subpath.replace(/^\/+|\/+$/g, '') && request.method === 'GET';
+  const fallback = listing ? { starterResources: [...agapayLibraryGuides, ...libraryPlaceholders] } : {};
   const parishId = String(donor.defaultParishId || '').trim();
+  if (!parishId && listing) return json({ available: false, parish: null, resources: [], ...fallback });
   if (!parishId) return json({ error: 'Choose a parish before opening its library.' }, { status: 422 });
   const found = await findRegistrationByParishId(env, parishId);
   if (!found) return json({ error: 'Your selected parish could not be found.' }, { status: 404 });
+  const website = listing && parishId === 'st-catherine-lubbock' ? { websiteResources: stCatherineLibraryLinks } : {};
   const moduleAccess = evaluateOrganizationModuleAccess(
     found.registration,
     ORGANIZATION_MODULES.LIBRARY,
@@ -551,6 +655,8 @@ export async function handleDonorParishLibrary(request: Request, env: LibraryEnv
       available: false,
       parish: { id: parishId, name: found.registration.parishName || '' },
       resources: [],
+      ...fallback,
+      ...website,
     });
   }
   const tenantParishId = moduleAccess.organization!.legacy.parishId;
@@ -560,6 +666,8 @@ export async function handleDonorParishLibrary(request: Request, env: LibraryEnv
       available: false,
       parish: { id: parishId, name: found.registration.parishName || '' },
       resources: [],
+      ...fallback,
+      ...website,
     });
   }
   const parts = String(subpath || '')
@@ -567,10 +675,13 @@ export async function handleDonorParishLibrary(request: Request, env: LibraryEnv
     .split('/')
     .filter(Boolean);
   if (!parts.length && request.method === 'GET') {
+    const resources = await listParishLibraryResources(db, tenantParishId, { publishedOnly: true });
     return json({
       available: true,
       parish: { id: parishId, name: found.registration.parishName || '' },
-      resources: await listParishLibraryResources(db, tenantParishId, { publishedOnly: true }),
+      resources,
+      ...(resources.length ? { guideResources: agapayLibraryGuides } : fallback),
+      ...website,
     });
   }
   if (parts.length === 2 && parts[1] === 'file' && request.method === 'GET') {

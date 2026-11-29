@@ -51,12 +51,23 @@ function renderLibrary() {
   grid.innerHTML = resources
     .map((resource) => {
       const isPdf = resource.resourceType === 'pdf';
+      const isDocument = isPdf || resource.resourceType === 'public_pdf';
       const href = isPdf ? '#' : resource.url;
       const pdfAction = isPdf ? ` data-library-pdf="${libraryEscape(resource.id)}"` : '';
+      const source =
+        resource.source === 'placeholder'
+          ? '<span class="library-pin library-placeholder">Placeholder</span>'
+          : resource.source === 'parish-website'
+            ? '<span class="library-pin library-placeholder">Parish website</span>'
+            : resource.source === 'agapay'
+              ? '<span class="library-pin library-placeholder">AGAPAY guide</span>'
+              : resource.pinned
+                ? '<span class="library-pin">Featured</span>'
+                : '';
       return `<article class="library-card${resource.pinned ? ' is-pinned' : ''}">
-      <div class="library-card-head"><span class="library-card-type">${libraryIcon(resource.resourceType)}${isPdf ? 'PDF document' : 'Article link'}</span>${resource.pinned ? '<span class="library-pin">Featured</span>' : ''}</div>
+      <div class="library-card-head"><span class="library-card-type">${libraryIcon(isDocument ? 'pdf' : 'link')}${isDocument ? 'PDF document' : 'Article link'}</span>${source}</div>
       <h2>${libraryEscape(resource.title)}</h2><p>${libraryEscape(resource.description || (isPdf ? 'A document from your parish.' : 'A recommended resource from your parish.'))}</p>
-      <footer class="library-card-footer"><span class="library-category">${libraryEscape(libraryCategoryLabels[resource.category] || 'Parish Life')}</span><a class="library-open" href="${libraryEscape(href)}"${pdfAction} target="_blank" rel="noopener noreferrer">${isPdf ? 'Open PDF' : 'Read article'}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a></footer>
+      <footer class="library-card-footer"><span class="library-category">${libraryEscape(libraryCategoryLabels[resource.category] || 'Parish Life')}</span><a class="library-open" href="${libraryEscape(href)}"${pdfAction} target="_blank" rel="noopener noreferrer">${isDocument ? 'Open PDF' : 'Read article'}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a></footer>
     </article>`;
     })
     .join('');
@@ -95,11 +106,25 @@ async function loadLibrary() {
     if (window.MyAgapayShell?.handleUnauthorized(response)) return;
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || 'Unable to load the Parish Library.');
-    if (!payload.available) {
-      window.location.replace('/myagapay/dashboard');
-      return;
-    }
-    libraryState.resources = payload.resources || [];
+    const resources = payload.available ? payload.resources || [] : [];
+    const starters = resources.length ? [] : payload.starterResources || [];
+    const website = payload.websiteResources || [];
+    const seen = /* @__PURE__ */ new Set();
+    libraryState.resources = [
+      ...resources,
+      ...website.map((resource) => ({ ...resource, source: 'parish-website' })),
+      ...(payload.guideResources || []).map((resource) => ({ ...resource, source: 'agapay' })),
+      ...starters.map((resource) => ({ ...resource, source: 'placeholder' })),
+    ].filter((resource) => {
+      const key = resource.url || resource.id;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    const starterNote = document.getElementById('libraryStarterNote');
+    if (starterNote) starterNote.hidden = !starters.length;
+    const title = document.getElementById('libraryCollectionTitle');
+    if (title) title.textContent = resources.length || website.length ? 'From your parish' : 'Starter collection';
     const parishName = document.getElementById('libraryParishName');
     if (parishName && payload.parish?.name) parishName.textContent = payload.parish.name;
     libraryStatus('');

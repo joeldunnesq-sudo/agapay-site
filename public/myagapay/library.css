@@ -1,7 +1,50 @@
 :root{--library-navy:#061522;--library-gold:#c8a24a;--library-paper:#fffdf8;--library-canvas:#f5f1e8;--library-muted:#68727d;--library-line:#e3ddcf}
 .donor-library-page{background:var(--library-canvas);font-family:"DM Sans",sans-serif}
 .library-page{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:14px;max-width:960px;margin:0 auto;padding:24px 26px 120px}
-.library-page-heading{margin:0}
+@media(min-width:761px) {
+  .donor-library-page .library-page.koinonia-inner-shell { max-width:960px; margin-inline:auto; }
+}
+.library-hero {
+  display:grid;
+  grid-template-columns:minmax(180px,.85fr) minmax(0,1.15fr);
+  align-items:center;
+  gap:clamp(20px,4vw,42px);
+  padding:clamp(22px,4vw,36px);
+  overflow:hidden;
+  border:1px solid #b9cbd6;
+  border-radius:22px;
+  background:linear-gradient(135deg,#e1ebf2,#f4f7f8 82%);
+  box-shadow:inset 0 0 0 5px #fafaf6, 0 12px 30px #122d4110;
+}
+.library-hero-copy {
+  color:#18394c;
+}
+.library-hero-copy h1 {
+  max-width:13ch;
+  margin:0;
+  font:600 clamp(34px,5vw,54px)/.98 "Cormorant Garamond",Georgia,serif;
+}
+.library-hero-copy p { max-width:30ch; margin:13px 0 0; font-size:15px; line-height:1.5; }
+.library-hero-art {
+  display:grid;
+  place-items:center;
+  min-width:0;
+  padding:9px;
+  border:1px solid #b6a16c;
+  border-radius:16px;
+  background:radial-gradient(ellipse at 50% 25%,#45677e,#17394e 80%);
+}
+.library-hero-image {
+  display:block;
+  width:100%;
+  height:clamp(154px,20vw,215px);
+  border-radius:8px;
+  object-fit:cover;
+  object-position:70% 51%;
+}
+.library-collection { padding:8px 2px 0; }
+.library-collection h2 { margin:0; color:#18394c; font:600 31px/1.1 "Cormorant Garamond",Georgia,serif; }
+.library-collection p { margin:5px 0 0; max-width:64ch; color:#526471; font-size:13px; line-height:1.5; }
 .library-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,250px);gap:9px;margin:0;border:1px solid rgba(6,21,34,.09);border-radius:15px;padding:10px;background:rgba(255,253,248,.86)}
 .library-search{display:flex;align-items:center;gap:9px;border:1px solid var(--library-line);border-radius:11px;padding:0 12px;background:#fff}
 .library-search svg{width:20px;height:20px;flex:0 0 20px;fill:none;stroke:#7c704f;stroke-width:1.8}
@@ -16,6 +59,7 @@
 .library-card-type{display:inline-flex;align-items:center;gap:6px;color:#8b681f;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
 .library-card-type svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .library-pin{border-radius:99px;padding:4px 8px;background:#f2e5c4;color:#725316;font-size:9px;font-weight:800;letter-spacing:.07em;text-transform:uppercase}
+.library-placeholder { background:#e7eff4; color:#35556a; }
 .library-card h2{margin:12px 0 6px;color:var(--library-navy);font:600 24px/1.05 "Cormorant Garamond",serif}
 .library-card p{flex:1;margin:0 0 18px;color:var(--library-muted);font-size:13px;line-height:1.55}
 .library-card-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid rgba(126,111,81,.14);padding-top:14px}
@@ -31,4 +75,16 @@
   .donor-library-page.app-main-feature-page .koinonia-inner-shell{padding-top:0}
   .library-page{max-width:480px;margin:0;padding:0 0 calc(104px + env(safe-area-inset-bottom))}
   .library-tools{grid-template-columns:1fr;border-radius:14px;padding:9px}.library-grid{grid-template-columns:1fr;gap:11px}.library-card{border-radius:15px;padding:17px}.library-card h2{font-size:22px}
+}
+@media(max-width:560px){
+  .library-hero { grid-template-columns:88px minmax(0,1fr); gap:13px 15px; padding:18px; }
+  .library-hero-copy { display:contents; }
+  .library-hero-copy h1 { grid-column:2; color:#18394c; font-size:clamp(27px,8.5vw,37px); }
+  .library-hero-copy p { grid-column:1/-1; max-width:none; margin:0; color:#415765; font-size:14px; }
+  .library-hero-art { grid-column:1; padding:5px; border-radius:10px; }
+  .library-hero-image { height:91px; border-radius:5px; object-position:76% 54%; }
+  .library-collection { padding-top:2px; }
+}
+@media(min-width:360px) and (max-width:560px) {
+  .library-tools { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); }
 }

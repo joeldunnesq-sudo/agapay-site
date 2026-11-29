@@ -328,7 +328,7 @@ try {
     'Giving',
     'Bookstore',
     'Directory',
-    'Account',
+    'Library',
   ]);
   assert.equal(await tabs.first().getAttribute('aria-current'), 'page');
   assert.equal(await tabs.first().locator('path').first().getAttribute('d'), 'M3 11l9-8 9 8');
@@ -411,7 +411,7 @@ try {
   assert.equal(await calendarLink.locator('svg rect').count(), 1);
   await page.keyboard.press('Escape');
   await tabs.last().click();
-  await page.waitForURL('**/myagapay/account');
+  await page.waitForURL('**/myagapay/library');
   assert.equal(await tabs.last().getAttribute('aria-current'), 'page');
 
   activeParish = {
@@ -486,7 +486,7 @@ try {
     'Giving',
     'Bookstore',
     'Directory',
-    'Account',
+    'Library',
   ]);
   await fixedTabs.getByRole('link', { name: 'Bookstore' }).click();
   await page.waitForURL('**/myagapay/bookstore');
@@ -518,7 +518,8 @@ try {
     .waitFor();
   assert.equal(startedFamily.parishId, secondParish.id);
   assert.equal(startedFamily.householdName, 'New Member Household');
-  await fixedTabs.getByRole('link', { name: 'Account' }).click();
+  await page.locator('.app-header-menu-button').click();
+  await page.locator('.app-page-header').getByRole('link', { name: 'Account Settings' }).click();
   await page.getByRole('link', { name: 'Manage household' }).click();
   await page.waitForURL('**/myagapay/directory?view=household');
   await page.locator('#personalDirectorySettings[open]').waitFor();
