@@ -1,21 +1,7 @@
-name: Parish Giving Reports Staging Smoke
+name: Parish staff dashboard staging smoke
 
 on:
   workflow_dispatch:
-    inputs:
-      target_url:
-        description: Deployed staging Worker URL
-        required: true
-        default: https://agapay-site-staging.joeldunnesq.workers.dev
-      environment:
-        description: GitHub environment holding the protected parish credentials
-        required: true
-        default: accounting-release-gates
-
-      include_catalog:
-        description: Also verify campaign upload and catalog save with cleanup
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -23,45 +9,37 @@ permissions:
 jobs:
   staging-smoke:
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }}
-    timeout-minutes: 5
+    environment: accounting-release-gates
+    timeout-minutes: 10
+    env:
+      EXPECTED_BUILD: 122dfc445c2acdb46600607b24ec06f52f6ab6ec
     steps:
       - uses: actions/checkout@v7
-
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-
-      - name: Verify giving-report dashboard endpoints
-        run: node scripts/parish-giving-reports-staging-smoke.mjs "${{ inputs.target_url }}"
+      - name: Wait for the exact staging candidate
+        run: |
+          for attempt in $(seq 1 96); do
+            if curl --silent --show-error --fail --max-time 8 https://agapay-site-staging.joeldunnesq.workers.dev/api/health |
+              jq -e --arg build "$EXPECTED_BUILD" '.ok == true and .version == $build' >/dev/null; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+      - name: Verify deployed dashboard assets and authenticated parish access
+        run: node scripts/parish-this-week-staging-smoke.mjs "$EXPECTED_BUILD"
         env:
           ACCOUNTING_GATE_PARISH_A_ID: ${{ secrets.ACCOUNTING_GATE_PARISH_A_ID }}
           ACCOUNTING_GATE_PARISH_B_ID: ${{ secrets.ACCOUNTING_GATE_PARISH_B_ID }}
           ACCOUNTING_GATE_USER_A_EMAIL: ${{ secrets.ACCOUNTING_GATE_USER_A_EMAIL }}
           ACCOUNTING_GATE_USER_A_PASSWORD: ${{ secrets.ACCOUNTING_GATE_USER_A_PASSWORD }}
           ACCOUNTING_GATE_USER_A_TOTP_SECRET: ${{ secrets.ACCOUNTING_GATE_USER_A_TOTP_SECRET }}
-
-      - name: Install catalog cleanup tooling
-        if: inputs.include_catalog
-        run: npm ci
-
-      - name: Verify giving catalog with enrolled MFA
-        if: inputs.include_catalog
-        run: node scripts/parish-giving-catalog-staging-smoke.mjs "${{ inputs.target_url }}"
-        env:
-          ACCOUNTING_GATE_PARISH_A_ID: ${{ secrets.ACCOUNTING_GATE_PARISH_A_ID }}
-          ACCOUNTING_GATE_USER_A_EMAIL: ${{ secrets.ACCOUNTING_GATE_USER_A_EMAIL }}
-          ACCOUNTING_GATE_USER_A_PASSWORD: ${{ secrets.ACCOUNTING_GATE_USER_A_PASSWORD }}
-          ACCOUNTING_GATE_USER_A_TOTP_SECRET: ${{ secrets.ACCOUNTING_GATE_USER_A_TOTP_SECRET }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-
-      - name: Upload staging evidence
-        if: always()
-        uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7
         with:
-          name: parish-giving-reports-staging-smoke-${{ github.run_id }}
-          path: |
-            artifacts/parish-giving-reports-staging-smoke.json
-            artifacts/parish-giving-catalog-staging-smoke.json
+          name: parish-staff-dashboard-staging-evidence
+          path: artifacts/parish-week-staging-smoke.json
           if-no-files-found: error
-          retention-days: 30
