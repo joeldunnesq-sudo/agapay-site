@@ -936,14 +936,13 @@ async function loadDonorBookstorePage() {
   renderBookstoreParishContext(selectedParish);
 
   if (!parishId) {
+    setBookstoreAvailability(false);
     renderBookstoreProducts([]);
     const notice = document.getElementById('bookstoreUnavailableNotice');
-    const form = document.getElementById('bookstoreForm');
     if (notice) {
       notice.style.display = 'block';
       notice.innerHTML = '<p class="notice">Choose a church to see whether its bookstore is available.</p>';
     }
-    if (form) form.style.display = 'none';
     if (list) list.innerHTML = '';
     return;
   }
@@ -972,15 +971,21 @@ async function loadDonorBookstorePage() {
   }
 }
 
+function setBookstoreAvailability(available: boolean) {
+  document.querySelectorAll<HTMLElement>('#bookstoreForm, .boutique-bag, #bookstoreExploreIcons').forEach((element) => {
+    element.hidden = !available;
+  });
+  const view = document.body.dataset.bookstoreView;
+  if (!available && (view === 'orders' || view === 'saved') && typeof setBookstoreView === 'function') {
+    setBookstoreView('shop');
+  }
+}
+
 function renderBookstorePayload(payload: DonorPagePayload = {}) {
   const list = document.getElementById('bookstoreOrderList') as HTMLElement;
-  const form = document.getElementById('bookstoreForm') as HTMLFormElement;
   const unavailableNotice = document.getElementById('bookstoreUnavailableNotice') as HTMLElement;
-  const cartButton = document.querySelector<HTMLButtonElement>('.boutique-bag');
-
   const available = payload.available !== false; // default to showing the form while first loading
-  if (form) form.style.display = available ? '' : 'none';
-  if (cartButton) cartButton.hidden = !available;
+  setBookstoreAvailability(available);
   bookstoreProducts = Array.isArray(payload.products) ? payload.products : [];
   renderBookstoreProducts(bookstoreProducts);
   renderBookstoreCart();

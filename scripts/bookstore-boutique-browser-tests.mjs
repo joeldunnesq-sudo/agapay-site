@@ -130,8 +130,11 @@ try {
   );
   await page.goto('https://agapay.test/myagapay/bookstore');
   const catalog = page.locator('#bookstoreProductCatalog');
+  const hero = page.locator('.boutique-editorial');
+  const exploreIcons = hero.getByRole('button', { name: 'Explore icons' });
   await mkdir('output', { recursive: true });
   await catalog.getByText('Daily Prayers', { exact: true }).waitFor();
+  await exploreIcons.waitFor({ state: 'visible' });
   assert.equal(await catalog.locator('.bookstore-sale-ribbon').textContent(), 'Sale · 25% off');
   assert.equal(await catalog.locator('del').textContent(), '$24.00');
   assert.equal(await catalog.locator('.bookstore-price-sale strong').textContent(), '$18.00');
@@ -249,12 +252,24 @@ try {
   assert.equal(await page.locator('#bookstoreScannerVideo').evaluate((video) => video.srcObject), null);
   assert.equal(await page.locator('#bookstoreBagCount').textContent(), '2');
 
+  await page.getByRole('button', { name: 'Orders', exact: true }).click();
+  assert.equal(await hero.isVisible(), false);
   bookstoreEnabled = false;
+  await page.getByRole('button', { name: 'Change church bookstore' }).click();
+  await page.getByRole('option', { name: /Holy Trinity/ }).click();
+  const setup = page.locator('#bookstoreUnavailableNotice');
+  const setupHeading = setup.getByRole('heading', { name: /hasn’t set up Bookstore checkout yet/ });
+  await setupHeading.waitFor();
+  assert.equal(await hero.isVisible(), true);
+  assert.equal(await page.locator('.bookstore-orders-card').isVisible(), false);
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.reload();
-    const setup = page.locator('#bookstoreUnavailableNotice');
-    await setup.getByRole('heading', { name: /hasn’t set up Bookstore checkout yet/ }).waitFor();
+    await setupHeading.waitFor();
+    await hero.getByRole('heading', { name: 'Your prayer corner starts here.' }).waitFor();
+    assert.equal(await hero.evaluate((section) => getComputedStyle(section).backgroundColor), 'rgb(232, 238, 241)');
+    assert.equal(await exploreIcons.isVisible(), false);
+    assert.equal(await page.locator('#bookstoreForm').isVisible(), false);
     await setup.getByRole('img', { name: /Christ Pantocrator icon/ }).waitFor();
     await page.waitForFunction(() => document.querySelector('.feature-availability-art img')?.naturalWidth > 0);
     await setup.getByText('Ask your parish office to enable Bookstore checkout', { exact: false }).waitFor();
@@ -286,6 +301,12 @@ try {
     assert.equal(guestCheckout.at(-1).itemsInHand, true);
     await guest.close();
   }
+  bookstoreEnabled = true;
+  await page.getByRole('button', { name: 'Change church bookstore' }).click();
+  await page.getByRole('option', { name: /Saint Nicholas/ }).click();
+  await catalog.getByText('Saint Nicholas Book', { exact: true }).waitFor();
+  assert.equal(await exploreIcons.isVisible(), true);
+  assert.equal(await setup.isVisible(), false);
   assert.deepEqual(errors, []);
   console.log(
     'PASS - integrated bookstore sale display, details, saved items, sorting, search, checkout payload, sale removal, mobile cart and parish isolation'
