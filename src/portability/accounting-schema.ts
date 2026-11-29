@@ -1,3 +1,4 @@
+import { COMMERCE_PORTABILITY_SCHEMA } from './accounting-commerce-schema.js';
 import { READINESS_PORTABILITY_SCHEMA } from './accounting-readiness-schema.js';
 import { ASSET_PORTABILITY_SCHEMA } from './accounting-asset-schema.js';
 // Reviewed schema boundary for portability. New tables/columns require explicit review.
@@ -5,6 +6,7 @@ import { ASSET_PORTABILITY_SCHEMA } from './accounting-asset-schema.js';
 // prettier-ignore
 export const PORTABILITY_SCHEMA: Readonly<Partial<Record<string, readonly string[]>>> = Object.freeze({
   ...ASSET_PORTABILITY_SCHEMA,
+  ...COMMERCE_PORTABILITY_SCHEMA,
   ...READINESS_PORTABILITY_SCHEMA,
   "accounting_account_presentations": ["account_id","created_at","default_fund_id","expense_group","updated_at"],
   "accounting_account_types": ["category","code","created_at","id","is_system","name","normal_balance","sort_order","statement_type","updated_at"],
@@ -31,10 +33,6 @@ export const PORTABILITY_SCHEMA: Readonly<Partial<Record<string, readonly string
   "accounting_close_policies": ["allow_warning_waivers","created_at","id","policy_version","require_all_bank_accounts_reconciled","require_ap_review","require_budget_review","require_commerce_review","require_inventory_cost_review","require_no_integration_exceptions","require_no_open_journal_drafts","require_sales_tax_review","require_separate_reviewer","require_stripe_clearing_validation","small_parish_mode","updated_at"],
   "accounting_close_sessions": ["accounting_period_id","approved_at","approved_by_actor_id","approved_by_actor_type","close_type","completed_at","correlation_id","fiscal_year_id","id","initiated_by_actor_id","initiated_by_actor_type","last_validated_at","reopen_reason","reopened_at","reviewed_at","reviewed_by_actor_id","reviewed_by_actor_type","started_at","status","updated_at","version","voided_at"],
   "accounting_close_snapshots": ["close_session_id","created_at","created_by_actor_id","created_by_actor_type","id","sequence_number","snapshot_hash","snapshot_json","snapshot_type"],
-  "accounting_commerce_items": ["barcode","category_id","cogs_account_id","costing_method","created_at","current_unit_cost","default_fund_id","default_revenue_account_id","id","inventory_asset_account_id","is_active","is_inventory_tracked","is_taxable","name","operational_item_id","quantity_on_hand","revenue_stream_id","sku","tax_category_id","updated_at","version"],
-  "accounting_commerce_mappings": ["clearing_account_id","cogs_account_id","commerce_channel","created_at","effective_from","effective_to","fee_expense_account_id","fund_id","id","inventory_asset_account_id","is_active","is_inventory_tracked","item_category_id","item_id","refund_account_id","revenue_account_id","revenue_stream_id","sales_tax_liability_account_id","settlement_profile_id","tax_category_id","updated_at","version"],
-  "accounting_commerce_settings": ["cash_account_id","cogs_account_id","default_fund_id","default_revenue_account_id","external_clearing_account_id","fee_expense_account_id","id","integration_start_date","inventory_asset_account_id","negative_inventory_policy","posting_mode","refund_account_id","sales_tax_liability_account_id","settings_version","stripe_clearing_account_id","updated_at"],
-  "accounting_commerce_source_items": ["barcode_snapshot","discount_amount","gross_amount","id","is_resalable_return","listing_kind","ministry_id","ministry_name","name_snapshot","operational_item_id","quantity","refund_amount","sku_snapshot","source_event_id","tax_amount","unit_cost_snapshot"],
   "accounting_database_metadata": ["key","updated_at","value"],
   "accounting_draft_revisions": ["actor_id","actor_type","created_at","description","entry_date","id","journal_entry_id","lines_json","memo","version"],
   "accounting_entry_links": ["created_at","id","journal_entry_id","relationship_type","source_id","source_type"],

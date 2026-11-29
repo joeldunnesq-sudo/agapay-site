@@ -107,8 +107,8 @@ function renderMinistryCommerce(target, items, parishId, canManage) {
           <div id="commerceQr-${groupsEscape(item.variantId)}" class="ministry-commerce-qr-image" aria-live="polite"></div>
           <div class="ministry-commerce-qr-actions">
             <button type="button" onclick="copyMinistryCommerceLink('${groupsEscape(parishId)}','${groupsEscape(item.variantId)}')">Copy link</button>
-            <button type="button" onclick="downloadMinistryCommerceQr('${groupsEscape(parishId)}','${groupsEscape(item.variantId)}','${groupsEscape(item.name)}','png')">Download PNG</button>
-            <button type="button" onclick="downloadMinistryCommerceQr('${groupsEscape(parishId)}','${groupsEscape(item.variantId)}','${groupsEscape(item.name)}','svg')">Download SVG</button>
+            <button type="button" onclick="downloadMinistryCommerceQr('${groupsEscape(parishId)}','${groupsEscape(item.variantId)}','png')">Download PNG</button>
+            <button type="button" onclick="downloadMinistryCommerceQr('${groupsEscape(parishId)}','${groupsEscape(item.variantId)}','svg')">Download SVG</button>
           </div>
         </div>
       </details>`
@@ -219,7 +219,8 @@ function ministryCommerceDownloadBlob(filename, blob) {
   a.remove();
   URL.revokeObjectURL(url);
 }
-async function downloadMinistryCommerceQr(parishId, variantId, itemName, extension) {
+async function downloadMinistryCommerceQr(parishId, variantId, extension) {
+  const itemName = ministryGroupsState.commerceItems?.find((item) => item.variantId === variantId)?.name;
   if (!ministryCommerceQrSvgByVariant[variantId] || !ministryCommerceQrSvgByVariant[variantId].includes('<image ')) {
     await renderMinistryCommerceQr(parishId, variantId);
   }

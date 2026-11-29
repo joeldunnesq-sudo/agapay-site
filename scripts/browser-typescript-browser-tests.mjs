@@ -280,9 +280,12 @@ try {
         url = new URL(request.url());
       if (request.resourceType() === 'script') {
         if (
-          ['/myagapay/groups.js', '/myagapay/groups-presentation.js', '/myagapay/ministry-home.js'].includes(
-            url.pathname
-          )
+          [
+            '/myagapay/groups.js',
+            '/myagapay/groups-presentation.js',
+            '/myagapay/ministry-home.js',
+            '/vendor/qrcode.js',
+          ].includes(url.pathname)
         )
           return route.continue();
         return route.fulfill({ contentType: 'text/javascript', body: '' });
@@ -372,7 +375,7 @@ try {
             {
               id: 'item',
               variantId: 'variant',
-              name: 'Fixture dinner',
+              name: "St. Mary's dinner",
               priceCents: 1800,
               eventDate: '2026-10-16',
               status: 'active',
@@ -416,6 +419,11 @@ try {
     await groupsPage.locator('.group-signup-slot-editor form').first().waitFor({ state: 'attached' });
     assert.equal(await groupsPage.locator('.group-signup-slot-editor form').count(), 1);
     await groupsPage.locator('[data-group-tab="commerce"]').click();
+    await groupsPage.getByText('Show payment QR code', { exact: true }).click();
+    await groupsPage.locator('#commerceQr-variant svg').waitFor();
+    const download = groupsPage.waitForEvent('download');
+    await groupsPage.getByRole('button', { name: 'Download SVG' }).click();
+    assert.equal((await download).suggestedFilename(), 'st-mary-s-dinner-qr.svg');
     await groupsPage.getByRole('button', { name: 'Duplicate for next year' }).click();
     assert.equal(await groupsPage.locator('#ministryCommerceCreateForm [name="eventDate"]').inputValue(), '');
     assert.equal(await groupsPage.locator('#ministryCommerceCreateForm [name="status"]').inputValue(), 'draft');

@@ -341,6 +341,7 @@ export const serverTypeScriptSources = Object.freeze([
   'src/portability/public-media.ts',
   'src/portability/backup-evidence.ts',
   'src/portability/accounting-schema.ts',
+  'src/portability/accounting-commerce-schema.ts',
   'src/portability/accounting-asset-schema.ts',
   'src/portability/accounting-legacy.ts',
   'src/accounting/integrations/processor-fees.ts',
