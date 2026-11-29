@@ -48,6 +48,7 @@ import {
   rateLimit,
 } from '../lib/core.js';
 import { renderBoundedRichText } from '../lib/rich-text.js';
+import { sendParishFeedPush } from '../lib/push-notifications.js';
 import { findRegistrationByParishId } from './parish.js';
 import { verifiedHouseholdAccess } from './koinonia-access.js';
 import { requireCommunicationsAdmin } from './parish-communications.js';
@@ -237,7 +238,14 @@ export async function updateVideoPost(
     videoId,
     input,
     streamDetails = null,
-  }: { parishId: string; videoId: string; input: ContentInput; streamDetails?: StreamDetails | null }
+    onPublished,
+  }: {
+    parishId: string;
+    videoId: string;
+    input: ContentInput;
+    streamDetails?: StreamDetails | null;
+    onPublished?: (post: ReturnType<typeof videoFromRow>) => void;
+  }
 ) {
   const current = await db
     .prepare('SELECT * FROM parish_video_posts WHERE id = ? AND parish_id = ?')
@@ -256,11 +264,11 @@ export async function updateVideoPost(
     throw new Error('This video is still processing and cannot be published yet.');
   }
   const publishedAt = requestedStatus === 'published' ? current.published_at || new Date().toISOString() : null;
-  await db
+  const result = await db
     .prepare(
       `
     UPDATE parish_video_posts SET title = ?, description = ?, pinned = ?, status = ?, published_at = ?, updated_at = datetime('now')
-    WHERE id = ? AND parish_id = ?
+    WHERE id = ? AND parish_id = ? AND status = ?
   `
     )
     .bind(
@@ -270,12 +278,15 @@ export async function updateVideoPost(
       requestedStatus,
       publishedAt,
       videoId,
-      parishId
+      parishId,
+      current.status
     )
     .run();
-  return videoFromRow(
+  const video = videoFromRow(
     (await db.prepare('SELECT * FROM parish_video_posts WHERE id = ?').bind(videoId).first<ContentRow>())!
   );
+  if (result.meta?.changes && current.status === 'draft' && requestedStatus === 'published') onPublished?.(video);
+  return video;
 }
 
 export async function archiveVideoPost(db: D1Database, { parishId, videoId }: { parishId: string; videoId: string }) {
@@ -702,7 +713,13 @@ export async function handleDonorVideo(request: Request, env: ContentEnv, videoI
   }
 }
 
-export async function handleParishVideo(request: Request, env: ContentEnv, parishId: string, subpath = '') {
+export async function handleParishVideo(
+  request: Request,
+  env: ContentEnv,
+  parishId: string,
+  subpath = '',
+  ctx: ExecutionContext | null = null
+) {
   if (!hasProductionStore(env)) return missingProductionStoreResponse();
   const limited =
     request.method === 'POST'
@@ -712,6 +729,17 @@ export async function handleParishVideo(request: Request, env: ContentEnv, paris
   const db = (env.AGAPAY_DB || env.DB)!;
   const auth = await requireCommunicationsAdmin(request, env, parishId);
   if (auth.error) return auth.error;
+  const notifyVideo = (id: string, url: string) => {
+    if (!ctx?.waitUntil || !communicationsEnabledFor(auth.found.registration)) return;
+    ctx.waitUntil(
+      sendParishFeedPush(env, parishId, 'media', {
+        title: 'New parish video',
+        body: 'A new video is available in My AGAPAY.',
+        tag: `media-${id}`,
+        url,
+      }).catch((error: unknown) => console.error('parish_video_push_failed', parishId, (error as Error).message))
+    );
+  };
   const createdBy =
     normalizeEmail(auth.found.registration.treasurerEmail || auth.found.registration.priestEmail) ||
     `parish:${parishId}`;
@@ -751,18 +779,14 @@ export async function handleParishVideo(request: Request, env: ContentEnv, paris
     }
     if (parts[0] === 'youtube' && parts.length === 1 && request.method === 'POST') {
       const input = (await request.json()) as ContentInput;
-      return json(
-        {
-          ok: true,
-          link: await addYouTubeLink(db, {
-            parishId,
-            addedBy: createdBy,
-            value: input.youtubeUrl,
-            pinned: Boolean(input.pinned),
-          }),
-        },
-        { status: 201 }
-      );
+      const link = await addYouTubeLink(db, {
+        parishId,
+        addedBy: createdBy,
+        value: input.youtubeUrl,
+        pinned: Boolean(input.pinned),
+      });
+      notifyVideo(link.id, `/myagapay/media?youtube=${encodeURIComponent(link.id)}`);
+      return json({ ok: true, link }, { status: 201 });
     }
     if (parts[0] === 'youtube' && parts.length === 2 && request.method === 'DELETE') {
       await db
@@ -805,7 +829,13 @@ export async function handleParishVideo(request: Request, env: ContentEnv, paris
           : null;
       return json({
         ok: true,
-        post: await updateVideoPost(db, { parishId, videoId: id, input, streamDetails: details }),
+        post: await updateVideoPost(db, {
+          parishId,
+          videoId: id,
+          input,
+          streamDetails: details,
+          onPublished: (post) => notifyVideo(post.id, `/myagapay/media/watch?video=${encodeURIComponent(post.id)}`),
+        }),
       });
     }
     if (parts.length === 1 && request.method === 'DELETE') {

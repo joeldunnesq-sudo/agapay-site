@@ -1,4 +1,15 @@
 type PushEnv = Partial<Env> & { DB?: D1Database; VAPID_PUBLIC_KEY?: string; VAPID_PRIVATE_KEY?: string };
+type PushTopic = 'updates' | 'calendar' | 'media' | 'audio';
+interface PushPreferences {
+  updates: boolean;
+  calendar: boolean;
+  media: boolean;
+}
+interface PushPreferenceRow {
+  notify_updates: number;
+  notify_calendar: number;
+  notify_media: number | null;
+}
 interface PushSubscriptionRow {
   id: string;
   parish_id: string;
@@ -13,6 +24,7 @@ interface PushInput {
   auth?: unknown;
   keys?: { p256dh?: unknown; auth?: unknown };
   subscription?: PushInput;
+  preferences?: unknown;
 }
 interface PushNotification {
   title: string;
@@ -26,7 +38,9 @@ interface PushMessage {
   body?: unknown;
   messageType?: string;
 }
-import { buildPushPayload } from '@block65/webcrypto-web-push';
+import { encryptNotification, type PushSubscription } from '@block65/webcrypto-web-push';
+import { Buffer } from 'node:buffer';
+import { createPrivateKey, sign } from 'node:crypto';
 import {
   generateSecret,
   hasProductionStore,
@@ -94,17 +108,33 @@ export async function savePushSubscription(
   { parishId, donorId, subscription }: { parishId: string; donorId: string; subscription: PushInput }
 ) {
   const normalized = normalizePushSubscription(subscription);
-  await database(env)
+  const supplied = subscription.preferences;
+  const preferences = supplied == null ? null : (supplied as Partial<PushPreferences>);
+  if (
+    preferences !== null &&
+    (typeof preferences.updates !== 'boolean' ||
+      typeof preferences.calendar !== 'boolean' ||
+      typeof preferences.media !== 'boolean')
+  )
+    throw new Error('Invalid notification preferences.');
+  const row = await database(env)
     .prepare(
       `
-    INSERT INTO push_subscriptions (id, parish_id, donor_id, endpoint, p256dh, auth)
-    VALUES (?, ?, ?, ?, ?, ?)
+    INSERT INTO push_subscriptions
+      (id, parish_id, donor_id, endpoint, p256dh, auth, notify_updates, notify_calendar, notify_media)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(endpoint) DO UPDATE SET
       parish_id = excluded.parish_id,
       donor_id = excluded.donor_id,
       p256dh = excluded.p256dh,
       auth = excluded.auth,
-      created_at = datetime('now')
+      notify_updates = CASE WHEN ? = 1 OR push_subscriptions.donor_id <> excluded.donor_id
+        THEN excluded.notify_updates ELSE push_subscriptions.notify_updates END,
+      notify_calendar = CASE WHEN ? = 1 OR push_subscriptions.donor_id <> excluded.donor_id
+        THEN excluded.notify_calendar ELSE push_subscriptions.notify_calendar END,
+      notify_media = CASE WHEN ? = 1 OR push_subscriptions.donor_id <> excluded.donor_id
+        THEN excluded.notify_media ELSE push_subscriptions.notify_media END
+    RETURNING notify_updates, notify_calendar, notify_media
   `
     )
     .bind(
@@ -113,10 +143,23 @@ export async function savePushSubscription(
       normalizeEmail(donorId),
       normalized.endpoint,
       normalized.p256dh,
-      normalized.auth
+      normalized.auth,
+      Number(preferences?.updates ?? true),
+      Number(preferences?.calendar ?? false),
+      preferences ? Number(preferences.media) : null,
+      Number(Boolean(preferences)),
+      Number(Boolean(preferences)),
+      Number(Boolean(preferences))
     )
-    .run();
-  return normalized;
+    .first<PushPreferenceRow>();
+  return {
+    ...normalized,
+    preferences: {
+      updates: row?.notify_updates === 1,
+      calendar: row?.notify_calendar === 1,
+      media: row?.notify_media === 1,
+    },
+  };
 }
 
 export async function removePushSubscription(
@@ -136,7 +179,11 @@ export async function removePushSubscription(
   return Number(result?.meta?.changes || 0) > 0;
 }
 
-export async function listParishPushSubscriptions(env: PushEnv, parishId: string, { excludePersonId = '' } = {}) {
+export async function listParishPushSubscriptions(
+  env: PushEnv,
+  parishId: string,
+  { excludePersonId = '', topic }: { excludePersonId?: string; topic?: PushTopic } = {}
+) {
   const exclusion = excludePersonId
     ? `
     AND NOT EXISTS (
@@ -146,15 +193,43 @@ export async function listParishPushSubscriptions(env: PushEnv, parishId: string
       WHERE user.email = push.donor_id AND user.status = 'active' AND link.person_id = ?
     )`
     : '';
+  const topicFilter = topic
+    ? {
+        updates: 'push.notify_updates = 1',
+        calendar: 'push.notify_calendar = 1',
+        media: 'push.notify_media = 1',
+        audio: 'COALESCE(push.notify_media, push.notify_updates) = 1',
+      }[topic]
+    : '';
+  const currentParish = topic
+    ? `AND EXISTS (
+    SELECT 1 FROM donors d WHERE d.email = push.donor_id AND d.default_parish_id = push.parish_id
+  ) AND ${topicFilter}`
+    : '';
+  const mediaAccess =
+    topic === 'media' || topic === 'audio'
+      ? `AND EXISTS (
+    SELECT 1 FROM platform_users u
+    JOIN directory_person_links l ON l.external_id = u.id AND l.link_type = 'platform_user' AND l.active = 1
+    JOIN directory_people p ON p.id = l.person_id AND p.active = 1
+    JOIN directory_parish_affiliations a ON a.person_id = p.id AND a.parish_id = push.parish_id
+      AND a.active = 1 AND a.status <> 'former_member'
+    JOIN directory_household_members m ON m.person_id = p.id AND m.active = 1
+    JOIN directory_households h ON h.id = m.household_id AND h.parish_id = push.parish_id AND h.active = 1
+    JOIN directory_household_verifications v ON v.household_id = h.id AND v.parish_id = h.parish_id
+      AND v.verification_status = 'current' AND v.verification_due_at >= ?
+    WHERE u.email = push.donor_id AND u.status = 'active'
+  )`
+      : '';
   const result = await database(env)
     .prepare(
       `
     SELECT push.id, push.parish_id, push.donor_id, push.endpoint, push.p256dh, push.auth
     FROM push_subscriptions push
-    WHERE push.parish_id = ?${exclusion}
+    WHERE push.parish_id = ?${exclusion} ${currentParish} ${mediaAccess}
   `
     )
-    .bind(...(excludePersonId ? [parishId, excludePersonId] : [parishId]))
+    .bind(parishId, ...(excludePersonId ? [excludePersonId] : []), ...(mediaAccess ? [Date.now()] : []))
     .all<PushSubscriptionRow>();
   return result.results || [];
 }
@@ -214,6 +289,46 @@ export async function listPersonPushSubscriptions(
     .bind(parishId, personId)
     .all<PushSubscriptionRow>();
   return result.results || [];
+}
+
+async function buildPushPayload(
+  message: { data: string; options: { ttl: number; urgency: string } },
+  subscription: PushSubscription,
+  vapid: { subject: string; publicKey: string; privateKey: string }
+) {
+  const point = Buffer.from(vapid.publicKey, 'base64url');
+  const key = createPrivateKey({
+    format: 'jwk',
+    key: {
+      kty: 'EC',
+      crv: 'P-256',
+      x: point.subarray(1, 33).toString('base64url'),
+      y: point.subarray(33, 65).toString('base64url'),
+      d: vapid.privateKey,
+    },
+  });
+  // Sign only the RFC 8292 claims to keep the request compatible across push services.
+  const protectedHeader = Buffer.from(JSON.stringify({ typ: 'JWT', alg: 'ES256' })).toString('base64url');
+  const claims = Buffer.from(
+    JSON.stringify({
+      aud: new URL(subscription.endpoint).origin,
+      exp: Math.floor(Date.now() / 1000) + 60 * 60,
+      sub: vapid.subject,
+    })
+  ).toString('base64url');
+  const signingInput = `${protectedHeader}.${claims}`;
+  const signature = sign('sha256', Buffer.from(signingInput), { key, dsaEncoding: 'ieee-p1363' }).toString('base64url');
+  return {
+    method: 'POST',
+    headers: {
+      authorization: `vapid t=${signingInput}.${signature}, k=${vapid.publicKey}`,
+      'content-encoding': 'aes128gcm',
+      'content-type': 'application/octet-stream',
+      ttl: String(message.options.ttl),
+      urgency: message.options.urgency,
+    },
+    body: await encryptNotification(subscription, new TextEncoder().encode(message.data)),
+  };
 }
 
 export async function sendWebPush(
@@ -298,7 +413,7 @@ export async function sendAnnouncementPush(
   }: { parishId: string; parishName: string; announcement: { id: string; title?: unknown; body?: unknown } },
   dependencies: PushDependencies = {}
 ) {
-  const subscriptions = await listParishPushSubscriptions(env, parishId);
+  const subscriptions = await listParishPushSubscriptions(env, parishId, { topic: 'updates' });
   return deliverPushNotifications(
     env,
     subscriptions,
@@ -318,19 +433,43 @@ export async function sendTeachingPush(
     parishId,
     parishName,
     teaching,
-  }: { parishId: string; parishName: string; teaching: { id: string; title?: unknown; body?: unknown } },
+  }: {
+    parishId: string;
+    parishName: string;
+    teaching: { id: string; title?: unknown; body?: unknown; audioUrl?: string };
+  },
   dependencies: PushDependencies = {}
 ) {
-  const subscriptions = await listParishPushSubscriptions(env, parishId);
+  const subscriptions = await listParishPushSubscriptions(env, parishId, {
+    topic: teaching.audioUrl ? 'audio' : 'updates',
+  });
   return deliverPushNotifications(
     env,
     subscriptions,
     {
       title: `New teaching from ${String(parishName || 'your parish').trim()}`,
-      body: notificationExcerpt(teaching.title || teaching.body) || 'New teaching is available.',
+      body: teaching.audioUrl
+        ? 'A new recording is available in My AGAPAY.'
+        : notificationExcerpt(teaching.title || teaching.body) || 'New teaching is available.',
       url: '/myagapay/teaching',
       tag: `teaching-${teaching.id}`,
     },
+    dependencies
+  );
+}
+
+export async function sendParishFeedPush(
+  env: PushEnv,
+  parishId: string,
+  topic: 'calendar' | 'media',
+  notification: PushNotification,
+  dependencies: PushDependencies = {}
+) {
+  if (!pushConfigured(env)) return { attempted: 0, sent: 0, expired: 0, failed: 0 };
+  return deliverPushNotifications(
+    env,
+    await listParishPushSubscriptions(env, parishId, { topic }),
+    notification,
     dependencies
   );
 }
@@ -534,7 +673,10 @@ export async function handleDonorPush(request: Request, env: PushEnv, action = '
         donorId,
         subscription: (await request.json().catch(() => ({}))) as PushInput,
       });
-      return privateJson({ ok: true, endpoint: subscription.endpoint }, { status: 201 });
+      return privateJson(
+        { ok: true, endpoint: subscription.endpoint, preferences: subscription.preferences },
+        { status: 201 }
+      );
     } catch (error) {
       return privateJson({ error: (error as Error).message || 'Invalid push subscription.' }, { status: 422 });
     }

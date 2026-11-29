@@ -19,6 +19,7 @@
     "parish_milestones",
     "parish_recovery_jobs",
     "parish_portability_jobs",
+    "parish_push_feeds",
     "daily_pastoral_care_digest",
     "scheduled_accounting_recurring",
     "nonprofit_pricing_threshold_alerts",

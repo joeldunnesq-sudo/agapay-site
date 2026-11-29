@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createECDH } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
@@ -7,16 +8,20 @@ import {
   deliverPushNotifications,
   listGroupPushSubscriptions,
   listParishPushSubscriptions,
+  savePushSubscription,
   sendExchangeListingPush,
   sendSignupPublishedPush,
   sendTeachingPush,
+  sendWebPush,
 } from '../src/lib/push-notifications.js';
+import { parishCalendarChanged } from '../src/operations/parish-push-feeds.js';
 import { readWorkerCompositionSource } from './lib/worker-composition-source.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sqlite = new DatabaseSync(':memory:');
 sqlite.exec(`
   CREATE TABLE platform_users (id TEXT PRIMARY KEY, email TEXT NOT NULL, status TEXT NOT NULL);
+  CREATE TABLE donors (email TEXT PRIMARY KEY, default_parish_id TEXT NOT NULL);
   CREATE TABLE directory_people (id TEXT PRIMARY KEY, active INTEGER NOT NULL DEFAULT 1);
   CREATE TABLE directory_person_links (
     id TEXT PRIMARY KEY, person_id TEXT NOT NULL, link_type TEXT NOT NULL,
@@ -32,6 +37,7 @@ sqlite.exec(`
   );
 `);
 sqlite.exec(readFileSync(path.join(root, 'migrations', '0069_push_subscriptions.sql'), 'utf8'));
+sqlite.exec(readFileSync(path.join(root, 'migrations', '0139_myagapay_push_preferences.sql'), 'utf8'));
 
 const db = {
   prepare(sql) {
@@ -92,6 +98,7 @@ sqlite
 
 for (const [index, [, , email]] of people.entries()) {
   const parishId = email === 'other@example.test' ? 'parish-two' : 'parish-one';
+  sqlite.prepare('INSERT INTO donors VALUES (?, ?)').run(email, parishId);
   sqlite
     .prepare(
       `
@@ -110,7 +117,73 @@ assert.equal(
 );
 assert.ok(parishSubscriptions.every((row) => row.parish_id === 'parish-one'));
 
+const subscription = {
+  endpoint: 'https://push.example.test/device',
+  keys: { p256dh: 'a'.repeat(65), auth: 'b'.repeat(22) },
+};
+const owner = { parishId: 'parish-one', donorId: 'author@example.test' };
+const prefs = { updates: false, calendar: true, media: false };
+assert.deepEqual(
+  (await savePushSubscription(env, { ...owner, subscription: { ...subscription, preferences: prefs } })).preferences,
+  prefs
+);
+assert.deepEqual((await savePushSubscription(env, { ...owner, subscription })).preferences, prefs);
+assert.equal((await listParishPushSubscriptions(env, 'parish-one', { topic: 'calendar' })).length, 1);
+sqlite.prepare('UPDATE donors SET default_parish_id = ? WHERE email = ?').run('parish-two', owner.donorId);
+assert.equal((await listParishPushSubscriptions(env, 'parish-one', { topic: 'calendar' })).length, 0);
+sqlite.prepare('UPDATE donors SET default_parish_id = ? WHERE email = ?').run('parish-one', owner.donorId);
+sqlite.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run(subscription.endpoint);
+
+const now = Date.parse('2026-11-29T18:00:00Z');
+const liturgy = { id: 'liturgy', title: 'Divine Liturgy', startsAt: '2026-12-06T15:00:00Z', location: 'Church' };
+const before = { source: 'calendar', through: Date.parse('2026-12-29T18:00:00Z'), entries: [liturgy] };
+assert.equal(parishCalendarChanged(null, before, now), false);
+assert.equal(parishCalendarChanged(before, { ...before, source: 'different-calendar' }, now), false);
+assert.equal(parishCalendarChanged(before, { ...before, entries: [{ ...liturgy, location: 'Chapel' }] }, now), true);
+assert.equal(parishCalendarChanged(before, { ...before, entries: [] }, now), true);
+assert.equal(parishCalendarChanged(before, { ...before, entries: [] }, Date.parse('2026-12-07T12:00Z')), false);
+assert.equal(
+  parishCalendarChanged(
+    before,
+    {
+      ...before,
+      through: Date.parse('2026-12-30T18:00:00Z'),
+      entries: [liturgy, { ...liturgy, startsAt: '2026-12-30T15:00:00Z' }],
+    },
+    now
+  ),
+  false
+);
+
 const teachingPayloads = [];
+const signingKey = createECDH('prime256v1');
+const encryptionKey = createECDH('prime256v1');
+const vapidPublicKey = signingKey.generateKeys().toString('base64url');
+const wireResult = await sendWebPush(
+  { VAPID_PUBLIC_KEY: vapidPublicKey, VAPID_PRIVATE_KEY: signingKey.getPrivateKey().toString('base64url') },
+  {
+    endpoint: 'https://fcm.googleapis.com/fcm/send/test',
+    p256dh: encryptionKey.generateKeys().toString('base64url'),
+    auth: Buffer.alloc(16, 1).toString('base64url'),
+  },
+  { title: 'Parish test', body: 'An example update', tag: 'test-update', url: '/myagapay/feed' },
+  {
+    fetchImpl: async (url, request) => {
+      const headers = new Headers(request.headers);
+      assert.equal(headers.get('content-encoding'), 'aes128gcm');
+      const auth = headers.get('authorization').match(/^vapid t=([^,]+), k=(.+)$/);
+      assert.ok(auth);
+      assert.equal(auth[2], vapidPublicKey);
+      const claims = JSON.parse(Buffer.from(auth[1].split('.')[1], 'base64url').toString());
+      assert.deepEqual(Object.keys(claims).sort(), ['aud', 'exp', 'sub']);
+      assert.equal(claims.aud, new URL(url).origin);
+      assert.ok(claims.exp > Math.floor(Date.now() / 1000));
+      return new Response(null, { status: 201 });
+    },
+  }
+);
+assert.equal(wireResult.status, 201);
+
 const teachingDependencies = {
   buildPayload: async ({ data }) => {
     teachingPayloads.push(JSON.parse(data));

@@ -297,6 +297,7 @@ export const serverTypeScriptSources = Object.freeze([
   'src/learn/stored-record-validation.ts',
   'src/learn/community-store.ts',
   'src/operations/parish-milestones.ts',
+  'src/operations/parish-push-feeds.ts',
   'src/directory/duplicates.ts',
   'src/directory/household-share-invitations.ts',
   'src/directory/child-publication.ts',

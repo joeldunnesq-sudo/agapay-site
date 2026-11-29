@@ -91,7 +91,13 @@ export interface ParishActions<TEnv, TExecutionContext> {
     subpath: string,
     context: TExecutionContext
   ): AwaitableResult;
-  handleParishVideo(request: Request, env: TEnv, resource: string, subpath: string): AwaitableResult;
+  handleParishVideo(
+    request: Request,
+    env: TEnv,
+    resource: string,
+    subpath: string,
+    ctx: TExecutionContext
+  ): AwaitableResult;
   handleSacramentsGoogleConnect(request: Request, env: TEnv, resource: string): AwaitableResult;
   handleSacramentsGoogleDisconnect(request: Request, env: TEnv, resource: string): AwaitableResult;
   handleSacramentsGoogleStatus(request: Request, env: TEnv, resource: string): AwaitableResult;
@@ -225,7 +231,7 @@ export async function routeParishRequest<TEnv extends Env, TExecutionContext>({
       return actions.handleParishTeaching(request, env, parishId, normalizedSubpath.replace(/^teaching\/?/, ''), ctx);
     }
     if (normalizedSubpath === 'video' || normalizedSubpath.startsWith('video/')) {
-      return actions.handleParishVideo(request, env, parishId, normalizedSubpath.replace(/^video\/?/, ''));
+      return actions.handleParishVideo(request, env, parishId, normalizedSubpath.replace(/^video\/?/, ''), ctx);
     }
     if (normalizedSubpath === 'blog') return actions.handleParishBlog(request, env, parishId);
     return actions.handleParishCommunications(request, env, parishId, subpath, ctx);

@@ -10,7 +10,14 @@ try {
   async function setup(options = {}) {
     const page = await browser.newPage({ viewport: { width: 393, height: 873 } });
     page.on('pageerror', (error) => errors.push(error.message));
-    await page.setContent(markup);
+    await page.setContent(
+      options.withPreferences
+        ? markup.replace(
+            '<p data-push-status>',
+            '<fieldset data-push-preferences hidden><input type="checkbox" data-push-preference="updates" checked /><input type="checkbox" data-push-preference="calendar" checked /><input type="checkbox" data-push-preference="media" checked /></fieldset><button data-push-save hidden>Save preferences</button><p data-push-status>'
+          )
+        : markup
+    );
     await page.evaluate((options) => {
       const state = (window.pushTest = {
         requests: [],
@@ -36,6 +43,7 @@ try {
         },
       };
       const registration = {
+        active: { state: 'activated' },
         pushManager: {
           getSubscription: async () => (state.existing ? subscription : null),
           subscribe: async (request) => {
@@ -45,10 +53,19 @@ try {
           },
         },
       };
+      const installing = {
+        active: null,
+        pushManager: {
+          getSubscription: async () => {
+            throw new Error('The service worker has not activated yet.');
+          },
+        },
+      };
       Object.defineProperty(navigator, 'serviceWorker', {
         configurable: true,
         value: {
-          getRegistration: async () => (options.readyFallback ? undefined : registration),
+          getRegistration: async () =>
+            options.installing ? installing : options.readyFallback ? undefined : registration,
           ready: Promise.resolve(registration),
         },
       });
@@ -85,7 +102,9 @@ try {
           return new Response(JSON.stringify({ error: 'Please retry push' }), { status: 503 });
         return new Response(
           JSON.stringify(
-            path.endsWith('/config') ? { configured: !options.unconfigured, publicKey: 'AQID-_8' } : { ok: true }
+            path.endsWith('/config')
+              ? { configured: !options.unconfigured, publicKey: 'AQID-_8' }
+              : { ok: true, preferences: state.requests.at(-1).body?.preferences || options.savedPreferences }
           ),
           { status: 200 }
         );
@@ -97,6 +116,24 @@ try {
     else await page.waitForFunction(() => document.querySelector('[data-push-status]').textContent !== '');
     return page;
   }
+  const preferences = await setup({
+    existing: true,
+    withPreferences: true,
+    savedPreferences: { updates: true, calendar: false, media: true },
+  });
+  assert.equal(await preferences.locator('[data-push-preference="calendar"]').isChecked(), false);
+  assert.equal(await preferences.locator('[data-push-preference="media"]').isChecked(), true);
+  await preferences.locator('[data-push-preference="calendar"]').check();
+  await preferences.locator('[data-push-preference="media"]').uncheck();
+  await preferences.locator('[data-push-save]').click();
+  await preferences.getByText('Notification preferences saved for this device.').waitFor();
+  assert.deepEqual(await preferences.evaluate(() => window.pushTest.requests.at(-1).body.preferences), {
+    updates: true,
+    calendar: true,
+    media: false,
+  });
+  assert.equal(await preferences.evaluate(() => window.pushTest.permissions), 0);
+  await preferences.close();
   for (const options of [
     { ios: true },
     { ipad: true },
@@ -107,6 +144,7 @@ try {
     { existing: true },
     { ios: true, standalone: true },
     { readyFallback: true },
+    { installing: true },
   ]) {
     const page = await setup(options);
     const state = await page.evaluate(() => ({

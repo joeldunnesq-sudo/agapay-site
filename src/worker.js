@@ -35,6 +35,7 @@ import { protectFileStorage } from './portability/storage.js';
 import { protectLegacyStorage } from './portability/legacy.js';
 import { sendNonprofitThresholdAlerts } from './lib/nonprofit-pricing.js';
 import { observeScheduledTask } from './operations/scheduled-task-observer.js';
+import { runParishPushFeeds } from './operations/parish-push-feeds.js';
 import { reconcileStripePaymentDeliveries, STRIPE_RECONCILIATION_CRON } from './operations/stripe-reconciliation.js';
 import { androidAssetLinks, appleAppSiteAssociation } from './handlers/mobile-app-associations.js';
 import { materializeMemorialAnniversaries } from './sacraments/memorial-followup.js';
@@ -341,6 +342,9 @@ var stdin_default = withRequestDiagnostics({
     if (event.cron === '*/5 * * * *') {
       ctx.waitUntil(observeScheduledTask('parish_recovery_jobs', runRecoveryJobs(env), env, event));
       ctx.waitUntil(observeScheduledTask('parish_portability_jobs', runPortabilityJobs(env), env, event));
+      ctx.waitUntil(
+        observeScheduledTask('parish_push_feeds', runParishPushFeeds(env, event.scheduledTime), env, event)
+      );
       return;
     }
     if (event.cron === '0 14 * * *')

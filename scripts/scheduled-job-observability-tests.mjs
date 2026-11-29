@@ -106,7 +106,7 @@ try {
   );
   const waits = javascriptCalls(scheduledBody, 'ctx.waitUntil');
   const observed = javascriptCalls(scheduledBody, 'observeScheduledTask');
-  assert.equal(waits.length, 19, 'the Worker must retain all 19 scheduled jobs');
+  assert.equal(waits.length, 20, 'the Worker must retain all 20 scheduled jobs');
   assert.equal(observed.length, waits.length);
   assert.ok(
     includesJavaScriptFragment(
@@ -136,6 +136,13 @@ try {
       scheduledBody,
       'observeScheduledTask("parish_recovery_jobs", runRecoveryJobs(env), env, event)'
     )
+  );
+  assert.ok(
+    includesJavaScriptFragment(
+      scheduledBody,
+      'observeScheduledTask("parish_push_feeds", runParishPushFeeds(env, event.scheduledTime), env, event)'
+    ),
+    'parish calendar and video checks must report their heartbeat and failures'
   );
   assert.ok(
     includesJavaScriptFragment(
