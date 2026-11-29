@@ -37,12 +37,21 @@ const campaignParish = (campaigns) => ({
 async function scenario(name, dashboardResponse, run, apiResponses) {
   const fixture = await openParishFixture(browser, dashboardResponse, apiResponses);
   try {
-    await fixture.open();
     const { page } = fixture;
+    const scripts = [];
+    page.on('request', (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path === '/parish/features/campaigns.js' || path === '/parish/features/campaigns/website-embed.js')
+        scripts.push(path);
+    });
+    await fixture.open();
     await page.waitForFunction(() => document.body.classList.contains('dashboard-ready'));
+    assert.deepEqual(scripts, [], 'Giving skips the Campaigns workspace');
     const planTools = page.getByRole('button', { name: 'Explore plan options' });
     if (await planTools.isVisible()) await planTools.click();
     await page.locator('#nav-campaigns').click();
+    await page.locator('#tab-campaigns.active').waitFor();
+    assert.equal(scripts.length, 2);
     await run(page);
     fixture.assertClean();
     console.log(`PASS - ${name}`);
