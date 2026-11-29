@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import {
   createMinistryCommerceItem,
+  handleDonorEvents,
   listMinistryCommerceItems,
   loadPublishedCommerceCalendarEvents,
   loadDonorEventProducts,
@@ -35,7 +36,7 @@ sqlite.exec(`
 `);
 sqlite.exec(`
   INSERT INTO registrations (reference, parish_id, data, updated_at, received_at)
-  VALUES ('reg_parish_1', 'parish_1', '${JSON.stringify({ subscriptionTier: "parish", bookstoreEnabled: true }).replace(/'/g, "''")}', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+  VALUES ('reg_parish_1', 'parish_1', '${JSON.stringify({ subscriptionTier: "parish", bookstoreEnabled: true, stripeAccountId: "acct_fixture" }).replace(/'/g, "''")}', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
 `);
 
 function statement(sql) {
@@ -273,3 +274,46 @@ const mealsCalendar = await loadPublishedCommerceCalendarEvents(env, "parish_1",
 assert.ok(mealsCalendar.length && mealsCalendar.every(event => event.commerceKind === "meal"), "the Events feature switch should not hide published Meals");
 
 console.log("PASS - published parish and ministry commerce listings surface in the calendar with visibility, status, feature, time, attribution, and checkout-link controls");
+
+const guestEnv = {
+  ...env,
+  AGAPAY_RATE_LIMITER: {
+    idFromName: (name) => name,
+    get: () => ({ fetch: async () => Response.json({ attempts: 1 }) })
+  }
+};
+const publicEventsUrl = 'https://agapay.test/api/public/events/parish_1';
+function guestRequest(variantId, items) {
+  const url = new URL(publicEventsUrl);
+  if (variantId) url.searchParams.set('item', variantId);
+  return handleDonorEvents(
+    new Request(url, items ? { method: 'POST', body: JSON.stringify({ items }) } : undefined),
+    guestEnv,
+    'parish_1'
+  );
+}
+
+const scoped = await guestRequest(ministryCreated.variantId);
+assert.equal(scoped.status, 200);
+assert.deepEqual((await scoped.json()).items.map(({ variantId }) => variantId), [ministryCreated.variantId]);
+assert.ok((await (await guestRequest('')).json()).items.length > 1);
+assert.deepEqual((await (await guestRequest('v3')).json()).items, [], 'A bookstore variant is outside the public Events catalog');
+
+for (const cart of [
+  [{ variantId: 'v1', quantity: 1 }],
+  [{ variantId: ministryCreated.variantId, quantity: 1 }, { variantId: ministryCreated.variantId, quantity: 1 }]
+]) {
+  const response = await guestRequest(ministryCreated.variantId, cart);
+  assert.equal(response.status, 422);
+  assert.match((await response.json()).error, /listing in your payment link/);
+}
+
+await db.prepare('UPDATE commerce_products SET status = ? WHERE id = ?').bind('archived', ministryCreated.id).run();
+assert.deepEqual((await (await guestRequest(ministryCreated.variantId)).json()).items, []);
+assert.deepEqual((await listMinistryCommerceItems(env, 'parish_1', 'ministry_young_adults', false)).items, []);
+assert.equal((await listMinistryCommerceItems(env, 'parish_1', 'ministry_young_adults')).items[0].status, 'archived');
+const archived = await guestRequest(ministryCreated.variantId, [{ variantId: ministryCreated.variantId, quantity: 1 }]);
+assert.equal(archived.status, 422);
+assert.match((await archived.json()).error, /no longer available/);
+assert.deepEqual((await (await guestRequest('draft_calendar_variant')).json()).items, []);
+console.log('PASS - guest QR checkout is listing-scoped and archived or draft listings stay out of guest checkout');

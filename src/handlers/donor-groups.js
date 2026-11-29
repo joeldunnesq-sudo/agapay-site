@@ -473,7 +473,9 @@ async function handleDonorGroups(request, env, ctx = null) {
     if (parts.length === 2 && parts[1] === 'commerce' && request.method === 'GET') {
       await requireActiveMinistryMember(env, context, parts[0]);
       try {
-        return privateJson(await listMinistryCommerceItems(env, context.parishId, parts[0]));
+        const canManage = await isActiveMinistryLeader(env, { ...context, ministryId: parts[0] });
+        const commerce = await listMinistryCommerceItems(env, context.parishId, parts[0], canManage);
+        return privateJson({ ...commerce, canManage });
       } catch (error) {
         throw new GroupMessageAccessError(error.message, error.status || 400);
       }

@@ -103,6 +103,52 @@ interface AccountingCommerceOverview {
   unposted?: number;
   exceptions?: number;
 }
+interface AccountingCommerceChoice {
+  id: string;
+  label: string;
+  selectable: boolean;
+}
+interface AccountingCommercePosting {
+  id: string;
+  sourceType: string;
+  orderId: string;
+  orderNumber: string;
+  channel: string;
+  occurredAt: string;
+  status: string;
+  exceptionMessage: string;
+  journalEntryNumber: string;
+  grossMerchandiseAmount: number;
+  discountAmount?: number;
+  shippingAmount?: number;
+  tipOrDonationAmount?: number;
+  salesTaxAmount: number;
+  feeAmount: number;
+  refundAmount: number;
+  items: {
+    id: string;
+    name: string;
+    kind: string;
+    ministryName: string;
+    fundId: string;
+    revenueAccountId: string;
+    amount: number;
+    tax: number;
+    version: number;
+  }[];
+  proposal: {
+    hash: string;
+    lines: { accountId: string; fundId: string; debitAmount?: number; creditAmount?: number }[];
+  } | null;
+}
+interface AccountingCommercePage {
+  entries: AccountingCommercePosting[];
+  accounts: AccountingCommerceChoice[];
+  funds: AccountingCommerceChoice[];
+  canMap: boolean;
+  canReview: boolean;
+  nextOffset: number | null;
+}
 interface AccountingConnectedOverview extends AccountingGiveOverview, AccountingCommerceOverview {}
 interface AccountingIntegrationSettings {
   version?: number;

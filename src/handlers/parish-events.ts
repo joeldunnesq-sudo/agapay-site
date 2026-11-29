@@ -133,7 +133,8 @@ export async function loadPublishedCommerceCalendarEvents(
 export async function loadDonorEventProducts(
   env: EventEnvironment,
   parishId: string,
-  availability: { mealsEnabled?: boolean; eventsEnabled?: boolean } = {}
+  availability: { mealsEnabled?: boolean; eventsEnabled?: boolean } = {},
+  variantId = ''
 ) {
   if (!d1(env)) return [];
   const rows = await d1All<EventSqlRow>(
@@ -158,10 +159,12 @@ export async function loadDonorEventProducts(
       GROUP BY i.variant_id
     ) sales ON sales.variant_id = v.id
     WHERE p.parish_id = ? AND p.commerce_module = 'events' AND p.status = 'active'
+      ${variantId ? 'AND v.id = ?' : ''}
     ORDER BY p.event_date ASC, p.name COLLATE NOCASE
   `,
     parishId,
-    parishId
+    parishId,
+    ...(variantId ? [variantId] : [])
   );
   return rows
     .map(normalizeEventProduct)

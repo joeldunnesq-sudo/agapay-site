@@ -30,6 +30,7 @@ import sql27 from '../../../accounting-migrations/0028_asset_opening_corrections
 import sql28 from '../../../accounting-migrations/0029_reporting_dimensions.sql';
 import sql29 from '../../../accounting-migrations/0030_council_report_packages.sql';
 import sql30 from '../../../accounting-migrations/0031_onboarding_reviews.sql';
+import sql31 from '../../../accounting-migrations/0032_commerce_listing_attribution.sql';
 const provisioningMigrations = [
   {
     name: '0001_accounting_database_foundation.sql',
@@ -185,6 +186,11 @@ const provisioningMigrations = [
     name: '0031_onboarding_reviews.sql',
     sha256: 'c25fbfd69b601a17fff22aade376a57e015dd58aec83dee19c909d2e11787a61',
     sql: sql30,
+  },
+  {
+    name: '0032_commerce_listing_attribution.sql',
+    sha256: '65516d0234915685c6358cb37c4cfdf714101193681a77b4f433aa1a84b78295',
+    sql: sql31,
   },
 ];
 export { provisioningMigrations };

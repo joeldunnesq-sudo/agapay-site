@@ -91,7 +91,7 @@ async function loadPublishedCommerceCalendarEvents(env, parishId, registration =
     ];
   });
 }
-async function loadDonorEventProducts(env, parishId, availability = {}) {
+async function loadDonorEventProducts(env, parishId, availability = {}, variantId = '') {
   if (!d1(env)) return [];
   const rows = await d1All(
     env,
@@ -115,10 +115,12 @@ async function loadDonorEventProducts(env, parishId, availability = {}) {
       GROUP BY i.variant_id
     ) sales ON sales.variant_id = v.id
     WHERE p.parish_id = ? AND p.commerce_module = 'events' AND p.status = 'active'
+      ${variantId ? 'AND v.id = ?' : ''}
     ORDER BY p.event_date ASC, p.name COLLATE NOCASE
   `,
     parishId,
-    parishId
+    parishId,
+    ...(variantId ? [variantId] : [])
   );
   return rows
     .map(normalizeEventProduct)

@@ -80,6 +80,7 @@ interface ParishBookstoreTrend {
 }
 interface ParishCommerceOffering {
   id: string;
+  variantId?: string;
   name: string;
   description?: string;
   ministryName?: string;

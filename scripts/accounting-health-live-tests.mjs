@@ -28,6 +28,7 @@ async function run({
   override = () => undefined,
   allowRecovery = false,
   requireAttachments = false,
+  verifyCommerce = false,
 } = {}) {
   const requests = [];
   const evidence = await runAccountingHealth({
@@ -35,6 +36,7 @@ async function run({
     now,
     allowRecovery,
     requireAttachments,
+    verifyCommerce,
     fetchImpl: async (url, options) => {
       const parsed = new URL(url);
       assert.equal(parsed.origin, 'https://agapay.app');
@@ -70,7 +72,14 @@ async function run({
           transactions: [],
         };
       else if (path.endsWith('/payables/bills')) payload = { ok: true, bills: [] };
-      else if (path.endsWith('/profiles'))
+      else if (path.endsWith('/accounting/commerce/postings')) {
+        assert.equal(parsed.search, '?channel=events&status=all');
+        assert.equal(options.headers['X-AGAPAY-Accounting-Token'], 'private-staff-token');
+        payload = { entries: [], accounts: [], funds: [] };
+      } else if (path.endsWith('/events')) {
+        assert.equal(options.headers.authorization, 'Bearer private-parish-token');
+        payload = { offeringKind: parsed.searchParams.get('offeringKind'), items: [] };
+      } else if (path.endsWith('/profiles'))
         payload = { accounting: { ready: true }, profiles: [{ id: env.TEST_LUBBOCK_STAFF_PROFILE_ID }] };
       else if (path.endsWith('/verify'))
         payload = { ok: true, profile: { id: env.TEST_LUBBOCK_STAFF_PROFILE_ID }, token: 'private-staff-token' };
@@ -111,6 +120,10 @@ assert.equal(
   false,
   'Never query a fabricated bill or create one for a health check.'
 );
+const commerceHealth = await run({ verifyCommerce: true });
+assert.equal(commerceHealth.evidence.status, 'passed');
+for (const name of ['accounting-commerce', 'commerce-meal-listings', 'commerce-event-listings'])
+  assert.equal(commerceHealth.evidence.checks.find((check) => check.name === name)?.passed, true);
 
 // Check the production handler contracts, not just a permissive fetch fixture.
 const ledgerSource = await readFile(new URL('../src/handlers/accounting-ledger.js', import.meta.url), 'utf8');

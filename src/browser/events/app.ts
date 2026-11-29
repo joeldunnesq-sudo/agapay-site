@@ -8,6 +8,9 @@ const parishId = decodeURIComponent(
       ? eventsPathSegments[0]
       : ''
 );
+const params = new URLSearchParams(location.search);
+const listingId = params.get('item') || '';
+const eventsApiUrl = `/api/public/events/${encodeURIComponent(parishId)}${listingId ? `?item=${encodeURIComponent(listingId)}` : ''}`;
 let items: EventCatalogItem[] = [];
 let cart: EventCartRow[] = [];
 
@@ -35,8 +38,10 @@ function formatEventDate(value: string | undefined) {
   return parsed.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
-function itemAvailable(item: EventCatalogItem) {
-  return item.trackInventory === false || Number(item.stockQuantity || 0) > 0;
+function itemAvailability(item: EventCatalogItem) {
+  if (item.salesCloseAt && Date.now() >= Date.parse(item.salesCloseAt)) return 'Sales closed';
+  if (item.trackInventory !== false && Number(item.stockQuantity || 0) <= 0) return 'Sold out';
+  return 'Available';
 }
 
 function cartQuantityFor(variantId: string) {
@@ -44,6 +49,7 @@ function cartQuantityFor(variantId: string) {
 }
 
 function effectiveCap(item: EventCatalogItem) {
+  if (itemAvailability(item) !== 'Available') return 0;
   const perOrder = Number(item.maxQuantityPerOrder || 0) > 0 ? Number(item.maxQuantityPerOrder) : Infinity;
   const stock = item.trackInventory === false ? Infinity : Number(item.stockQuantity || 0);
   return Math.min(perOrder, stock, 50);
@@ -51,7 +57,7 @@ function effectiveCap(item: EventCatalogItem) {
 
 function eventCard(item: EventCatalogItem) {
   const quantity = cartQuantityFor(item.variantId);
-  const available = itemAvailable(item);
+  const availability = itemAvailability(item);
   const cap = effectiveCap(item);
   const meta = [];
   if (item.eventDate)
@@ -66,11 +72,11 @@ function eventCard(item: EventCatalogItem) {
     <strong>${escapeHtml(item.name)}${item.variantName ? ` — ${escapeHtml(item.variantName)}` : ''}</strong>
     <div class="event-meta">${meta.join('')}</div>
     ${item.description ? `<p class="event-details">${escapeHtml(item.description)}</p>` : ''}
-    <span class="product-foot"><b>${money(item.priceCents)}</b><span class="availability${available ? '' : ' out'}">${available ? 'Available' : 'Sold out'}</span></span>
+    <span class="product-foot"><b>${money(item.priceCents)}</b><span class="availability${cap > 0 ? '' : ' out'}">${availability}</span></span>
     <div class="event-qty">
       <button type="button" onclick="changeItemQuantity('${item.variantId}',-1)" ${quantity <= 0 ? 'disabled' : ''} aria-label="Remove one">−</button>
       <span>${quantity}</span>
-      <button type="button" onclick="changeItemQuantity('${item.variantId}',1)" ${!available || quantity >= cap ? 'disabled' : ''} aria-label="Add one">+</button>
+      <button type="button" onclick="changeItemQuantity('${item.variantId}',1)" ${quantity >= cap ? 'disabled' : ''} aria-label="Add one">+</button>
       ${item.maxQuantityPerOrder > 0 ? `<span class="event-cap">Limit ${item.maxQuantityPerOrder}/order</span>` : ''}
     </div>
   </div>`;
@@ -81,8 +87,9 @@ function renderItems() {
   (document.getElementById('catalogCount') as HTMLElement).textContent =
     `${items.length} item${items.length === 1 ? '' : 's'}`;
   if (!items.length) {
-    root.innerHTML =
-      '<div class="empty-products"><h3>Nothing available right now</h3><p>Check back soon, or ask your parish about upcoming meals and fundraisers.</p></div>';
+    root.innerHTML = listingId
+      ? '<div class="empty-products"><h3>This listing is unavailable.</h3><p>Contact the parish if you have questions about this payment link.</p></div>'
+      : '<div class="empty-products"><h3>Nothing available right now</h3><p>Check back soon, or ask your parish about upcoming meals and fundraisers.</p></div>';
     return;
   }
   root.innerHTML = items.map(eventCard).join('');
@@ -137,45 +144,22 @@ function removeItem(variantId: string) {
 }
 
 async function loadStore() {
-  const params = new URLSearchParams(location.search);
   if (params.get('order_success'))
     status('Thank you. Your payment was received, and your receipt is on its way.', 'success');
   else if (params.get('order_canceled')) status('Checkout was canceled. Your basket has not been charged.');
-  const highlightVariantId = params.get('item') || '';
   try {
-    const response = await fetch(`/api/public/events/${encodeURIComponent(parishId)}`);
+    const response = await fetch(eventsApiUrl);
     const data = (await response.json().catch(() => ({}))) as EventsPayload;
     if (!response.ok) throw new Error(data.error || "Unable to load this parish's events.");
-    if (!data.available) throw new Error("Meals & Events isn't currently available for this parish.");
     items = Array.isArray(data.items) ? data.items : [];
+    if (listingId) items = items.filter((item) => item.variantId === listingId);
+    else if (!data.available) throw new Error("Meals & Events isn't currently available for this parish.");
     const parishName = data.parish?.name || 'Parish';
     (document.getElementById('parishName') as HTMLElement).textContent = `${parishName} — Meals & Events`;
     document.title = `${parishName} Meals & Events | AGAPAY`;
     (document.getElementById('sellerDisclosure') as HTMLElement).textContent =
       data.sellerDisclosure || 'Your parish is the seller. Payment is processed securely by Stripe.';
     renderCart();
-    if (highlightVariantId) {
-      const target = items.find((item) => item.variantId === highlightVariantId);
-      if (!target) {
-        status("That item isn't available right now, but here's everything else on offer.", '');
-      } else if (!itemAvailable(target)) {
-        status(
-          `${target.name} is sold out. Check with your parish about other options, or browse what's still available below.`,
-          'error'
-        );
-      } else if (target.salesCloseAt && Date.now() > Date.parse(target.salesCloseAt)) {
-        status(`Sales for ${target.name} have closed. Here's everything else still available.`, 'error');
-      } else {
-        status(`You're ordering: ${target.name}.`, 'success');
-      }
-      requestAnimationFrame(() => {
-        const card = document.querySelector<HTMLElement>(`[data-variant-id="${CSS.escape(highlightVariantId)}"]`);
-        if (card) {
-          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          card.classList.add('event-highlight');
-        }
-      });
-    }
   } catch (error) {
     status((error as Error).message, 'error');
     (document.getElementById('products') as HTMLElement).innerHTML =
@@ -191,7 +175,7 @@ async function loadStore() {
   button.textContent = 'Preparing secure checkout…';
   status('');
   try {
-    const response = await fetch(`/api/public/events/${encodeURIComponent(parishId)}`, {
+    const response = await fetch(eventsApiUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
