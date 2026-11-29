@@ -333,12 +333,6 @@ async function runKoinoniaPodcastSearch(query, button = null) {
     if (button) button.disabled = false;
   }
 }
-async function searchKoinoniaPodcasts(event) {
-  event.preventDefault();
-  const query = document.getElementById('koinoniaPodcastQuery')?.value.trim() || '';
-  const button = event.currentTarget.querySelector('button[type="submit"]');
-  await runKoinoniaPodcastSearch(query, button);
-}
 async function importKoinoniaPodcastFeed(event) {
   event.preventDefault();
   const form = event.currentTarget;

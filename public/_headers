@@ -138,6 +138,9 @@
 /myagapay/library.css
   Cache-Control: public, max-age=31536000, immutable
 
+/myagapay/podcasts.css
+  Cache-Control: public, max-age=31536000, immutable
+
 /myagapay/app-header.css
   Cache-Control: public, max-age=31536000, immutable
 

@@ -645,7 +645,7 @@ try {
       audio.currentTime = 80;
     });
     await teachingPage.waitForFunction(() =>
-      document.querySelector('#koinoniaContinueList')?.textContent.includes('1:20')
+      document.querySelector('#koinoniaContinueList')?.textContent.includes('3:40 left')
     );
     await teachingPage.evaluate(() => window.toggleKoinoniaPodcastPlayerExpanded(true));
     await teachingPage.locator('#koinoniaPodcastActionsToggle').click();
@@ -669,7 +669,7 @@ try {
     await teachingPage.locator('#koinoniaPodcastAudio').evaluate((audio) => audio.pause());
     await teachingPage.reload();
     await teachingPage.waitForFunction(() =>
-      document.querySelector('#koinoniaContinueList')?.textContent.includes('1:20')
+      document.querySelector('#koinoniaContinueList')?.textContent.includes('3:40 left')
     );
     assert.ok((await teachingPage.locator('#koinoniaPodcastQueueList').innerText()).includes('Your queue is empty'));
     await teachingPage.locator('[data-audio-library-mode="podcasts"]').click();

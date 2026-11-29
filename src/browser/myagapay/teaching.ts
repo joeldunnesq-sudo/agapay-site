@@ -10,6 +10,7 @@ declare const renderKoinoniaPodcastDownloads: TeachingPresentation['renderKoinon
 declare const renderKoinoniaPodcastSubscriptions: TeachingPresentation['renderKoinoniaPodcastSubscriptions'];
 declare const renderKoinoniaPodcastLatest: TeachingPresentation['renderKoinoniaPodcastLatest'];
 declare const renderKoinoniaPodcastResults: TeachingPresentation['renderKoinoniaPodcastResults'];
+declare const searchKoinoniaPodcasts: TeachingPresentation['searchKoinoniaPodcasts'];
 declare const renderKoinoniaPodcastShow: TeachingPresentation['renderKoinoniaPodcastShow'];
 declare const renderKoinoniaPodcastQueue: TeachingPresentation['renderKoinoniaPodcastQueue'];
 declare const renderTeaching: TeachingPresentation['renderTeaching'];
@@ -376,13 +377,6 @@ async function runKoinoniaPodcastSearch(query: string, button: HTMLButtonElement
     if (requestId === koinoniaPodcastState.requestId) target.setAttribute('aria-busy', 'false');
     if (button) button.disabled = false;
   }
-}
-
-async function searchKoinoniaPodcasts(event: SubmitEvent) {
-  event.preventDefault();
-  const query = (document.getElementById('koinoniaPodcastQuery') as HTMLInputElement | null)?.value.trim() || '';
-  const button = (event.currentTarget as HTMLFormElement).querySelector<HTMLButtonElement>('button[type="submit"]');
-  await runKoinoniaPodcastSearch(query, button);
 }
 
 async function importKoinoniaPodcastFeed(event: SubmitEvent) {
@@ -1194,6 +1188,7 @@ export type TeachingWindowApi = {
 
 export type TeachingBindings = {
   koinoniaPodcastState: typeof koinoniaPodcastState;
+  runKoinoniaPodcastSearch: typeof runKoinoniaPodcastSearch;
   koinoniaIcon: typeof koinoniaIcon;
   loadKoinoniaPodcastDownloads: typeof loadKoinoniaPodcastDownloads;
   koinoniaPodcastIsSubscribed: typeof koinoniaPodcastIsSubscribed;

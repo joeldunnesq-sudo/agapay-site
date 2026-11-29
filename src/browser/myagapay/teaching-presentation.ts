@@ -1,6 +1,7 @@
 import type { TeachingDownload } from './teaching-contracts.js';
 import type { TeachingBindings } from './teaching.js';
 declare const koinoniaPodcastState: TeachingBindings['koinoniaPodcastState'];
+declare const runKoinoniaPodcastSearch: TeachingBindings['runKoinoniaPodcastSearch'];
 declare const koinoniaIcon: TeachingBindings['koinoniaIcon'];
 declare const loadKoinoniaPodcastDownloads: TeachingBindings['loadKoinoniaPodcastDownloads'];
 declare const koinoniaPodcastIsSubscribed: TeachingBindings['koinoniaPodcastIsSubscribed'];
@@ -158,6 +159,13 @@ function renderKoinoniaPodcastLatest() {
     .join('');
 }
 
+async function searchKoinoniaPodcasts(event: SubmitEvent) {
+  event.preventDefault();
+  const query = (document.getElementById('koinoniaPodcastQuery') as HTMLInputElement | null)?.value.trim() || '';
+  const button = (event.currentTarget as HTMLFormElement).querySelector<HTMLButtonElement>('button[type="submit"]');
+  await runKoinoniaPodcastSearch(query, button);
+}
+
 function renderKoinoniaPodcastResults() {
   const target = document.getElementById('koinoniaPodcastResults');
   if (!target) return;
@@ -285,6 +293,7 @@ export type TeachingPresentation = {
   renderKoinoniaPodcastSubscriptions: typeof renderKoinoniaPodcastSubscriptions;
   renderKoinoniaPodcastLatest: typeof renderKoinoniaPodcastLatest;
   renderKoinoniaPodcastResults: typeof renderKoinoniaPodcastResults;
+  searchKoinoniaPodcasts: typeof searchKoinoniaPodcasts;
   renderKoinoniaPodcastShow: typeof renderKoinoniaPodcastShow;
   renderKoinoniaPodcastQueue: typeof renderKoinoniaPodcastQueue;
   teachingEscape: typeof teachingEscape;

@@ -137,6 +137,12 @@ function renderKoinoniaPodcastLatest() {
     )
     .join('');
 }
+async function searchKoinoniaPodcasts(event) {
+  event.preventDefault();
+  const query = document.getElementById('koinoniaPodcastQuery')?.value.trim() || '';
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  await runKoinoniaPodcastSearch(query, button);
+}
 function renderKoinoniaPodcastResults() {
   const target = document.getElementById('koinoniaPodcastResults');
   if (!target) return;
