@@ -257,7 +257,8 @@ try {
     await setup.getByRole('heading', { name: /hasn’t set up Bookstore checkout yet/ }).waitFor();
     await setup.getByRole('img', { name: /Christ Pantocrator icon/ }).waitFor();
     await page.waitForFunction(() => document.querySelector('.feature-availability-art img')?.naturalWidth > 0);
-    assert.equal(await setup.getByRole('button', { name: 'Request this feature for my parish' }).isVisible(), true);
+    await setup.getByText('Ask your parish office to enable Bookstore checkout', { exact: false }).waitFor();
+    assert.equal(await setup.getByRole('button', { name: 'Request this feature for my parish' }).count(), 0);
     assert.equal(await page.getByRole('button', { name: 'Open shopping cart' }).isVisible(), false);
     assert.equal(await page.getByRole('button', { name: 'Change church bookstore' }).isVisible(), true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);

@@ -901,8 +901,7 @@ function renderBookstorePayload(payload = {}) {
         </div>
         <div class="feature-availability-copy">
           <h2 id="bookstoreSetupTitle">Your parish hasn’t set up Bookstore checkout yet</h2>
-          <p>If you’d like to pay for items from your phone at the parish bookstore, you can let AGAPAY know.</p>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="requestBookstoreFeature(this)">Request this feature for my parish</button>
+          <p>Ask your parish office to enable Bookstore checkout so you can pay for items with your phone.</p>
         </div>
       </section>
     `;
@@ -914,27 +913,6 @@ function renderBookstorePayload(payload = {}) {
       : '<div class="notice">No orders yet.</div>';
   }
   return payload;
-}
-async function requestBookstoreFeature(btn) {
-  const parishId = document.getElementById('bookstoreParishId')?.value || donorProfile()?.defaultParishId || '';
-  if (!parishId) return;
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = 'Sending...';
-  }
-  try {
-    const data = await donorApi('/api/donor/bookstore/request-feature', {
-      method: 'POST',
-      body: JSON.stringify({ parishId }),
-    });
-    if (btn) btn.textContent = data.alreadySent ? 'Already asked recently' : 'Request sent!';
-  } catch (err) {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = 'Request this feature for my parish';
-    }
-    setDonorStatus(err.message, 'error');
-  }
 }
 function bookstoreOrderRow(row) {
   const statusLabel = BOOKSTORE_STATUS_LABELS[row.status] || row.status;
