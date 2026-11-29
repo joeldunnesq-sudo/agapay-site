@@ -87,9 +87,8 @@
         href: '/myagapay/library',
         label: 'Parish Library',
         mobileLabel: 'Library',
-        short: 'Documents and links from your church',
+        short: 'Prayer, reading, and parish resources',
         icon: icons.library,
-        parishFeature: 'libraryEnabled',
       },
       {
         id: 'history',
@@ -241,7 +240,7 @@
     }
     function mobileProducts() {
       return products().filter((item) =>
-        ['parish-life', 'giving', 'bookstore', 'directory', 'account'].includes(item.id)
+        ['parish-life', 'giving', 'bookstore', 'directory', 'library'].includes(item.id)
       );
     }
     function hamburgerProducts() {
@@ -650,7 +649,7 @@
         .map((item) => {
           const current =
             item.id === active ||
-            (item.id === 'parish-life' && ['commemorations', 'library'].includes(active) && !isDesktopSideNav) ||
+            (item.id === 'parish-life' && active === 'commemorations' && !isDesktopSideNav) ||
             (item.id === 'giving' && active === 'history');
           const activeClass = current ? (isLearnNav ? 'is-active' : 'active') : '';
           if (item.deferUntilCapabilitiesLoaded && !capabilitiesLoaded) {
@@ -827,10 +826,6 @@
         !parishCapabilities.exchangeEnabled
       ) {
         window.location.replace('/myagapay/parish-life');
-        return;
-      }
-      if (authoritative && activeProduct() === 'library' && !parishCapabilities.libraryEnabled) {
-        window.location.replace('/myagapay/dashboard');
         return;
       }
       if (

@@ -300,7 +300,7 @@ assert.ok(myAgapayShell.includes('parishFeature: "directoryEnabled"'), "shared M
 assert.ok(includesJavaScriptFragment(worker,"sacramentsEnabled: true") && includesJavaScriptFragment(worker,"ordinary_member_access_enabled = 1"), "the full St. Fiacre demo reseed should keep Sacraments and Directory visible to donors");
 assert.ok(donorHandler.includes("handleDonorMinistryServiceInterest") && includesJavaScriptFragment(worker,'/api/donor/ministry-service-interest'), "Koinonia should persist donor service interest through an authenticated endpoint");
 assert.ok(parishDashboardApp.includes("ministry-service") && parishDashboardApp.includes("ready to serve"), "the parish dashboard should notify leaders about donor service interest");
-assert.match(myAgapayShell, /\["parish-life", "giving", "bookstore", "directory", "account"\]/, "The five app tabs should keep the same order");
+assert.match(myAgapayShell, /\["parish-life", "giving", "bookstore", "directory", "library"\]/, "Parish Library should be the fifth app tab");
 assert.ok(!myAgapayShell.includes('myagapay-tab-disabled'), "All five bottom tabs should open their feature pages");
 assert.ok(myAgapayShell.includes('fetch("/api/donor/dashboard?view=context"'), "shared My AGAPAY shell should load the donor home parish capabilities");
 assert.ok(includesJavaScriptFragment(siteChrome, "/myagapay/login?next=%2Fmyagapay%2Flearn%2Fdashboard"), "the site account menu should send AGAPAY Learn sign-ins directly to the Learn Dashboard");

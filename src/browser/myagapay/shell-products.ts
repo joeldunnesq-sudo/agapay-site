@@ -45,9 +45,8 @@ export function shellProducts(parishLife: { label: string; short: string }) {
       href: '/myagapay/library',
       label: 'Parish Library',
       mobileLabel: 'Library',
-      short: 'Documents and links from your church',
+      short: 'Prayer, reading, and parish resources',
       icon: icons.library,
-      parishFeature: 'libraryEnabled',
     },
     {
       id: 'history',

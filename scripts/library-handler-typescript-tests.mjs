@@ -71,7 +71,7 @@ const saveRegistration = (r) =>
   db
     .prepare('INSERT OR REPLACE INTO registrations(reference, parish_id, updated_at, data) VALUES(?,?,?,?)')
     .run(r.reference, r.parishId, new Date().toISOString(), JSON.stringify(r));
-for (const parishId of ['a', 'b', 'free']) {
+for (const parishId of ['a', 'b', 'free', 'st-catherine-lubbock']) {
   const r = {
     reference: 'REG-' + parishId,
     parishId,
@@ -182,12 +182,18 @@ try {
   await donorRecord();
   assert.equal((await donor('', 'bad')).status, 401);
   assert.equal((await donor()).status, 200);
-  assert.equal((await (await donor()).json()).available, false);
+  const inactive = await (await donor()).json();
+  assert.equal(inactive.available, false);
+  assert.equal(inactive.starterResources.filter(({ resourceType }) => resourceType === 'public_pdf').length, 3);
+  assert.equal(inactive.starterResources.filter(({ id }) => id.startsWith('demo_library_st_fiacre_')).length, 3);
+  assert.equal(inactive.websiteResources, undefined);
   assert.equal((await admin('PATCH', 'settings', { enabled: true })).status, 200);
   response = await donor();
   const listing = await response.json();
   assert.equal(listing.available, true);
   assert.equal(listing.resources.length, 1);
+  assert.equal(listing.starterResources, undefined);
+  assert.equal(listing.guideResources.length, 3);
   assert.equal('object_key' in listing.resources[0], false);
   response = await donor(`${pdf.id}/file`);
   assert.equal(response.status, 200);
@@ -203,11 +209,23 @@ try {
   await donorRecord('a', { sessionExpiresAt: '2000-01-01' });
   assert.equal((await donor()).status, 401);
   await donorRecord('');
-  assert.equal((await donor()).status, 422);
+  assert.equal((await donor()).status, 200);
+  assert.equal((await donor(`${pdf.id}/file`)).status, 422);
   await donorRecord('missing');
   assert.equal((await donor()).status, 404);
   await donorRecord('free');
   assert.equal((await (await donor()).json()).available, false);
+  await donorRecord('st-catherine-lubbock');
+  const catherine = await (await donor()).json();
+  assert.deepEqual(
+    catherine.websiteResources.slice(0, 3).map(({ title }) => title),
+    ['A Brief Confession', 'Prosphora & Holy Water', 'Meal Prayers: Complete Collection']
+  );
+  assert.equal(catherine.websiteResources.length, 7);
+  assert.ok(catherine.websiteResources.every(({ resourceType }) => resourceType === 'public_pdf'));
+  const otherParishFile = await (await donor(`${pdf.id}/file`)).json();
+  assert.equal(otherParishFile.available, false);
+  assert.equal(otherParishFile.websiteResources, undefined);
   await donorRecord();
   assert.equal((await donor(`${pdf.id}/file`, token, { ...env, PARISH_LIBRARY_ASSETS: undefined })).status, 503);
   const object = stored.get(latestKey);

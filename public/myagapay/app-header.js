@@ -214,7 +214,6 @@
         'prayer-requests',
         'events',
         'giving/calendar',
-        'library',
       ].includes(key)
     ) {
       const back = document.createElement('a');
@@ -224,7 +223,6 @@
       back.setAttribute('data-parish-life-back', '');
       header.querySelector('.app-header-title-row').before(back);
     }
-    if (key === 'library') main.querySelector('.library-page-heading')?.classList.add('app-header-replaced');
     const actions = header.querySelector('.app-header-actions');
     const actionSelectors =
       key === 'bookstore'

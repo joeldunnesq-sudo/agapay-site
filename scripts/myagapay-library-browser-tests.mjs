@@ -48,7 +48,16 @@ try {
           json: {
             available: listingMode !== 'disabled',
             parish: { name: 'Fixture Parish' },
-            resources: listingMode === 'empty' ? [] : resources,
+            resources: ['empty', 'disabled'].includes(listingMode) ? [] : resources,
+            starterResources: [
+              {
+                id: 'demo_library_st_fiacre_liturgical_texts',
+                title: 'Orthodox Liturgical Texts & Resources',
+                category: 'prayer_worship',
+                url: 'https://saintjonah.org/services/',
+                resourceType: 'link',
+              },
+            ],
           },
         });
       }
@@ -110,6 +119,7 @@ try {
     assert.equal(await page.locator('#libraryGrid img').count(), 0);
     assert.equal(await page.locator('.library-card h2').first().textContent(), '<img src=x onerror=alert(1)>');
     assert.equal(await page.locator('.is-pinned').count(), 1);
+    assert.equal(await page.locator('.library-placeholder').count(), 0);
     assert.equal(
       await page.locator('a[href="https://example.test/welcome"]').getAttribute('rel'),
       'noopener noreferrer'
@@ -145,19 +155,23 @@ try {
     assert.equal(await page.locator('#libraryStatus').textContent(), 'Unable to load the Parish Library.');
     listingMode = 'empty';
     await page.evaluate(() => loadLibrary());
-    assert.match(await page.locator('#libraryGrid').textContent(), /Your parish library is ready/);
+    assert.match(await page.locator('#libraryGrid').textContent(), /Orthodox Liturgical Texts/);
+    assert.equal(await page.locator('.library-placeholder').count(), 1);
+    assert.equal(await page.locator('#libraryStarterNote').isVisible(), true);
     assert.equal(await page.locator('#libraryStatus').isHidden(), true);
     listingMode = 'unauthorized';
     await page.evaluate(() => loadLibrary());
     assert.equal(await page.evaluate(() => window.libraryTest.unauthorized), 2);
     assert.ok(requests.every((request) => request.headers.authorization === 'Bearer synthetic'));
     listingMode = 'disabled';
-    await Promise.all([page.waitForURL('**/myagapay/dashboard'), page.evaluate(() => loadLibrary())]);
+    await page.evaluate(() => loadLibrary());
+    assert.ok(page.url().endsWith('/myagapay/library'));
+    assert.equal(await page.locator('.library-placeholder').count(), 1);
     assert.deepEqual(errors, []);
     await page.close();
   }
   console.log(
-    'PASS - mobile/desktop Library search, filters, escaping, private PDF fetch/cleanup, failure/retry, expired sessions and unavailable-library redirect'
+    'PASS - mobile/desktop Library search, filters, escaping, private PDFs, failure handling, and labeled placeholders'
   );
 } finally {
   await browser.close();

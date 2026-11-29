@@ -248,7 +248,6 @@ interface WindowEventMap {
         'prayer-requests',
         'events',
         'giving/calendar',
-        'library',
       ].includes(key)
     ) {
       const back = document.createElement('a');
@@ -258,7 +257,6 @@ interface WindowEventMap {
       back.setAttribute('data-parish-life-back', '');
       header.querySelector<HTMLElement>('.app-header-title-row')!.before(back);
     }
-    if (key === 'library') main.querySelector('.library-page-heading')?.classList.add('app-header-replaced');
 
     const actions = header.querySelector<HTMLElement>('.app-header-actions')!;
     const actionSelectors =
