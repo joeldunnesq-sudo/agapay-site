@@ -64,7 +64,6 @@ const bookstoreGlobals = [
   'loadDonorBookstorePage',
   'openBookstoreScanner',
   'removeBookstoreCartItem',
-  'requestBookstoreFeature',
   'selectBookstoreParish',
   'setBookstoreCatalogCategory',
   'setBookstoreCatalogQuery',
