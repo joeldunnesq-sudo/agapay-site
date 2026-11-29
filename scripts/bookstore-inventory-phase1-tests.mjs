@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { normalizeBookstoreCartItems } from "../src/handlers/donor.js";
 import { completeCommerceOrderFromStripe } from "../src/handlers/parish-commerce.js";
+import { handleDonorBookstore } from "../src/handlers/donor-bookstore.js";
 
 const sqlite = new DatabaseSync(":memory:");
 sqlite.exec(`
@@ -76,6 +77,22 @@ const db = {
 };
 const env = { AGAPAY_DB: db };
 const now = "2026-07-31T15:10:00.000Z";
+
+for (const body of [{}, { itemsInHand: false }, { itemsInHand: 'true' }]) {
+  const request = new Request('https://example.test/api/public/bookstore/parish_1', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  const response = await handleDonorBookstore(request, {
+    ...env,
+    AGAPAY_RATE_LIMITER: {
+      idFromName: (key) => key,
+      get: () => ({ fetch: async () => Response.json({ attempts: 1 }) }),
+    },
+  }, 'parish_1');
+  assert.equal(response.status, 422);
+  assert.match((await response.json()).error, /Confirm you have all the items with you/);
+}
 
 sqlite.prepare(`
   INSERT INTO commerce_products
@@ -151,10 +168,8 @@ const completed = sqlite.prepare(`
 assert.ok(completed.every(order => order.payment_status === "paid"), "both captured payments remain completed");
 assert.equal(completed.filter(order => String(order.parish_notes || "").includes("Inventory attention:")).length, 1,
   "exactly one raced order should be flagged as oversold");
-assert.equal(completed.filter(order => order.fulfillment_status === "pending").length, 1,
-  "the oversold order should remain pending for treasurer attention");
-assert.equal(completed.filter(order => order.fulfillment_status === "ready").length, 1,
-  "the order that received the last unit should be ready normally");
+assert.ok(completed.every(order => order.fulfillment_status === "none"),
+  "a bookstore payment must never enter a fulfillment queue, even when inventory needs review");
 assert.equal(sqlite.prepare("SELECT COUNT(*) AS count FROM commerce_inventory_movements WHERE movement_type = 'sale'").get().count, 1,
   "the successful last-unit decrement should write exactly one sale movement");
 

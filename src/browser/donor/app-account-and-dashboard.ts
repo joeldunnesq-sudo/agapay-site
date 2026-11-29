@@ -529,7 +529,7 @@ async function loadGivingStatements() {
               <div style="font-weight:600;">${escapeHtml(s.parishName)}</div>
               <div class="form-help" style="margin:0;">${(s.totalCents! / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' })} · ${s.giftCount} gift${s.giftCount === 1 ? '' : 's'}</div>
             </div>
-            <button class="btn btn-ghost btn-sm" onclick="downloadGivingStatement('${s.id}', ${s.fiscalYear})">Download PDF</button>
+            <button class="btn btn-ghost btn-sm" type="button" onclick="downloadGivingStatement('${s.id}', ${s.fiscalYear})">Download PDF</button>
           </div>`
           )
           .join('')}
@@ -604,7 +604,7 @@ async function saveDonorSettings(event: Event) {
     setDonorProfile(data.donor);
     (document.getElementById('currentPassword') as HTMLInputElement | null)!.value = '';
     (document.getElementById('newPassword') as HTMLInputElement | null)!.value = '';
-    setDonorStatus('Donor settings saved.', 'success');
+    setDonorStatus('Account settings saved.', 'success');
     await loadDonorSettingsPage();
   } catch (err) {
     setDonorStatus((err as DonorAppError).message, 'error');

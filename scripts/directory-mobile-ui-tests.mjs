@@ -73,7 +73,7 @@ assert.match(page, /function setDirectoryView\(view = "directory"/);
 assert.match(page, /settings\.open = next === "family"/);
 assert.match(page, /body\[data-directory-view="family"\] \.member-directory \{ display:none; \}/);
 assert.match(page, /body\[data-directory-view="family"\] \.personal-settings\[open\] \{[\s\S]*?position:static;/);
-assert.match(accountPage, /id="directorySettingsCard">[\s\S]*href="\/myagapay\/directory\?view=household"/);
+assert.match(accountPage, /<a[^>]*id="directorySettingsCard"[^>]*href="\/myagapay\/directory\?view=household"/);
 assert.doesNotMatch(donorApp, /directorySettingsCard\.hidden/);
 assert.doesNotMatch(myAgapayShell, /activeProduct\(\) === "directory" && !parishCapabilities\.directoryEnabled/);
 assert.match(page, /id="directoryAvailability"[\s\S]*>Directory is unavailable</);

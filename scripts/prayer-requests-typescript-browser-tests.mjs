@@ -77,6 +77,7 @@ async function fixture(options = {}) {
               ? '{'
               : JSON.stringify({
                   requests: rows,
+                  privateOnly: scenario.privateOnly,
                   settings: { allowAnonymous: scenario.allowAnonymous, pastoralNotice: '<Pastoral notice>' },
                   error: 'List unavailable',
                 }),
@@ -283,6 +284,20 @@ try {
     closePrayerReport();
     prayerStatus('safe');
   });
+  await page.close();
+  page = await fixture({ privateOnly: true, empty: true });
+  await page.locator('#prayerPrivateNotice').waitFor();
+  assert.equal(await page.locator('.prayer-filter-bar').isVisible(), false);
+  await page.locator('.prayer-new-request').click();
+  assert.equal(await page.locator('#prayerCommunityOption').isVisible(), false);
+  assert.equal(await page.locator('input[value="clergy_only"]').isChecked(), true);
+  await page.locator('#prayerRequestBody').fill('Please pray for a family member.');
+  await page.locator('#prayerSubmitButton').click();
+  await page.waitForFunction(() => document.getElementById('prayerStatus').textContent.includes('sent to the parish'));
+  const visitorSubmission = await page.evaluate(() =>
+    window.calls.find((call) => call.url.endsWith('/prayer-requests') && call.options.method === 'POST')
+  );
+  assert.equal(JSON.parse(visitorSubmission.options.body).visibility, 'clergy_only');
   await page.close();
   for (const [options, expected] of [
     [{ empty: true }, 'No prayer requests in this view'],

@@ -20,6 +20,7 @@ interface MemberPrayerPayload {
   requests?: MemberPrayerRequest[];
   settings?: MemberPrayerSettings;
   approvalRequired?: boolean;
+  privateOnly?: boolean;
   prayed?: boolean;
   prayerCount?: number;
   error?: string;
@@ -28,6 +29,7 @@ interface MemberPrayerState {
   requests: MemberPrayerRequest[];
   settings: MemberPrayerSettings | null;
   mineOnly: boolean;
+  privateOnly: boolean;
   filter: string;
   reportRequestId: string;
 }
@@ -38,6 +40,7 @@ const prayerState: MemberPrayerState = {
   requests: [],
   settings: null,
   mineOnly: false,
+  privateOnly: false,
   filter: 'all',
   reportRequestId: '',
 };
@@ -88,7 +91,7 @@ function prayerDate(value: unknown) {
 }
 
 function prayerStatusLabel(request: MemberPrayerRequest) {
-  if (request.visibility === 'clergy_only' && !['archived', 'declined'].includes(request.status)) return 'Clergy only';
+  if (request.visibility === 'clergy_only' && request.status === 'active') return 'Clergy only';
   return (
     (
       {
@@ -154,10 +157,18 @@ async function loadPrayerRequests() {
     if (!payload) return;
     prayerState.requests = payload.requests || [];
     prayerState.settings = payload.settings || prayerState.settings;
+    prayerState.privateOnly = payload.privateOnly === true;
+    if (prayerState.privateOnly) prayerState.mineOnly = true;
+    const privateNotice = document.getElementById('prayerPrivateNotice');
+    if (privateNotice) privateNotice.hidden = !prayerState.privateOnly;
+    const filters = document.querySelector<HTMLElement>('.prayer-filter-bar');
+    if (filters) filters.hidden = prayerState.privateOnly;
+    const communityOption = document.getElementById('prayerCommunityOption');
+    if (communityOption) communityOption.hidden = prayerState.privateOnly;
     const notice = document.getElementById('prayerPastoralNotice');
     if (notice && prayerState.settings?.pastoralNotice) notice.textContent = prayerState.settings.pastoralNotice;
     const anonymous = document.getElementById('prayerAnonymousOption');
-    if (anonymous) anonymous.hidden = prayerState.settings?.allowAnonymous === false;
+    if (anonymous) anonymous.hidden = prayerState.privateOnly || prayerState.settings?.allowAnonymous === false;
     renderPrayerRequests();
     prayerStatus('');
   } catch (error) {
@@ -182,6 +193,7 @@ function toggleMyPrayerRequests(button?: HTMLElement) {
 function openPrayerComposer() {
   const dialog = document.getElementById('prayerComposerDialog') as HTMLDialogElement | null;
   if (!dialog) return;
+  if (prayerState.privateOnly) dialog.querySelector<HTMLInputElement>('input[value="clergy_only"]')!.checked = true;
   if (typeof dialog.showModal === 'function') dialog.showModal();
   else dialog.setAttribute('open', '');
   window.setTimeout(() => (document.getElementById('prayerRequestBody') as HTMLTextAreaElement | null)?.focus(), 50);
@@ -201,7 +213,9 @@ async function submitPrayerRequest(event: SubmitEvent) {
   if (!form.reportValidity()) return;
   const button = document.getElementById('prayerSubmitButton') as HTMLButtonElement | null;
   const body = (document.getElementById('prayerRequestBody') as HTMLTextAreaElement | null)?.value.trim() || '';
-  const visibility = form.elements.prayerVisibility?.value || 'parish_members';
+  const visibility = prayerState.privateOnly
+    ? 'clergy_only'
+    : form.elements.prayerVisibility?.value || 'parish_members';
   const anonymous = Boolean((document.getElementById('prayerAnonymous') as HTMLInputElement | null)?.checked);
   if (button) {
     button.disabled = true;

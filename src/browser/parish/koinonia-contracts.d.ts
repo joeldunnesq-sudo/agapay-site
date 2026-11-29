@@ -47,6 +47,7 @@ interface KoinoniaMinistriesState {
   people: unknown[];
 }
 interface ParishPrayerRequest {
+  submittedByPersonId?: string;
   id: string;
   status: string;
   visibility: string;

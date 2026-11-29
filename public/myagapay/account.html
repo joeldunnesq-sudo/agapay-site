@@ -11,31 +11,24 @@
   <script src="https://unpkg.com/htmx.org@1.9.12"></script>
   <link rel="stylesheet" href="/donor/style.css?v=0827b53392c46b76" />
   <link rel="stylesheet" href="/styles/consumer-passkeys.css?v=20260827automatic1" />
+  <link rel="stylesheet" href="/myagapay/account.css?v=deb00593ebb2a1b0" />
   <script src="/pwa-register.js?v=b41a4196ec973449" defer></script>
   <script src="/donor/session.js?v=c516cd6a6611e3be"></script>
   <script src="/myagapay-shell.js?v=cc175c8d4e172fad"></script>
   <script src="/donor/controllers/calendar.js?v=926b8dcf09dabf64" defer></script>
   <script src="/donor/controllers/history.js?v=5634795bbdf2fb25" defer></script>
   <script src="/donor/controllers/sacraments.js?v=0fcb331d33fa2cd0" defer></script>
-  <script src="/donor/app.js?v=d795495f0e75d7a7" defer></script>
+  <script src="/donor/app.js?v=e74635ff6bfc2af3" defer></script>
   <script src="/scripts/consumer-passkeys.js?v=562aab87fa49b2f2" defer></script>
   <link rel="stylesheet" href="/styles/numbers.css" />
   <link rel="manifest" href="/myagapay/manifest.webmanifest?v=c6e32ab2d6840dc9" />
   <link rel="apple-touch-icon" sizes="180x180" href="/images/app/apple-touch-icon-blue.png" />
-  <style>
-    .pledge-cadence-toggle{display:inline-grid;grid-template-columns:1fr 1fr;padding:3px;border:1px solid rgba(166,159,145,.4);border-radius:10px;background:#f7f2e8;gap:3px}
-    .pledge-cadence-toggle label{position:relative;cursor:pointer;margin:0}
-    .pledge-cadence-toggle input{position:absolute;opacity:0;pointer-events:none}
-    .pledge-cadence-toggle span{display:block;padding:8px 18px;border-radius:7px;color:var(--stone);font-size:.86rem;font-weight:700;text-align:center}
-    .pledge-cadence-toggle input:checked + span{background:var(--navy);color:#fff;box-shadow:0 2px 7px rgba(6,21,34,.18)}
-    .pledge-cadence-toggle input:focus-visible + span{outline:2px solid var(--gold);outline-offset:2px}
-  </style>
   <meta name="theme-color" content="#061522" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="My AGAPAY" />
-<link rel="stylesheet" href="/myagapay/app-header.css?v=2f573e0e6bb73c55" />
-<script src="/myagapay/app-header.js?v=437b023b1c51e1e5" defer></script>
+<link rel="stylesheet" href="/myagapay/app-header.css?v=df0056dcae9cddc3" />
+<script src="/myagapay/app-header.js?v=d89dd084fbd95a3c" defer></script>
 </head>
 <body class="donor-mobile-page donor-settings-page">
   <div class="app">
@@ -54,36 +47,30 @@
       <div class="sidebar-footer"><a class="sidebar-link" href="/" hx-boost="false"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg> AGAPAY home</a></div>
     </aside>
     <main class="content donor-mobile-content">
-      <div class="topbar"><div class="topbar-title">Account</div><div class="topbar-actions"><a class="btn btn-ghost btn-sm" href="/myagapay/dashboard">Dashboard</a></div></div>
-      <div class="page">
-        <div class="notice" id="donorStatus" style="display:none;margin-bottom:1rem;"></div>
-        <section class="hero settings-hero">
-          <div class="hero-grid">
-            <div>
-              <div class="eyebrow">Donor profile</div>
-              <h1>Account settings.</h1>
-              <p>Update your contact information, password, and the church connected to your AGAPAY giving.</p>
-            </div>
-            <div class="hero-mark"><img src="/mark.png" alt="" /></div>
-          </div>
-        </section>
-        <section class="card section-gap">
-          <div class="card-header">
-            <div class="card-title"><span class="card-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 21a7 7 0 0 1 14 0"/></svg></span> Account</div>
-            <span class="status-pill" id="settingsParishName">Choose a parish below</span>
-          </div>
-          <div class="card-body">
-            <form onsubmit="saveDonorSettings(event)">
+      <div class="page account-page">
+        <form id="accountSettingsForm" onsubmit="saveDonorSettings(event)">
+          <section class="account-panel" aria-labelledby="accountProfileTitle">
+            <div class="account-panel-body">
+              <h2 id="accountProfileTitle">Profile &amp; home parish</h2>
               <div class="form-grid">
-                <div class="form-group full"><label class="form-label" for="settingsName">Name</label><input class="form-input" id="settingsName" autocomplete="name" placeholder="Your name or household name" /></div>
-                <div class="form-group"><label class="form-label" for="settingsEmail">Email address</label><input class="form-input" id="settingsEmail" type="email" autocomplete="email" placeholder="you@example.com" /></div>
+                <div class="form-group"><label class="form-label" for="settingsName">Name</label><input class="form-input" id="settingsName" autocomplete="name" required /></div>
                 <div class="form-group"><label class="form-label" for="settingsPhone">Contact number</label><input class="form-input" id="settingsPhone" type="tel" autocomplete="tel" placeholder="(555) 555-5555" /></div>
                 <div class="form-group full">
-                  <label class="form-label" for="defaultParishId">My Parish</label>
-                  <input class="form-input parish-search" id="defaultParishSearch" placeholder="Search by parish, city, state, or jurisdiction" oninput="filterParishSelect('defaultParishSearch','defaultParishId')" />
-                  <select class="form-select" id="defaultParishId" data-placeholder="Choose the church I am giving to"><option value="">Choose the church I am giving to</option></select>
-                  <p class="form-help">Visiting family or attending another Orthodox church? Change this before giving so Quick Give points to the right parish.</p>
+                  <label class="form-label" for="defaultParishId">Home parish</label>
+                  <input class="form-input parish-search" type="search" id="defaultParishSearch" aria-label="Search for a parish" placeholder="Search by name, city, or state" oninput="filterParishSelect('defaultParishSearch','defaultParishId')" />
+                  <select class="form-select" id="defaultParishId" data-placeholder="Choose your home parish"><option value="">Choose your home parish</option></select>
+                  <p class="form-help">Your home parish determines what you see in My AGAPAY.</p>
                 </div>
+              </div>
+            </div>
+            <a class="account-link" id="directorySettingsCard" href="/myagapay/directory?view=household">
+              <span><strong>Manage household</strong><small>Family information and directory sharing</small></span><span aria-hidden="true">→</span>
+            </a>
+          </section>
+          <details class="account-panel">
+            <summary><span><strong>Mailing address</strong><small>For giving statements and parish records</small></span></summary>
+            <div class="account-panel-body">
+              <div class="form-grid">
                 <div class="form-group full"><label class="form-label" for="settingsAddressLine1">Street Address</label><input class="form-input" id="settingsAddressLine1" autocomplete="address-line1" placeholder="123 Main St" /></div>
                 <div class="form-group"><label class="form-label" for="settingsAddressLine2">Apt / Unit <span class="form-label-optional">(optional)</span></label><input class="form-input" id="settingsAddressLine2" autocomplete="address-line2" placeholder="Apt 4B" /></div>
                 <div class="form-group"><label class="form-label" for="settingsCity">City</label><input class="form-input" id="settingsCity" autocomplete="address-level2" placeholder="City" /></div>
@@ -91,112 +78,70 @@
                 <div class="form-group"><label class="form-label" for="settingsPostalCode">ZIP Code</label><input class="form-input" id="settingsPostalCode" autocomplete="postal-code" placeholder="10001" /></div>
                 <div class="form-group"><label class="form-label" for="settingsCountry">Country</label><input class="form-input" id="settingsCountry" autocomplete="country" placeholder="US" maxlength="2" /></div>
               </div>
-              <div class="section-divider" id="pledge"><span>Stewardship Pledge</span></div>
-              <div class="form-group" style="max-width:420px;">
-                <fieldset style="border:0;padding:0;margin:0 0 12px;">
-                  <legend class="form-label">Track my pledge</legend>
+            </div>
+          </details>
+          <details class="account-panel" id="pledge">
+            <summary><span><strong>Giving</strong><small>Stewardship pledge and annual statements</small></span></summary>
+            <div class="account-panel-body">
+              <h2>Stewardship pledge</h2>
+              <div class="form-group account-pledge">
+                <fieldset>
+                  <legend class="form-label">Pledge period</legend>
                   <div class="pledge-cadence-toggle" role="radiogroup" aria-label="Pledge period">
                     <label><input type="radio" name="pledgeCadence" value="annual" checked onchange="updatePledgeCadenceHelp()" /><span>Annual</span></label>
                     <label><input type="radio" name="pledgeCadence" value="monthly" onchange="updatePledgeCadenceHelp()" /><span>Monthly</span></label>
                   </div>
                 </fieldset>
                 <label class="form-label" for="pledgeAmount" id="pledgeAmountLabel">Annual pledge amount</label>
-                <div style="position:relative;">
-                  <span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--stone);font-size:0.9rem;pointer-events:none;">$</span>
-                  <input class="form-input" id="pledgeAmount" type="number" min="0" step="0.01" placeholder="e.g. 2400" style="padding-left:1.75rem;" />
+                <div class="account-currency">
+                  <span aria-hidden="true">$</span>
+                  <input class="form-input" id="pledgeAmount" type="number" min="0" step="0.01" inputmode="decimal" />
                 </div>
-                <p class="form-help" id="pledgeCadenceHelp" style="margin-top:6px;">Your annual stewardship pledge in dollars. Only you can see this — it drives the progress bar on your dashboard home screen.</p>
+                <p class="form-help" id="pledgeCadenceHelp"></p>
               </div>
-
-              <div class="section-divider"><span>Password</span></div>
+              <section class="account-subsection" id="givingStatementsCard" aria-labelledby="accountStatementsTitle">
+                <h2 id="accountStatementsTitle">Giving statements</h2>
+                <div id="givingStatementsList"><p class="form-help">Loading giving statements…</p></div>
+              </section>
+            </div>
+          </details>
+          <details class="account-panel">
+            <summary><span><strong>Sign-in &amp; security</strong><small>Email, password, and passkeys</small></span></summary>
+            <div class="account-panel-body">
               <div class="form-grid">
-                <div class="form-group"><label class="form-label" for="currentPassword">Current password</label><input class="form-input" id="currentPassword" type="password" autocomplete="current-password" placeholder="Required for email or password changes" /></div>
-                <div class="form-group"><label class="form-label" for="newPassword">New password</label><input class="form-input" id="newPassword" type="password" autocomplete="new-password" placeholder="Leave blank to keep current password" /></div>
+                <div class="form-group full"><label class="form-label" for="settingsEmail">Email address</label><input class="form-input" id="settingsEmail" type="email" autocomplete="email" required /></div>
+                <div class="form-group"><label class="form-label" for="currentPassword">Current password</label><input class="form-input" id="currentPassword" type="password" autocomplete="current-password" aria-describedby="accountPasswordHelp" /></div>
+                <div class="form-group"><label class="form-label" for="newPassword">New password</label><input class="form-input" id="newPassword" type="password" autocomplete="new-password" minlength="8" /></div>
               </div>
-              <p class="form-help">Changing your email address or password requires your current password. Name, phone number, and church can be updated directly.</p>
-              <div class="btn-row section-gap">
-                <button class="btn btn-gold" type="submit">Save settings</button>
-                <a class="btn btn-ghost" href="/myagapay/dashboard">Back to dashboard</a>
-                <button class="btn btn-ghost" type="button" onclick="logoutDonor()">Log out</button>
-              </div>
-            </form>
-          </div>
-        </section>
-        <section class="card section-gap passkey-security-card" id="consumerPasskeyCard">
-          <div class="card-header">
-            <div class="card-title"><span class="card-icon passkey-card-icon" aria-hidden="true">✓</span> Sign-in &amp; Security</div>
-            <span class="status-pill" id="consumerPasskeyCount">Checking…</span>
-          </div>
-          <div class="card-body">
-            <div class="passkey-security-intro">
-              <div>
-                <h2>Passkeys</h2>
-                <p class="form-help">Add at least one passkey here. The installed My AGAPAY app will then ask for Face ID, your fingerprint, device PIN, or a security key automatically when it opens. Your verified email and password remain available for recovery.</p>
-              </div>
-              <span class="passkey-security-badge">Recommended</span>
+              <p class="form-help" id="accountPasswordHelp">Enter your current password to change your email or password.</p>
+              <section class="account-subsection" id="consumerPasskeyCard" aria-labelledby="accountPasskeyTitle">
+                <div class="account-subsection-heading">
+                  <h2 id="accountPasskeyTitle">Passkeys</h2>
+                  <span class="status-pill" id="consumerPasskeyCount">Checking…</span>
+                </div>
+                <p class="form-help">Once you add a passkey, the installed app asks for it automatically when it opens. Your verified email and password remain available for recovery.</p>
+                <div class="passkey-add-row">
+                  <div class="form-group">
+                    <label class="form-label" for="consumerPasskeyNewLabel">Name this device</label>
+                    <input class="form-input" id="consumerPasskeyNewLabel" placeholder="e.g. My iPhone" maxlength="80" />
+                  </div>
+                  <button class="btn btn-ghost" id="consumerPasskeyAdd" type="button">Add a passkey</button>
+                </div>
+                <div class="passkey-security-message" id="consumerPasskeyMessage" role="status" aria-live="polite"></div>
+                <div class="passkey-device-list" id="consumerPasskeyList" aria-label="Saved passkeys">
+                  <div class="passkey-empty-state"><strong>Loading saved passkeys…</strong></div>
+                </div>
+              </section>
             </div>
-            <div class="passkey-add-row">
-              <div class="form-group">
-                <label class="form-label" for="consumerPasskeyNewLabel">Name this device</label>
-                <input class="form-input" id="consumerPasskeyNewLabel" placeholder="e.g. My iPhone" maxlength="80" />
-              </div>
-              <button class="btn btn-gold" id="consumerPasskeyAdd" type="button">Add a passkey</button>
-            </div>
-            <div class="passkey-security-message" id="consumerPasskeyMessage" role="status" aria-live="polite"></div>
-            <div class="passkey-device-list" id="consumerPasskeyList" aria-label="Saved passkeys">
-              <div class="passkey-empty-state"><strong>Loading saved passkeys…</strong></div>
-            </div>
+          </details>
+          <div class="account-save">
+            <button class="btn btn-gold" type="submit">Save settings</button>
+            <div class="notice" id="donorStatus" role="status" style="display:none"></div>
           </div>
-        </section>
-        <section class="card section-gap" id="givingStatementsCard">
-          <div class="card-header">
-            <div class="card-title"><span class="card-icon"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg></span> Giving Statements</div>
-          </div>
-          <div class="card-body">
-            <p class="form-help">Annual tax statements from every parish you've given to on AGAPAY, organized by tax year.</p>
-            <div id="givingStatementsList"><p class="form-help">Loading giving statements…</p></div>
-          </div>
-        </section>
-        <section class="card section-gap" id="directorySettingsCard">
-          <div class="card-header">
-            <div class="card-title"><span class="card-icon"><svg viewBox="0 0 24 24"><circle cx="8" cy="7" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20c.5-4 2.4-6 5.5-6s5.1 2 5.5 6M14 15c3.5.2 5.8 1.9 6.5 5"/></svg></span> Family Information</div>
-          </div>
-          <div class="card-body">
-            <p class="form-help">Manage your household details and sharing choices. You can start before your parish opens its directory.</p>
-            <div class="btn-row section-gap">
-              <a class="btn btn-gold" href="/myagapay/directory?view=household">Manage household</a>
-            </div>
-          </div>
-        </section>
-        <section class="card section-gap" id="learnSubscriptionCard">
-          <div class="card-header">
-            <div class="card-title"><span class="card-icon"><svg viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h5a4 4 0 0 1 3 1.35A4 4 0 0 1 17 3h1a2 2 0 0 1 2 2v14.5"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H11a3 3 0 0 1 3 3 3 3 0 0 1 3-3h.5A2.5 2.5 0 0 1 20 19.5"/></svg></span> AGAPAY Learn Subscription</div>
-            <span class="status-pill" id="learnBillingStatusPill">Checking...</span>
-          </div>
-          <div class="card-body">
-            <div class="form-grid">
-              <div class="form-group">
-                <label class="form-label">Plan</label>
-                <div class="form-help" id="learnBillingPlan">Loading AGAPAY Learn billing...</div>
-              </div>
-              <div class="form-group">
-                <label class="form-label">Renewal</label>
-                <div class="form-help" id="learnBillingRenewal">Checking subscription status.</div>
-              </div>
-            </div>
-            <p class="form-help" id="learnBillingHelp">Manage the Learn subscription tied to this My AGAPAY account.</p>
-            <div class="btn-row section-gap">
-              <a class="btn btn-ghost" href="/myagapay/learn">Open Learn</a>
-              <a class="btn btn-gold" id="learnBillingUpgradeLink" href="https://agapay.app/learn/pricing?source=myagapay-app" target="_blank" rel="external noopener noreferrer">Continue on AGAPAY website</a>
-              <button class="btn btn-ghost" id="learnCancelSubscriptionButton" type="button" onclick="cancelLearnSubscription(this)" hidden>Cancel Learn subscription</button>
-            </div>
-          </div>
-        </section>
-        <section class="card section-gap" id="delete-account">
-          <div class="card-header">
-            <div class="card-title">Privacy &amp; account deletion</div>
-          </div>
-          <div class="card-body">
+        </form>
+        <details class="account-panel" id="delete-account">
+          <summary><span><strong>Privacy &amp; account deletion</strong><small>Privacy policy and data requests</small></span></summary>
+          <div class="account-panel-body">
             <p class="form-help">You can request deletion of your entire My AGAPAY account and associated personal data. Financial, tax, fraud-prevention, and legal records may be retained when required by law. Requests are completed within 30 days.</p>
             <p class="form-help"><a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="/account-deletion" target="_blank" rel="noopener">Account deletion information</a></p>
             <details>
@@ -206,17 +151,36 @@
                   <div class="form-group"><label class="form-label" for="deletionCurrentPassword">Current password</label><input class="form-input" id="deletionCurrentPassword" type="password" autocomplete="current-password" required /></div>
                   <div class="form-group"><label class="form-label" for="deletionConfirmation">Type DELETE to confirm</label><input class="form-input" id="deletionConfirmation" autocomplete="off" pattern="DELETE" required /></div>
                 </div>
-                <p class="form-help">This signs you out immediately and schedules deletion of the account, profile, household, directory, and Learn data that AGAPAY is not legally required to retain.</p>
+                <p class="form-help">This signs you out immediately and schedules deletion of the personal data AGAPAY can remove.</p>
                 <button class="btn btn-ghost" id="deleteAccountButton" type="submit">Request account deletion</button>
                 <p class="form-help" id="deleteAccountStatus" role="status" aria-live="polite"></p>
               </form>
             </details>
           </div>
-        </section>
+        </details>
+        <button class="btn btn-ghost account-logout" type="button" onclick="logoutDonor()">Log out</button>
       </div>
       <nav class="mobile-tabbar" aria-label="Donor navigation"></nav>
     </main>
   </div>
-  <script>document.addEventListener("DOMContentLoaded", () => loadDonorSettingsPage());</script>
+  <script>
+    function openAccountSection(target) {
+      for (let section = target?.closest('details'); section; section = section.parentElement.closest('details')) {
+        section.open = true;
+      }
+    }
+    function openAccountDestination() {
+      const target = document.getElementById(location.hash.slice(1));
+      if (!target) return;
+      openAccountSection(target);
+      target.scrollIntoView();
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('accountSettingsForm').addEventListener('invalid', (event) => openAccountSection(event.target), true);
+      openAccountDestination();
+      void loadDonorSettingsPage();
+    });
+    window.addEventListener('hashchange', openAccountDestination);
+  </script>
 </body>
 </html>

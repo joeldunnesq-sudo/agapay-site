@@ -379,12 +379,6 @@
   .app-shared-header-page .app-header-title-row {
     align-items: center;
   }
-  .app-shared-header-page.donor-directory-page .app-page-header {
-    width: calc(100% + 32px);
-    max-width: none;
-    margin-left: -16px;
-    margin-right: -16px;
-  }
 }
 
 /* Compact preview-style header used by the signed-in destinations. */
@@ -500,3 +494,46 @@
 }
 
 .app-giving-header .app-header-body:not(:has(.app-header-actions > :not([hidden]))) { display: none; }
+
+.app-shared-header-page .app-page-header--full-width {
+  align-self: start;
+  max-width: none;
+  margin-inline: 0;
+}
+.app-shared-header-page .app-page-header--full-width .app-header-bar {
+  min-height: calc(65px + env(safe-area-inset-top, 0px));
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  padding-left: max(var(--app-header-inline-padding), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--app-header-inline-padding), env(safe-area-inset-right, 0px));
+}
+.app-shared-header-page .app-page-header--full-width .koinonia-mobile-menu,
+.app-shared-header-page .app-page-header--full-width .bookstore-parish-menu {
+  top: calc(68px + env(safe-area-inset-top, 0px));
+}
+.app-shared-header-page.donor-directory-page .directory-shell {
+  width: 100%;
+  box-shadow: none;
+}
+.app-shared-header-page.donor-directory-page .directory-main {
+  padding-top: 0;
+}
+@media (max-width: 900px) {
+  .app-shared-header-page .app-page-header--full-width ~ .donor-mobile-content {
+    align-content: start;
+    padding-inline: 0;
+    padding-top: 0;
+  }
+}
+@media (min-width: 901px) {
+  .app-shared-header-page .app-page-header--full-width {
+    display: grid;
+    grid-template-columns: 292px minmax(0, 1fr);
+  }
+  .app-page-header--full-width .app-header-bar {
+    grid-column: 1 / -1;
+  }
+  .app-page-header--full-width .app-header-body {
+    grid-column: 2;
+    width: 100%;
+  }
+}

@@ -567,7 +567,8 @@ export async function applyBookstoreInventoryAtCompletion(
     {
       sql: `UPDATE commerce_orders
             SET parish_notes = trim(COALESCE(parish_notes, '') || char(10) || ?),
-                fulfillment_status = 'pending', updated_at = ?
+                fulfillment_status = CASE WHEN commerce_module = 'bookstore' THEN fulfillment_status ELSE 'pending' END,
+                updated_at = ?
             WHERE id = ? AND parish_id = ? AND commerce_module = ?
               AND parish_notes LIKE ?
               AND EXISTS (

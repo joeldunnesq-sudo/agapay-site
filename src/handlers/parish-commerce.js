@@ -386,6 +386,7 @@ async function completeCommerceOrderFromStripe(env, object = {}, kind = 'session
          parish_net_cents = ?, stripe_payment_intent_id = ?, stripe_charge_id = ?,
          stripe_customer_id = COALESCE(NULLIF(?, ''), stripe_customer_id),
           fulfillment_status = CASE
+            WHEN commerce_module = 'bookstore' AND fulfillment_status IN ('pending','ready') THEN 'none'
             WHEN COALESCE(parish_notes, '') LIKE '%Inventory attention:%' THEN fulfillment_status
             WHEN fulfillment_status = 'pending' THEN 'ready'
             ELSE fulfillment_status

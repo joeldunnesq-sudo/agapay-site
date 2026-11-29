@@ -175,7 +175,7 @@ export interface BookstoreCheckoutInput extends BookstoreCartInput {
   items?: BookstoreCartInput[];
   email?: unknown;
   name?: unknown;
-  pickupNote?: unknown;
+  itemsInHand?: unknown;
 }
 export type BookstoreEnvironment = Partial<Env> & {
   STRIPE_SECRET_KEY?: string;

@@ -464,6 +464,12 @@ async function handleDonorBookstore(request, env, publicParishId = '') {
   } catch {
     return json({ error: 'Invalid JSON body' }, { status: 400 });
   }
+  if (body?.itemsInHand !== true) {
+    return json(
+      { error: 'Confirm you have all the items with you at the parish bookstore before paying.' },
+      { status: 422 }
+    );
+  }
   const resolved = isGuestCheckout
     ? await resolvePublicBookstoreParish(env, publicParishId)
     : await resolveDonorBookstoreParish(request, env, donor, body.parishId);
@@ -508,9 +514,6 @@ async function handleDonorBookstore(request, env, publicParishId = '') {
       donor?.householdName ||
       donor?.donorName ||
       donorEmail;
-  const pickupNote = String(body.pickupNote || '')
-    .trim()
-    .slice(0, 240);
   const orderId = `bookstore_${generateSecret(18)}`;
   const checkoutLocalId = `checkout_${generateSecret(18)}`;
   const now = /* @__PURE__ */ new Date().toISOString();
@@ -556,7 +559,8 @@ async function handleDonorBookstore(request, env, publicParishId = '') {
     // parish, not AGAPAY, as the seller at the one checkout surface every
     // bookstore order already passes through. Storefront/cart/receipt
     // placements are a documented follow-up (see Phase 3 report).
-    'custom_text[submit][message]': sellerDisclosure.slice(0, 499),
+    'custom_text[submit][message]':
+      `Pay here for the items you have with you at the parish bookstore. ${sellerDisclosure}`.slice(0, 499),
   });
   const bookstoreFallbackTaxCode = env.BOOKSTORE_STRIPE_TAX_CODE || env.PARISH_COMMERCE_DEFAULT_TAX_CODE || '';
   items.forEach((item, index) => {
@@ -611,9 +615,9 @@ async function handleDonorBookstore(request, env, publicParishId = '') {
        tax_cents, agapay_fee_cents, stripe_fee_cents, cover_fees, total_charged_cents,
        parish_net_cents, status, payment_status, checkout_session_local_id,
        checkout_session_id, checkout_url, stripe_customer_id, fulfillment_status,
-       pickup_note, settlement_profile_id, created_at, updated_at)
+       settlement_profile_id, created_at, updated_at)
     VALUES (?, 'bookstore', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?, ?, ?,
-            'checkout_created', 'pending', ?, ?, ?, ?, 'pending', ?, ?, ?, ?)
+            'checkout_created', 'pending', ?, ?, ?, ?, 'none', ?, ?, ?)
   `,
     orderId,
     bookstoreOrderSource(items, isGuestCheckout),
@@ -637,7 +641,6 @@ async function handleDonorBookstore(request, env, publicParishId = '') {
     session.body.id,
     session.body.url || '',
     customer.body.id || '',
-    pickupNote,
     settlementProfileId,
     now,
     now
@@ -652,7 +655,7 @@ async function handleDonorBookstore(request, env, publicParishId = '') {
          barcode_type, item_category, item_name, item_description, quantity, unit_price_cents,
          subtotal_cents, tax_cents, total_cents, tax_code, snapshot_json,
          fulfillment_type, fulfillment_status, created_at, updated_at)
-      VALUES (?, ?, ?, 'bookstore', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'pending', ?, ?)
+      VALUES (?, ?, ?, 'bookstore', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'none', ?, ?)
     `,
       `bookstore_item_${generateSecret(18)}`,
       orderId,

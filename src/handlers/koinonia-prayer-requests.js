@@ -12,8 +12,9 @@ import {
   unauthorized,
 } from '../lib/core.js';
 import { hasModuleAccess, prayerRequestsEnabledFor } from '../lib/entitlements.js';
+import { currentUser } from '../lib/authorization.js';
 import { verifiedHouseholdAccess } from './koinonia-access.js';
-import { findRegistrationByParishId, verifyParishDashboardBearer } from './parish.js';
+import { findRegistrationByParishId, requireDonor, verifyParishDashboardBearer } from './parish.js';
 const PRIVATE_HEADERS = {
   'Cache-Control': 'private, no-store',
   'X-Robots-Tag': 'noindex, nofollow',
@@ -70,9 +71,12 @@ async function auditPrayer(env, { parishId, requestId, actorType, actorPersonId 
   );
 }
 function prayerRequestFromRow(row = {}, context = null, { admin = false } = {}) {
-  const mine = Boolean(context?.personId && row.submitted_by_person_id === context.personId);
+  const mine = Boolean(
+    (context?.personId && row.submitted_by_person_id === context.personId) ||
+    (context?.user?.id && row.submitted_by_user_id === context.user.id)
+  );
   const anonymous = Boolean(row.anonymous_to_parish);
-  const actualName = row.requester_name || 'Parish member';
+  const actualName = row.requester_name || (row.submitted_by_user_id ? 'My AGAPAY user' : 'Parish member');
   return {
     id: row.id || '',
     parishId: row.parish_id || '',
@@ -112,38 +116,51 @@ async function archiveExpiredPrayerRequests(env, parishId, asOf = Date.now()) {
 }
 async function memberFeatureContext(request, env) {
   const access = await verifiedHouseholdAccess(request, env);
-  if (access.response) return access;
-  const found = await findRegistrationByParishId(env, access.context.parishId);
+  let context;
+  if (access.response) {
+    if (access.response.status !== 403) return access;
+    const donor = await requireDonor(request, env);
+    const user = await currentUser(request, env);
+    const parishId = String(donor?.defaultParishId || '').trim();
+    if (!parishId || !user?.id) return access;
+    context = { parishId, user };
+  } else {
+    context = access.context;
+  }
+  const found = await findRegistrationByParishId(env, context.parishId);
   if (!found?.registration || !prayerRequestsEnabledFor(found.registration)) {
     return {
       context: null,
       response: privateJson({ error: 'Prayer Requests are not available for this parish.' }, { status: 403 }),
     };
   }
-  return access;
+  return { context, response: null };
 }
 async function listMemberPrayerRequests(env, context, { mine = false, asOf = Date.now() } = {}) {
   await archiveExpiredPrayerRequests(env, context.parishId, asOf);
-  const scope = mine
-    ? 'request.submitted_by_person_id = ?2'
+  const ownOnly = mine || !context.personId;
+  const scope = ownOnly
+    ? '(request.submitted_by_person_id = ?2 OR request.submitted_by_user_id = ?3)'
     : "request.visibility = 'parish_members' AND request.status IN ('active', 'answered')";
   const rows = await d1All(
     env,
     `
-    SELECT request.*, person.preferred_name AS requester_name,
+    SELECT request.*, COALESCE(person.preferred_name, user.display_name) AS requester_name,
       (SELECT COUNT(*) FROM koinonia_prayer_acknowledgements acknowledgement
         WHERE acknowledgement.request_id = request.id) AS prayer_count,
       EXISTS (SELECT 1 FROM koinonia_prayer_acknowledgements acknowledgement
         WHERE acknowledgement.request_id = request.id AND acknowledgement.person_id = ?2) AS prayed_by_me
     FROM koinonia_prayer_requests request
     LEFT JOIN directory_people person ON person.id = request.submitted_by_person_id
+    LEFT JOIN platform_users user ON user.id = request.submitted_by_user_id
     WHERE request.parish_id = ?1 AND ${scope}
     ORDER BY CASE request.status WHEN 'active' THEN 0 WHEN 'pending' THEN 1 WHEN 'answered' THEN 2 ELSE 3 END,
       COALESCE(request.published_at, request.created_at) DESC
     LIMIT 150
   `,
     context.parishId,
-    context.personId
+    context.personId || null,
+    ...(ownOnly ? [context.user?.id || null] : [])
   );
   return rows.map((row) => prayerRequestFromRow(row, context));
 }
@@ -152,13 +169,14 @@ async function createPrayerRequest(request, env, context) {
   const text = String(body.body || '')
     .trim()
     .slice(0, 2e3);
-  const visibility = VISIBILITIES.has(body.visibility) ? body.visibility : 'parish_members';
+  const privateOnly = !context.personId;
+  const visibility = privateOnly || body.visibility === 'clergy_only' ? 'clergy_only' : 'parish_members';
   if (text.length < 10)
     throw new PrayerRequestAccessError('Please share at least a few words for your prayer request.', 422);
   const settings = await getPrayerSettings(env, context.parishId);
-  const anonymous = settings.allowAnonymous && Boolean(body.anonymous);
+  const anonymous = !privateOnly && settings.allowAnonymous && Boolean(body.anonymous);
   const now = Date.now();
-  const status = visibility === 'clergy_only' || !settings.approvalRequired ? 'active' : 'pending';
+  const status = !privateOnly && (visibility === 'clergy_only' || !settings.approvalRequired) ? 'active' : 'pending';
   const publishedAt = status === 'active' && visibility === 'parish_members' ? now : null;
   const expiresAt = publishedAt ? now + settings.autoArchiveDays * 864e5 : null;
   const id = generateSecret('prayer_request');
@@ -166,14 +184,15 @@ async function createPrayerRequest(request, env, context) {
     env,
     `
     INSERT INTO koinonia_prayer_requests
-      (id, parish_id, household_id, submitted_by_person_id, body, visibility,
+      (id, parish_id, household_id, submitted_by_person_id, submitted_by_user_id, body, visibility,
        anonymous_to_parish, status, created_at, updated_at, published_at, expires_at, revision)
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?10, ?11, 1)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11, ?12, 1)
   `,
     id,
     context.parishId,
     context.householdId || null,
-    context.personId,
+    context.personId || null,
+    privateOnly ? context.user?.id || null : null,
     text,
     visibility,
     anonymous ? 1 : 0,
@@ -193,9 +212,11 @@ async function createPrayerRequest(request, env, context) {
   const row = await d1First(
     env,
     `
-    SELECT request.*, person.preferred_name AS requester_name, 0 AS prayer_count, 0 AS prayed_by_me
+    SELECT request.*, COALESCE(person.preferred_name, user.display_name) AS requester_name,
+      0 AS prayer_count, 0 AS prayed_by_me
     FROM koinonia_prayer_requests request
     LEFT JOIN directory_people person ON person.id = request.submitted_by_person_id
+    LEFT JOIN platform_users user ON user.id = request.submitted_by_user_id
     WHERE request.id = ?1 AND request.parish_id = ?2
   `,
     id,
@@ -259,11 +280,12 @@ async function updateOwnPrayerRequest(request, env, context, requestId) {
     env,
     `
     SELECT * FROM koinonia_prayer_requests
-    WHERE id = ?1 AND parish_id = ?2 AND submitted_by_person_id = ?3
+    WHERE id = ?1 AND parish_id = ?2 AND (submitted_by_person_id = ?3 OR submitted_by_user_id = ?4)
   `,
     requestId,
     context.parishId,
-    context.personId
+    context.personId || null,
+    context.user?.id || null
   );
   if (!existing) throw new PrayerRequestAccessError('Prayer request not found.', 404);
   const body = await request.json().catch(() => ({}));
@@ -280,13 +302,14 @@ async function updateOwnPrayerRequest(request, env, context, requestId) {
     SET status = ?1, answered_at = CASE WHEN ?1 = 'answered' THEN ?2 ELSE answered_at END,
         archived_at = CASE WHEN ?1 = 'archived' THEN ?2 ELSE archived_at END,
         updated_at = ?2, revision = revision + 1
-    WHERE id = ?3 AND parish_id = ?4 AND submitted_by_person_id = ?5
+    WHERE id = ?3 AND parish_id = ?4 AND (submitted_by_person_id = ?5 OR submitted_by_user_id = ?6)
   `,
     status,
     now,
     requestId,
     context.parishId,
-    context.personId
+    context.personId || null,
+    context.user?.id || null
   );
   await auditPrayer(env, {
     parishId: context.parishId,
@@ -376,13 +399,14 @@ async function listParishPrayerRequests(env, parishId) {
   const rows = await d1All(
     env,
     `
-    SELECT request.*, person.preferred_name AS requester_name,
+    SELECT request.*, COALESCE(person.preferred_name, user.display_name) AS requester_name,
       (SELECT COUNT(*) FROM koinonia_prayer_acknowledgements acknowledgement
         WHERE acknowledgement.request_id = request.id) AS prayer_count,
       (SELECT COUNT(*) FROM koinonia_prayer_reports report
         WHERE report.request_id = request.id AND report.resolved_at IS NULL) AS report_count
     FROM koinonia_prayer_requests request
     LEFT JOIN directory_people person ON person.id = request.submitted_by_person_id
+    LEFT JOIN platform_users user ON user.id = request.submitted_by_user_id
     WHERE request.parish_id = ?1
     ORDER BY CASE request.status WHEN 'flagged' THEN 0 WHEN 'pending' THEN 1 WHEN 'active' THEN 2 WHEN 'answered' THEN 3 ELSE 4 END,
       request.created_at DESC
@@ -418,6 +442,11 @@ async function updateParishPrayerRequest(request, env, parishId, requestId) {
     throw new PrayerRequestAccessError('This request changed while you were reviewing it. Refresh and try again.', 409);
   }
   const visibility = VISIBILITIES.has(body.visibility) ? body.visibility : existing.visibility;
+  if (existing.submitted_by_user_id && visibility !== 'clergy_only')
+    throw new PrayerRequestAccessError(
+      'This request was sent privately and must stay off the parish prayer list.',
+      422
+    );
   const status = ADMIN_STATUSES.has(body.status) ? body.status : existing.status;
   const moderationNote =
     body.moderationNote === void 0
@@ -540,12 +569,14 @@ async function handleDonorKoinoniaPrayerRequests(request, env) {
         listMemberPrayerRequests(env, context, { mine: url.searchParams.get('mine') === '1' }),
         getPrayerSettings(env, context.parishId),
       ]);
-      return privateJson({ ok: true, requests, settings });
+      return privateJson({ ok: true, requests, settings, privateOnly: !context.personId });
     }
     if (!parts.length && request.method === 'POST')
       return privateJson(await createPrayerRequest(request, env, context), { status: 201 });
     if (parts.length === 1 && request.method === 'PATCH')
       return privateJson(await updateOwnPrayerRequest(request, env, context, parts[0]));
+    if (!context.personId)
+      return privateJson({ error: 'Parish prayer list actions require a verified membership.' }, { status: 403 });
     if (parts.length === 2 && parts[1] === 'pray' && request.method === 'POST')
       return privateJson(await togglePrayerAcknowledgement(env, context, parts[0]));
     if (parts.length === 2 && parts[1] === 'report' && request.method === 'POST')

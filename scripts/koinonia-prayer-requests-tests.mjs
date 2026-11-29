@@ -76,6 +76,8 @@ assert.equal(
 const sqlite = new DatabaseSync(':memory:');
 sqlite.exec('PRAGMA foreign_keys = ON;');
 sqlite.exec('CREATE TABLE directory_people (id TEXT PRIMARY KEY, preferred_name TEXT NOT NULL);');
+sqlite.exec('CREATE TABLE platform_users (id TEXT PRIMARY KEY, display_name TEXT);');
+sqlite.exec('CREATE TABLE parish_data_closures (parish_id TEXT PRIMARY KEY, state TEXT);');
 sqlite.exec(read('migrations/0097_koinonia_prayer_requests.sql'));
 for (const [id, name] of [
   ['person-1', 'Maria'],
@@ -88,6 +90,20 @@ for (const [id, name] of [
 const env = d1Environment(sqlite);
 const maria = { parishId: 'st-fiacre', householdId: 'house-1', personId: 'person-1', donorId: 'maria@example.org' };
 const john = { parishId: 'st-fiacre', householdId: 'house-2', personId: 'person-2', donorId: 'john@example.org' };
+
+sqlite.exec(`
+  INSERT INTO koinonia_prayer_requests (id, parish_id, submitted_by_person_id, body, created_at, updated_at)
+    VALUES ('legacy', 'st-fiacre', 'person-1', 'A saved prayer request', 1, 1);
+  INSERT INTO koinonia_prayer_acknowledgements VALUES ('legacy', 'st-fiacre', 'person-2', 1);
+  INSERT INTO koinonia_prayer_reports VALUES ('old-report', 'legacy', 'st-fiacre', 'person-2', '', 1, NULL);
+  INSERT INTO koinonia_prayer_activity VALUES ('old-activity', 'st-fiacre', 'legacy', 'member', 'person-1', 'submitted', '', 1);
+`);
+sqlite.exec(read('migrations/0138_private_prayer_request_submitters.sql'));
+assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(), []);
+for (const table of ['requests', 'acknowledgements', 'reports', 'activity']) {
+  assert.equal(sqlite.prepare(`SELECT COUNT(*) AS count FROM koinonia_prayer_${table}`).get().count, 1);
+}
+sqlite.exec("DELETE FROM koinonia_prayer_requests WHERE id = 'legacy'");
 
 const defaults = await getPrayerSettings(env, 'st-fiacre');
 assert.deepEqual(
@@ -243,6 +259,45 @@ assert.equal(
   'answered',
   'a submitter must be able to mark an active prayer answered'
 );
+
+sqlite.exec("INSERT INTO platform_users VALUES ('visitor', 'Visiting User'), ('other-visitor', 'Another User')");
+const visitor = { parishId: 'st-fiacre', user: { id: 'visitor' } };
+const otherVisitor = { parishId: 'st-fiacre', user: { id: 'other-visitor' } };
+const privateRequest = await createPrayerRequest(
+  jsonRequest({ body: 'Please pray for my family.', visibility: 'parish_members' }),
+  env,
+  visitor
+);
+assert.equal(privateRequest.request.visibility, 'clergy_only');
+assert.equal(privateRequest.request.status, 'pending');
+assert.equal((await listMemberPrayerRequests(env, visitor))[0].mine, true);
+assert.deepEqual(await listMemberPrayerRequests(env, otherVisitor, { mine: true }), []);
+assert.ok(!(await listMemberPrayerRequests(env, john)).some(({ id }) => id === privateRequest.request.id));
+const review = await listParishPrayerRequests(env, 'st-fiacre');
+assert.equal(review.requests.find(({ id }) => id === privateRequest.request.id).actualRequesterName, 'Visiting User');
+assert.ok(review.metrics.awaitingReview > 0);
+await assert.rejects(
+  () =>
+    updateParishPrayerRequest(
+      jsonRequest({ visibility: 'parish_members' }, 'PATCH'),
+      env,
+      'st-fiacre',
+      privateRequest.request.id
+    ),
+  { status: 422 }
+);
+await updateParishPrayerRequest(
+  jsonRequest({ status: 'active' }, 'PATCH'),
+  env,
+  'st-fiacre',
+  privateRequest.request.id
+);
+await assert.rejects(
+  () =>
+    updateOwnPrayerRequest(jsonRequest({ status: 'archived' }, 'PATCH'), env, otherVisitor, privateRequest.request.id),
+  { status: 404 }
+);
+await updateOwnPrayerRequest(jsonRequest({ status: 'archived' }, 'PATCH'), env, visitor, privateRequest.request.id);
 
 const sources = {
   worker: readWorkerCompositionSource(root),

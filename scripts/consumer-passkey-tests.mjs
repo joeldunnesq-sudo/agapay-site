@@ -153,7 +153,7 @@ await test('My AGAPAY automatically unlocks the installed app and keeps email re
   assert.match(login, /autocomplete="username webauthn"/);
   assert.match(login, /Create your passkey/);
   assert.match(login, /Create passkey on this device/);
-  assert.match(account, /Sign-in &amp; Security/);
+  assert.match(account, /Sign-in &amp; security/);
   assert.match(account, /automatically when it opens/i);
   assert.match(account, /verified email and password remain available for recovery/i);
   assert.match(login, /isConditionalMediationAvailable/);

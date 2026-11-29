@@ -83,7 +83,7 @@ assert.match(account, /requestDonorAccountDeletion/);
 assert.match(donorApp, /\/api\/donor\/account-deletion/);
 assert.match(deletionPage, /Sign in to request deletion/);
 
-assert.match(account, /https:\/\/agapay\.app\/learn\/pricing\?source=myagapay-app/);
+assert.doesNotMatch(account, /learnSubscriptionCard|\/learn\/pricing\?source=myagapay-app/);
 assert.match(account, /target="_blank"/);
 assert.match(donorApp, /display-mode: standalone/);
 assert.match(learnShell, /display-mode: standalone/);

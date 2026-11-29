@@ -212,6 +212,10 @@ try {
         page.on('request', (request) => requests.push(new URL(request.url()).pathname));
         await open();
         await ready(page);
+        await page.locator('#parishAttentionBanner summary').click();
+        await page.getByRole('button', { name: /Inventory exceptions/ }).waitFor();
+        assert.equal(await page.locator('#parishAttentionCount').textContent(), '1');
+        assert.equal(await page.getByText('Orders ready to fulfill').count(), 0);
         assert.ok(!requests.includes('/parish/commerce-refresh.css'));
         assert.ok(!requests.some((path) => path.includes('/parish/features/commerce')));
         let attempts = 0;
@@ -253,7 +257,11 @@ try {
         '/bookstore/products/low-stock': { body: { products: [] } },
         '/bookstore/count-sessions': { body: { sessions: [] } },
         '/bookstore/starter-catalog': { body: { catalog: [] } },
-        '/bookstore/sales': { body: { kpis: {}, orders: [] } },
+        '/bookstore/sales': (request) => ({
+          body: new URL(request.url()).searchParams.has('summary')
+            ? { ready: 7, inventory: 1 }
+            : { kpis: {}, orders: [] },
+        }),
         '/events': {
           body: {
             items: [

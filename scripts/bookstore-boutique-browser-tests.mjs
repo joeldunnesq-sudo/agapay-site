@@ -22,6 +22,7 @@ const product = (id, name, category, price, extra = {}) => ({
   ...extra,
 });
 let sale = true;
+let bookstoreEnabled = true;
 let activeParish = parishes[0];
 const products = () => [
   product('book', 'Daily Prayers', 'book', sale ? 1800 : 2400, {
@@ -39,6 +40,7 @@ const browser = await chromium.launch({ headless: true });
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1080 }, serviceWorkers: 'block' });
   const checkout = [];
+  const guestCheckout = [];
   const catalogParishes = [];
   const isbnLookups = [];
   await context.route('**/*', async (route) => {
@@ -52,6 +54,13 @@ try {
         payload = { donor: { ...donor, defaultParishId: activeParish.id }, parish: activeParish };
       }
       if (url.pathname.includes('/parishes')) payload = { parishes };
+      if (url.pathname === '/api/public/bookstore/parish-a') {
+        if (route.request().method() === 'POST') {
+          guestCheckout.push(route.request().postDataJSON());
+          return route.fulfill({ status: 422, json: { error: 'Guest checkout captured by test.' } });
+        }
+        return route.fulfill({ json: { available: true, parish: { name: 'Holy Trinity' }, products: products() } });
+      }
       if (url.pathname === '/api/donor/bookstore/isbn-lookup') {
         isbnLookups.push([url.searchParams.get('isbn'), route.request().headers()['x-agapay-parish-id']]);
         payload = { found: true, product: product('b-book', 'Saint Nicholas Book', 'book', 1200) };
@@ -64,15 +73,19 @@ try {
           const parishId = route.request().headers()['x-agapay-parish-id'];
           catalogParishes.push(parishId);
           payload = {
-            available: true,
-            products: parishId === 'parish-b' ? [product('b-book', 'Saint Nicholas Book', 'book', 1200)] : products(),
+            available: bookstoreEnabled,
+            products: !bookstoreEnabled
+              ? []
+              : parishId === 'parish-b'
+                ? [product('b-book', 'Saint Nicholas Book', 'book', 1200)]
+                : products(),
             orders: [],
           };
         }
       }
       return route.fulfill({ json: payload });
     }
-    let filename = url.pathname;
+    let filename = url.pathname === '/parish-a/bookstore' ? '/bookstore/index.html' : url.pathname;
     if (!filename.split('/').at(-1).includes('.')) filename += '.html';
     try {
       return route.fulfill({
@@ -83,7 +96,9 @@ try {
             ? 'text/css'
             : filename.endsWith('.png')
               ? 'image/png'
-              : 'text/html',
+              : filename.endsWith('.webp')
+                ? 'image/webp'
+                : 'text/html',
       });
     } catch {
       return route.fulfill({ status: 404, body: '' });
@@ -133,14 +148,19 @@ try {
   await detail.getByRole('button', { name: 'Add to your cart' }).click();
   assert.equal(await page.locator('#bookstoreBagCount').textContent(), '1');
   assert.equal(await page.locator('#bookstoreCartTotal').textContent(), '$18.00');
-  await page.locator('#bookstorePickupNote').fill('After Sunday Liturgy');
+  const confirmation = page.locator('#bookstoreItemsInHand');
+  const checkoutButton = page.getByRole('button', { name: 'Checkout all items' });
+  await checkoutButton.click();
+  assert.equal(await confirmation.evaluate((input) => input.validity.valueMissing), true);
+  assert.equal(checkout.length, 0);
+  await confirmation.check();
   await page.locator('#bookstoreCoverFees').uncheck();
-  await page.getByRole('button', { name: 'Checkout all items' }).click();
+  await checkoutButton.click();
   await page.waitForFunction(() => document.querySelector('#donorStatus').textContent.includes('captured'));
   assert.equal(checkout[0].parishId, 'parish-a');
   assert.deepEqual(checkout[0].items, [{ productId: 'book', variantId: 'variant-book', quantity: 1 }]);
   assert.equal(checkout[0].coverFees, false);
-  assert.equal(checkout[0].pickupNote, 'After Sunday Liturgy');
+  assert.equal(checkout[0].itemsInHand, true);
   await catalog.getByRole('button', { name: 'Save Daily Prayers' }).click();
   await page.locator('#bookstoreSavedToggle').click();
   assert.equal(await catalog.locator('article').count(), 1);
@@ -168,6 +188,13 @@ try {
   await detail.getByRole('button', { name: 'Add to your cart' }).click();
   await page.locator('#bookstoreMobileCartBar').click();
   assert.equal(await page.locator('#bookstoreCartPanel').evaluate((el) => el.inert), false);
+  await checkoutButton.click();
+  assert.equal(await confirmation.evaluate((input) => input.validity.valueMissing), true);
+  assert.equal(checkout.length, 1);
+  await confirmation.check();
+  await checkoutButton.click();
+  await page.waitForFunction(() => document.querySelector('#donorStatus').textContent.includes('captured'));
+  assert.equal(checkout[1].itemsInHand, true);
   await page.getByRole('button', { name: 'Close cart', exact: true }).first().click();
   assert.equal(await page.locator('#bookstoreCartPanel').evaluate((el) => el.inert), true);
   await page.locator('#bookstoreParishTrigger').click();
@@ -221,6 +248,43 @@ try {
   assert.equal(await page.locator('#bookstoreScannerOverlay').isVisible(), false);
   assert.equal(await page.locator('#bookstoreScannerVideo').evaluate((video) => video.srcObject), null);
   assert.equal(await page.locator('#bookstoreBagCount').textContent(), '2');
+
+  bookstoreEnabled = false;
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.reload();
+    const setup = page.locator('#bookstoreUnavailableNotice');
+    await setup.getByRole('heading', { name: /hasn’t set up Bookstore checkout yet/ }).waitFor();
+    await setup.getByRole('img', { name: /Christ Pantocrator icon/ }).waitFor();
+    await page.waitForFunction(() => document.querySelector('.feature-availability-art img')?.naturalWidth > 0);
+    assert.equal(await setup.getByRole('button', { name: 'Request this feature for my parish' }).isVisible(), true);
+    assert.equal(await page.getByRole('button', { name: 'Open shopping cart' }).isVisible(), false);
+    assert.equal(await page.getByRole('button', { name: 'Change church bookstore' }).isVisible(), true);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    await page.waitForFunction(() => document.documentElement.dataset.myagapayPageReady === 'true');
+    await page.screenshot({ path: `output/bookstore-unavailable-${width}.png` });
+
+    const guest = await context.newPage();
+    await guest.setViewportSize({ width, height: 900 });
+    await guest.goto('https://agapay.test/parish-a/bookstore');
+    await guest
+      .locator('#products')
+      .getByRole('button', { name: /Daily Prayers/ })
+      .click();
+    await guest.getByLabel('Name', { exact: true }).fill('Guest Shopper');
+    await guest.getByLabel('Email for receipt').fill('guest@example.test');
+    const guestConfirmation = guest.getByRole('checkbox', { name: /I have all the items with me/ });
+    const guestCheckoutButton = guest.getByRole('button', { name: /Continue to secure checkout/ });
+    const checkoutCount = guestCheckout.length;
+    await guestCheckoutButton.click();
+    assert.equal(await guestConfirmation.evaluate((input) => input.validity.valueMissing), true);
+    assert.equal(guestCheckout.length, checkoutCount);
+    await guestConfirmation.check();
+    await guestCheckoutButton.click();
+    await guest.getByText('Guest checkout captured by test.').waitFor();
+    assert.equal(guestCheckout.at(-1).itemsInHand, true);
+    await guest.close();
+  }
   assert.deepEqual(errors, []);
   console.log(
     'PASS - integrated bookstore sale display, details, saved items, sorting, search, checkout payload, sale removal, mobile cart and parish isolation'

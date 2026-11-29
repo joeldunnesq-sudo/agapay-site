@@ -13,12 +13,12 @@
   <script src="/pwa-register.js?v=b41a4196ec973449" defer></script>
   <script src="/donor/session.js?v=c516cd6a6611e3be"></script>
   <script src="/myagapay-shell.js?v=cc175c8d4e172fad"></script>
-  <script src="/myagapay/prayer-requests.js?v=e97c911977ab85c4" defer></script>
+  <script src="/myagapay/prayer-requests.js?v=446475f0a9c185dd" defer></script>
   <link rel="manifest" href="/myagapay/manifest.webmanifest?v=c6e32ab2d6840dc9" />
   <meta name="theme-color" content="#061522" />
   <link rel="stylesheet" href="/myagapay/koinonia-subpages.css?v=2770ac979c51f0f6" />
-<link rel="stylesheet" href="/myagapay/app-header.css?v=2f573e0e6bb73c55" />
-<script src="/myagapay/app-header.js?v=437b023b1c51e1e5" defer></script>
+<link rel="stylesheet" href="/myagapay/app-header.css?v=df0056dcae9cddc3" />
+<script src="/myagapay/app-header.js?v=d89dd084fbd95a3c" defer></script>
 </head>
 <body class="koinonia-design-page donor-mobile-page donor-parish-life-page koinonia-feature-page prayer-requests-page">
   <div class="app">
@@ -50,6 +50,7 @@
           <p id="prayerPastoralNotice" hidden>Prayer requests are shared with care.</p>
         </header>
         <div class="notice" id="prayerStatus" role="status">Loading prayer requests…</div>
+        <p class="notice" id="prayerPrivateNotice" hidden>You can send a private prayer request to your parish. The parish prayer list is available to verified members.</p>
         <div class="prayer-filter-bar" aria-label="Filter prayer requests">
           <button type="button" data-prayer-filter="all" aria-pressed="true" onclick="setPrayerFilter('all',this)">All</button>
           <button type="button" data-prayer-filter="active" aria-pressed="false" onclick="setPrayerFilter('active',this)">Needs prayer</button>
@@ -69,7 +70,7 @@
       <h2 id="prayerComposerTitle">Share a prayer request</h2>
       <p>Your request will be handled with care by your parish.</p>
       <label for="prayerRequestBody"><strong>What would you like the parish to pray for?</strong><textarea id="prayerRequestBody" minlength="10" maxlength="2000" rows="6" required placeholder="Please pray for…"></textarea></label>
-      <fieldset class="prayer-audience-options"><legend>Who can see this?</legend><label><input type="radio" name="prayerVisibility" value="parish_members" checked /><span><strong>Parish community</strong><small>Visible to verified parish members after any required review.</small></span></label><label><input type="radio" name="prayerVisibility" value="clergy_only" /><span><strong>Clergy only</strong><small>Kept off the parish prayer list and visible in the parish dashboard.</small></span></label></fieldset>
+      <fieldset class="prayer-audience-options"><legend>Who can see this?</legend><label id="prayerCommunityOption"><input type="radio" name="prayerVisibility" value="parish_members" checked /><span><strong>Parish community</strong><small>Visible to verified parish members after any required review.</small></span></label><label><input type="radio" name="prayerVisibility" value="clergy_only" /><span><strong>Clergy only</strong><small>Kept off the parish prayer list and visible in the parish dashboard.</small></span></label></fieldset>
       <label class="prayer-anonymous-option" id="prayerAnonymousOption"><input id="prayerAnonymous" type="checkbox" /><span><strong>Post anonymously to parishioners</strong><small>Authorized parish dashboard staff can still see who submitted the request.</small></span></label>
       <div class="prayer-dialog-actions"><button class="btn btn-ghost" type="button" onclick="closePrayerComposer()">Cancel</button><button class="btn btn-gold" id="prayerSubmitButton" type="submit">Share request</button></div>
     </form>

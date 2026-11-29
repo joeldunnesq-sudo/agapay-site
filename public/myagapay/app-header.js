@@ -174,7 +174,7 @@
   }
   function buildHeader() {
     const main = document.querySelector('main.content, main.directory-main, main');
-    if (!main || main.querySelector('.app-page-header')) return;
+    if (!main || document.querySelector('.app-page-header')) return;
     document.body.classList.add('app-shared-header-page');
     header = document.createElement('header');
     header.className = 'app-page-header';
@@ -193,7 +193,12 @@
         document.body.prepend(statusStrip);
       }
     }
-    main.prepend(header);
+    if (key === 'bookstore' || key === 'directory' || key === 'account') {
+      header.classList.add('app-page-header--full-width');
+      main.parentElement.prepend(header);
+    } else {
+      main.prepend(header);
+    }
     const description = document.createElement('p');
     description.className = 'app-header-description';
     description.textContent = descriptions[key];

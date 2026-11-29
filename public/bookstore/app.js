@@ -86,7 +86,7 @@ function productCard(product, index, rank = 0) {
     ${saleBadge}
     <span class="product-art${imageUrl ? ' has-image' : ''}">${imageUrl ? `<img src="${escapeHtml(imageUrl)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.remove('has-image');this.remove()" />` : ''}${categoryArt(product.category)}<small>${escapeHtml(product.categoryLabel || 'Parish item')}</small></span>
     <strong>${escapeHtml(product.name)}</strong>
-    <p>${escapeHtml(product.description || 'Available for parish pickup')}</p>
+    <p>${escapeHtml(product.description || 'Available at the parish bookstore')}</p>
     <span class="product-foot">${price}<span class="availability${available ? '' : ' out'}">${available ? 'Available' : 'Out of stock'}</span></span>
   </button>`;
 }
@@ -143,6 +143,7 @@ function renderProducts() {
     : '<div class="empty-products"><h3>No items in this category yet</h3><p>Choose another category or scan a book from the shelf.</p></div>';
 }
 function renderCart() {
+  document.getElementById('itemsInHand').checked = false;
   const root = document.getElementById('cart');
   const quantityTotal = cart.reduce((sum, row) => sum + Number(row.quantity || 1), 0);
   const total = cart.reduce((sum, row) => sum + Number(row.priceCents || 0) * Number(row.quantity || 1), 0);
@@ -392,6 +393,8 @@ async function loadStore() {
 document.getElementById('checkoutForm')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!cart.length) return;
+  const confirmation = document.getElementById('itemsInHand');
+  if (!confirmation.reportValidity()) return;
   const button = document.getElementById('checkoutButton');
   button.disabled = true;
   button.textContent = 'Preparing secure checkout…';
@@ -403,7 +406,7 @@ document.getElementById('checkoutForm')?.addEventListener('submit', async (event
       body: JSON.stringify({
         name: document.getElementById('guestName').value.trim(),
         email: document.getElementById('guestEmail').value.trim(),
-        pickupNote: document.getElementById('pickupNote').value.trim(),
+        itemsInHand: confirmation.checked,
         coverFees: document.getElementById('coverFees').checked,
         items: cart.map((row) =>
           row.buyerAdded

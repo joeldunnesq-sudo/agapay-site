@@ -403,7 +403,6 @@
     body[data-directory-view="family"] .member-directory { display:none; }
     body[data-directory-availability="unavailable"] :is(.directory-command, .directory-guide, .member-directory) { display:none; }
     .directory-availability { margin-bottom:16px; }
-    .directory-availability h2 { margin:0 0 5px; }
     body[data-household-only] .directory-view-switcher,
     body[data-household-only] #householdPublicationActions,
     body[data-household-only] #householdPublicationSummary { display:none !important; }
@@ -883,8 +882,9 @@
     }
   </style>
   <link rel="stylesheet" href="/myagapay/koinonia-subpages.css?v=2770ac979c51f0f6" />
-<link rel="stylesheet" href="/myagapay/app-header.css?v=2f573e0e6bb73c55" />
-<script src="/myagapay/app-header.js?v=437b023b1c51e1e5" defer></script>
+  <link rel="stylesheet" href="/myagapay/feature-availability.css?v=d0aa6ba959b6ac51" />
+<link rel="stylesheet" href="/myagapay/app-header.css?v=df0056dcae9cddc3" />
+<script src="/myagapay/app-header.js?v=d89dd084fbd95a3c" defer></script>
 </head>
 <body class="koinonia-design-page donor-mobile-page donor-directory-page app-inner-page app-main-feature-page" data-mobile-view="browse" data-directory-view="directory">
   <div class="app directory-shell">
@@ -907,12 +907,17 @@
         <button id="familyInformationTab" type="button" role="tab" aria-selected="false" aria-controls="personalDirectorySettings" data-directory-view-target="family" tabindex="-1">Family Information</button>
       </nav>
 
-      <section class="panel directory-availability" id="directoryAvailability" aria-labelledby="directoryAvailabilityTitle" hidden>
-        <h2 id="directoryAvailabilityTitle">Directory is unavailable</h2>
-        <p class="panel-intro" id="directoryAvailabilityMessage"></p>
-        <div class="actions">
-          <button class="btn primary" id="openFamilyInformation" type="button" onclick="openPersonalDirectorySettings()">Set up family information</button>
-          <a class="btn primary" id="chooseFamilyParish" href="/myagapay/account#defaultParishId" hidden>Choose your home parish</a>
+      <section class="feature-availability-card directory-availability" id="directoryAvailability" aria-labelledby="directoryAvailabilityTitle" hidden>
+        <div class="feature-availability-art">
+          <img src="/images/myagapay/rublev-trinity.webp" alt="The Holy Trinity icon by Saint Andrei Rublev" width="514" height="640" />
+        </div>
+        <div class="feature-availability-copy">
+          <h2 id="directoryAvailabilityTitle">Directory is unavailable</h2>
+          <p id="directoryAvailabilityMessage"></p>
+          <div class="actions">
+            <button class="btn primary" id="openFamilyInformation" type="button" onclick="openPersonalDirectorySettings()">Set up family information</button>
+            <a class="btn primary" id="chooseFamilyParish" href="/myagapay/account#defaultParishId" hidden>Choose your home parish</a>
+          </div>
         </div>
       </section>
       <div id="directoryNotice" class="notice" hidden></div>
@@ -1345,7 +1350,7 @@
       document.body.dataset.directoryAvailability = unavailable ? "unavailable" : "";
       notice.hidden = !unavailable || (familyView && canPrepare);
       document.getElementById("directoryAvailabilityMessage").textContent = canPrepare
-        ? "Your parish hasn’t activated its directory. You can prepare your family information now for parish review."
+        ? "Your parish hasn’t enabled its directory yet. You can set up your family information privately in the meantime."
         : "Choose your home parish in Account to set up your family information and check Directory availability.";
       document.getElementById("openFamilyInformation").hidden = !canPrepare;
       document.getElementById("chooseFamilyParish").hidden = canPrepare;

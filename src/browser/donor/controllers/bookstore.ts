@@ -4,7 +4,7 @@
 // Parish Bookstore Payments — pay for books, prayer ropes, icons, candles, and
 // other devotional items directly from My AGAPAY. Stripe shows sales tax
 // during checkout when it applies for the parish's state and tax settings.
-// See handleDonorBookstore in src/handlers/bookstore.js for the server side.
+// See handleDonorBookstore in src/handlers/donor-bookstore.ts for the server side.
 // ------------------------------------------------------------------
 
 const BOOKSTORE_STATUS_TONE: Record<string, string> = {
@@ -13,16 +13,6 @@ const BOOKSTORE_STATUS_TONE: Record<string, string> = {
   failed: 'wine',
   expired: 'muted',
   refunded: 'muted',
-};
-
-const BOOKSTORE_FULFILLMENT_LABELS: Record<string, string> = {
-  pending: 'Awaiting pickup',
-  ready: 'Ready for pickup',
-  picked_up: 'Picked up',
-  shipped: 'Shipped',
-  fulfilled: 'Fulfilled',
-  cancelled: 'Cancelled',
-  none: '',
 };
 
 const BOOKSTORE_FALLBACK_FIELDS: DonorBookstoreFields[] = [
@@ -338,6 +328,8 @@ function renderBookstoreProducts(products: DonorBookstoreExperienceProduct[] = [
 }
 
 function renderBookstoreCart() {
+  const confirmation = document.getElementById('bookstoreItemsInHand') as HTMLInputElement | null;
+  if (confirmation) confirmation.checked = false;
   const list = document.getElementById('bookstoreCartList') as HTMLElement;
   const total = document.getElementById('bookstoreCartTotal') as HTMLElement;
   const count = document.getElementById('bookstoreCartCount') as HTMLElement;
@@ -762,7 +754,7 @@ function renderBookstoreParishContext(parish: DonorBookstoreParish | null = null
   setText(
     'bookstoreHeroDescription',
     parishName
-      ? 'Browse books and parish goods, add what you need, and check out securely from your phone.'
+      ? 'Use your phone to pay for items you’ve picked out at the parish bookstore.'
       : 'Choose a church below to browse its bookstore without leaving this page.'
   );
 }
@@ -866,7 +858,8 @@ async function selectBookstoreParish(parishId: string) {
     if (revision !== bookstoreLoadRevision) return;
     writeDonorCache(`bookstore:${parishId}`, payload);
     renderBookstorePayload(payload);
-    setDonorStatus(`You’re now shopping at ${parish.name || 'this parish'}.`, 'success');
+    if (payload.available !== false)
+      setDonorStatus(`You’re now shopping at ${parish.name || 'this parish'}.`, 'success');
   } catch (err) {
     setDonorStatus((err as Error).message || 'That bookstore could not be opened.', 'error');
   } finally {
@@ -948,7 +941,7 @@ async function loadDonorBookstorePage() {
     const form = document.getElementById('bookstoreForm');
     if (notice) {
       notice.style.display = 'block';
-      notice.textContent = 'Choose a church to see whether its bookstore is available.';
+      notice.innerHTML = '<p class="notice">Choose a church to see whether its bookstore is available.</p>';
     }
     if (form) form.style.display = 'none';
     if (list) list.innerHTML = '';
@@ -983,9 +976,11 @@ function renderBookstorePayload(payload: DonorPagePayload = {}) {
   const list = document.getElementById('bookstoreOrderList') as HTMLElement;
   const form = document.getElementById('bookstoreForm') as HTMLFormElement;
   const unavailableNotice = document.getElementById('bookstoreUnavailableNotice') as HTMLElement;
+  const cartButton = document.querySelector<HTMLButtonElement>('.boutique-bag');
 
   const available = payload.available !== false; // default to showing the form while first loading
   if (form) form.style.display = available ? '' : 'none';
+  if (cartButton) cartButton.hidden = !available;
   bookstoreProducts = Array.isArray(payload.products) ? payload.products : [];
   renderBookstoreProducts(bookstoreProducts);
   renderBookstoreCart();
@@ -994,9 +989,16 @@ function renderBookstorePayload(payload: DonorPagePayload = {}) {
     unavailableNotice.innerHTML = available
       ? ''
       : `
-      <p style="margin:0 0 8px;">Your parish hasn't activated Bookstore Payments yet.</p>
-      <p style="margin:0 0 12px;">Bookstore Payments are part of the AGAPAY Parish+ premium add-on. You can request this feature and AGAPAY will let your parish know donors are interested.</p>
-      <button type="button" class="btn btn-ghost btn-sm" onclick="requestBookstoreFeature(this)">Request this feature for my parish</button>
+      <section class="feature-availability-card" aria-labelledby="bookstoreSetupTitle">
+        <div class="feature-availability-art">
+          <img src="/images/myagapay/sinai-pantocrator.webp" alt="Christ Pantocrator icon from Saint Catherine’s Monastery, Sinai" width="335" height="640" />
+        </div>
+        <div class="feature-availability-copy">
+          <h2 id="bookstoreSetupTitle">Your parish hasn’t set up Bookstore checkout yet</h2>
+          <p>If you’d like to pay for items from your phone at the parish bookstore, you can let AGAPAY know.</p>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="requestBookstoreFeature(this)">Request this feature for my parish</button>
+        </div>
+      </section>
     `;
   }
 
@@ -1041,7 +1043,6 @@ function bookstoreOrderRow(row: DonorBookstoreOrder) {
     'Item';
   const isPaid = row.paymentStatus === 'paid';
   const items = Array.isArray(row.items) ? row.items : [];
-  const fulfillmentLabel = BOOKSTORE_FULFILLMENT_LABELS[row.fulfillmentStatus] || '';
   const dateLabel = shortDate(row.createdAt);
 
   // Paid orders expand into a real line-item receipt. Unpaid/failed/expired
@@ -1070,7 +1071,7 @@ function bookstoreOrderRow(row: DonorBookstoreOrder) {
     <button type="button" class="bk-receipt-head" onclick="this.closest('.bk-receipt').classList.toggle('is-open')" aria-expanded="false">
       <div class="bk-receipt-summary">
         <span class="sac-row-type">${escapeHtml(row.itemDescription)}</span>
-        <span class="sac-row-meta">${escapeHtml(categoryLabel)} &middot; ${dateLabel}${fulfillmentLabel ? ` &middot; ${escapeHtml(fulfillmentLabel)}` : ''}</span>
+        <span class="sac-row-meta">${escapeHtml(categoryLabel)} &middot; ${dateLabel}</span>
       </div>
       <div class="bk-receipt-head-right">
         <span class="bk-receipt-total">${formatCentsAsDollars(row.totalChargedCents || row.subtotalCents)}</span>
@@ -1111,7 +1112,8 @@ async function submitBookstoreOrder(event: Event) {
     setDonorStatus('Add at least one item to your cart before checkout.', 'error');
     return;
   }
-  const pickupNote = (document.getElementById('bookstorePickupNote') as HTMLInputElement)?.value || '';
+  const confirmation = document.getElementById('bookstoreItemsInHand') as HTMLInputElement;
+  if (!confirmation?.reportValidity()) return;
   const coverFees = (document.getElementById('bookstoreCoverFees') as HTMLInputElement)?.checked !== false;
   const items = bookstoreCart.map((item) =>
     item.type === 'product'
@@ -1136,7 +1138,7 @@ async function submitBookstoreOrder(event: Event) {
       body: JSON.stringify({
         parishId,
         items,
-        pickupNote,
+        itemsInHand: confirmation.checked,
         coverFees,
         email: session.email,
       }),
@@ -1151,7 +1153,7 @@ async function submitBookstoreOrder(event: Event) {
 function handleBookstoreCheckoutReturn() {
   const params = new URLSearchParams(window.location.search);
   if (params.get('order_success') === '1') {
-    setDonorStatus('Payment received — thank you! Your parish will let you know when your item is ready.', 'success');
+    setDonorStatus('Thank you for checking out. Your receipt will be emailed once payment is confirmed.', 'success');
     window.history.replaceState({}, '', '/myagapay/bookstore');
   } else if (params.get('order_canceled') === '1') {
     setDonorStatus('Checkout canceled. Your order was not charged.', 'info');

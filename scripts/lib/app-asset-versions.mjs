@@ -7,6 +7,8 @@ import { repoRoot } from './browser-composed-source.mjs';
 // references so one content version is used by every consumer.
 // Admin keeps its network-only service-worker policy while using content versions.
 export const pageAssets = Object.freeze([
+  '/myagapay/account.css',
+  '/myagapay/feature-availability.css',
   '/styles/give.css',
   '/styles/koinonia-preview.css',
   '/myagapay/manifest.webmanifest',

@@ -102,20 +102,6 @@ function bkPaymentPill(status: string | undefined) {
   return `<span class="bk-pill bk-pill--${tone}">${escapeHtml(label)}</span>`;
 }
 
-function bkFulfillPill(status: string | undefined) {
-  if (!status || status === 'none') return '';
-  const map: Record<string, string[]> = {
-    pending: ['Pending pickup', 'warn'],
-    ready: ['Ready', 'info'],
-    picked_up: ['Picked up', 'ok'],
-    shipped: ['Shipped', 'ok'],
-    fulfilled: ['Fulfilled', 'ok'],
-    cancelled: ['Cancelled', 'muted'],
-  };
-  const [label, tone] = map[status!] || [status, 'muted'];
-  return `<span class="bk-pill bk-pill--${tone}">${escapeHtml(label)}</span>`;
-}
-
 function bkSparkline(trend: ParishBookstoreTrend[]) {
   const max = Math.max(1, ...trend.map((t) => t.grossCents));
   return `
@@ -231,7 +217,7 @@ function renderBookstoreSalesPanel() {
             <input type="search" id="bookstoreOrderSearch" placeholder="Search buyer or item…" value="${escapeAttr(bookstoreSalesState.query || '')}" onkeydown="if(event.key==='Enter')searchBookstoreOrders(this.value)" />
           </div>
         </header>
-        ${bookstoreOrderAttention ? `<p>${bookstoreOrderAttention === 'ready' ? 'Orders ready to fulfill' : 'Inventory exceptions'} <button type="button" class="btn btn-ghost btn-sm" onclick="setBookstoreOrderAttention('')">Show all orders</button></p>` : ''}
+        ${bookstoreOrderAttention ? '<p>Inventory exceptions <button type="button" class="btn btn-ghost btn-sm" onclick="setBookstoreOrderAttention(\'\')">Show all orders</button></p>' : ''}
         <div id="bookstoreOrderList" class="bk-order-list">${renderBookstoreOrderRows(bookstoreSalesState.orders)}</div>
         <div class="bk-ledger-foot">${
           bookstoreSalesState.nextCursor
@@ -270,14 +256,14 @@ function renderBookstoreOrderRows(orders: ParishCommerceOrder[]) {
             </div>
             <div class="bk-order-side">
               <div class="bk-order-amounts"><b>${moneyFull(o.grossCents)}</b><span>net ${moneyFull(o.netCents)}</span></div>
-              <div class="bk-order-tags">${inventoryAttention ? '<span class="bk-pill bk-pill--danger bk-oversold-badge">Oversold · needs review</span>' : ''}${bkPaymentPill(o.paymentStatus)}${bkFulfillPill(o.fulfillmentStatus)}</div>
+              <div class="bk-order-tags">${inventoryAttention ? '<span class="bk-pill bk-pill--danger bk-oversold-badge">Oversold · needs review</span>' : ''}${bkPaymentPill(o.paymentStatus)}</div>
               <span class="bk-order-date">${dateLabel}</span>
               <svg class="bk-order-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m3 5 3 3 3-3"/></svg>
             </div>
           </button>
           <div class="bk-order-detail">
             <div class="bk-order-detail-inner">
-              ${inventoryAttention ? `<div class="bk-inventory-alert"><strong>Paid past available stock</strong><span>This order needs treasurer review. Confirm the count, arrange a backorder, or refund the donor as appropriate.</span></div>` : ''}
+              ${inventoryAttention ? '<div class="bk-inventory-alert"><strong>Paid past available stock</strong><span>Check the stock count and review whether a refund is needed.</span></div>' : ''}
               <div class="bk-order-detail-meta">
                 <span>${escapeHtml(o.donorEmail)}</span>
                 ${o.orderNumber ? `<span>#${escapeHtml(o.orderNumber)}</span>` : ''}
