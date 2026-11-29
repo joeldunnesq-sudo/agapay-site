@@ -16,7 +16,7 @@ const parishHandler = fs.readFileSync(new URL('../src/handlers/parish-sacraments
 const availability = fs.readFileSync(new URL('../src/lib/sacrament-availability.js', import.meta.url), 'utf8');
 const liveDashboard = dashboard.slice(
   dashboard.indexOf('id="sacramentsLiveContent"'),
-  dashboard.indexOf('<!-- ── DIRECTORY ADMIN TAB')
+  dashboard.indexOf('id="tab-directory"')
 );
 
 const checks = [
