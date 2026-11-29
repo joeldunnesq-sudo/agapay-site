@@ -334,7 +334,7 @@ let accountingSelectedWorkspace = '';
 
 function openAccountingWorkspace(section: string | undefined) {
   if (!section || !accountingWorkspaceDefinition(section)) return;
-  if (section === 'close') return setAccountingView('close');
+  if (section === 'close' || section === 'commerce') return setAccountingView(section);
   accountingCloseTaskCode = '';
   accountingSelectedWorkspace = section;
   setAccountingView('workspace');

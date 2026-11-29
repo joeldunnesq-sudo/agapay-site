@@ -217,17 +217,11 @@ const ACCOUNTING_WORKSPACES = {
   },
   bank: {
     title: 'Banking & giving',
-    views: ['banking', 'integrations', 'commerce'],
+    views: ['banking', 'integrations'],
     tools: [
       ['Bank accounts', 'Review accounts and record transfers.', 'openAccountingHomeBankAccounts()', 'banking'],
       ['Bank reconciliation', 'Match statements to the books.', 'openAccountingHomeBank()'],
       ['Giving payouts', 'Review deposits, funds, fees, and refunds.', 'openAccountingGivingReconciliation()'],
-      [
-        'Commerce',
-        'Review sales, refunds, Stripe fees, and fund mappings.',
-        "setAccountingView('commerce')",
-        'commerce',
-      ],
       [
         'Posting & integrations',
         'Review source activity, posting exceptions, and connections.',
@@ -236,6 +230,7 @@ const ACCOUNTING_WORKSPACES = {
       ],
     ],
   },
+  commerce: { title: 'Commerce', views: ['commerce'], tools: [] },
   funds: {
     title: 'Funds & assets',
     views: ['assets'],
@@ -322,7 +317,7 @@ function renderAccountingWorkspaceDirectory(pane) {
   const section = accountingWorkspaceDefinition(accountingSelectedWorkspace);
   if (!section) return;
   const parishTier = accountingData.tier === 'advanced_operations';
-  const tools = section.tools.filter((tool) => !['budgets', 'commerce'].includes(tool[3] || '') || parishTier);
+  const tools = section.tools.filter((tool) => tool[3] !== 'budgets' || parishTier);
   pane.innerHTML = `<section class="acct-workspace-directory"><h2 id="accountingWorkspaceHeading" tabindex="-1">${escapeHtml(section.title)}</h2>
     ${accountingSelectedWorkspace === 'activity' ? `<div class="acct-command-actions acct-workspace-entry-actions">${accountingOverviewEntryActions()}</div>` : ''}
     ${accountingSelectedWorkspace === 'close' ? accountingMonthEndChecklist() : ''}
@@ -431,6 +426,8 @@ function syncAccountingWorkspaceNavigation() {
               workspace2.views.includes(accountingView)
             )?.[0];
   document.querySelectorAll('.acct-workspace-menu button').forEach((button) => {
+    if (button.dataset.accountingWorkspace === 'commerce')
+      button.hidden = accountingData.tier !== 'advanced_operations';
     const selected = (button.dataset.accountingWorkspace || button.dataset.accountingView) === active;
     button.classList.toggle('active', selected);
     if (selected) button.setAttribute('aria-current', 'page');
@@ -439,7 +436,7 @@ function syncAccountingWorkspaceNavigation() {
   const back = document.getElementById('accountingBackToWorkspace');
   if (!back) return;
   const workspace = active && accountingWorkspaceDefinition(active);
-  back.hidden = !workspace || accountingView === 'workspace' || active === 'close';
+  back.hidden = !workspace || accountingView === 'workspace' || active === 'close' || active === 'commerce';
   if (active && workspace && !back.hidden) {
     back.textContent = `← Back to ${workspace.title}`;
     back.dataset.workspace = active;

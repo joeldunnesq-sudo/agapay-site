@@ -279,7 +279,7 @@ window.ParishFeatureRegistry.register('accounting', {
 let accountingSelectedWorkspace = '';
 function openAccountingWorkspace(section) {
   if (!section || !accountingWorkspaceDefinition(section)) return;
-  if (section === 'close') return setAccountingView('close');
+  if (section === 'close' || section === 'commerce') return setAccountingView(section);
   accountingCloseTaskCode = '';
   accountingSelectedWorkspace = section;
   setAccountingView('workspace');
