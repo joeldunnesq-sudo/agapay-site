@@ -104,6 +104,8 @@ const SECRET_TABLES = new Set([
   'parish_mfa_activity',
   'privileged_webauthn_credentials',
   'push_subscriptions',
+  // Calendar snapshots can contain a private feed URL.
+  'parish_push_feed_checks',
 ]);
 export function scopeParent(name: string) {
   return JOIN_SCOPES[name] || null;
