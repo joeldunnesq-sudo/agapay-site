@@ -83,11 +83,10 @@ function renderCommerceOfferingQr(details) {
   target.innerHTML = qr.createSvgTag(4, 16).replace('<svg ', '<svg role="img" aria-label="Payment QR code" ');
   download.hidden = false;
 }
-function downloadCommerceOfferingQr(button) {
-  const details = button.closest('details');
-  const svg = details?.querySelector('[data-offering-qr] svg');
+function downloadCommerceOfferingQr(details) {
+  const svg = details.querySelector('[data-offering-qr] svg');
   if (!svg) return;
-  downloadBlob(`listing-${details?.dataset.variantId}-qr.svg`, new Blob([svg.outerHTML], { type: 'image/svg+xml' }));
+  downloadBlob(`listing-${details.dataset.variantId}-qr.svg`, new Blob([svg.outerHTML], { type: 'image/svg+xml' }));
 }
 async function loadEventsOversightPanel(offeringKind = 'event', force = false) {
   const kind = commerceOfferingKind(offeringKind);
@@ -169,10 +168,10 @@ function renderEventsOversightPanel(offeringKind = 'event') {
         <button class="btn btn-ghost btn-sm" type="button" onclick="toggleEventsOversightStatus('${escapeHtml(item.id)}','${item.status === 'active' ? 'archived' : 'active'}','${kind}')">${item.status === 'active' ? 'Archive' : 'Publish'}</button>
       </div>${
         guestUrl
-          ? `<details data-variant-id="${escapeAttr(item.variantId)}" ontoggle="if(this.open) renderCommerceOfferingQr(this)">
+          ? `<details data-variant-id="${escapeAttr(item.variantId)}">
         <summary>Payment QR code</summary>
         <div data-offering-qr></div>
-        <div class="bookstore-header-actions"><a class="btn btn-ghost btn-sm" href="${escapeAttr(guestUrl)}" target="_blank" rel="noopener">Open guest checkout</a><button class="btn btn-ghost btn-sm" type="button" onclick="downloadCommerceOfferingQr(this)" hidden>Download QR (SVG)</button></div>
+        <div class="bookstore-header-actions"><a class="btn btn-ghost btn-sm" href="${escapeAttr(guestUrl)}" target="_blank" rel="noopener">Open guest checkout</a><button class="btn btn-ghost btn-sm" type="button" hidden>Download QR (SVG)</button></div>
       </details>`
           : ''
       }</td>
@@ -207,6 +206,12 @@ function renderEventsOversightPanel(offeringKind = 'event') {
     }
     <div class="acct-list-head"><div><span class="acct-kicker">Recent activity</span><h2>${copy.plural} sales</h2><p>Checkout tax, receipt state, and fulfillment are shown for the latest paid orders.</p></div></div>
     ${orderRows ? `<div class="acct-table-wrap"><table class="acct-table"><thead><tr><th>Order</th><th>Customer</th><th>Subtotal</th><th>Tax</th><th>Total</th><th>Fulfillment</th><th>Receipt</th></tr></thead><tbody>${orderRows}</tbody></table></div>` : `<p class="bk-panel-empty">No paid ${copy.plural.toLowerCase()} orders yet.</p>`}`;
+  for (const details of body.querySelectorAll('details[data-variant-id]')) {
+    details.addEventListener('toggle', () => {
+      if (details.open) renderCommerceOfferingQr(details);
+    });
+    details.querySelector('button')?.addEventListener('click', () => downloadCommerceOfferingQr(details));
+  }
 }
 async function submitParishCommerceOffering(event, offeringKind) {
   event.preventDefault();
