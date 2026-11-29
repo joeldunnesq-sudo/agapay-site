@@ -40,6 +40,7 @@ export const PORTABILITY_SCHEMA: Readonly<Partial<Record<string, readonly string
   "commerce_registered_devices": ["commerce_module","created_at","created_by","device_token_hash","device_type","friendly_name","id","last_seen_at","parish_id","permissions_json","status","updated_at"],
   "commerce_weekly_reports": ["commerce_module","created_at","email_id","error","id","order_count","parish_id","parish_net_cents","recipient_email","report_key","sent_at","status","subject","subtotal_cents","tax_cents","total_charged_cents","updated_at","week_end","week_start"],
   "consumer_passkey_accounts": ["created_at","donor_email","id","updated_at"],
+  "consumer_email_codes": ["attempts","challenge","code_hash","email","expires_at","sent_at"],
   "consumer_passkey_transactions": ["account_id","attempts","consumed_at","created_at","expires_at","id","purpose","token_hash","token_salt","webauthn_challenge"],
   "consumer_webauthn_credentials": ["account_id","backed_up","counter","created_at","credential_id","credential_public_key","device_type","label","last_used_at","transports_json"],
   "courses": ["academic_year_id","child_id","course_title","created_at","credit_hours","grade_level","household_id","id","subject_category","updated_at"],
