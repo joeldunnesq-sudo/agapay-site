@@ -62,8 +62,8 @@ assert.match(
 
 assert.match(
   parishDashboard,
-  /dashboard-boot-card[\s\S]*?<img src="\/images\/app\/icon-512\.png"/,
-  'the parish dashboard loading screen must use the high-resolution AGAPAY app icon'
+  /dashboard-boot-card[\s\S]*?<img src="\/images\/app\/icon-192\.png"/,
+  'the parish dashboard loading screen must use the smaller AGAPAY loading icon'
 );
 assert.match(
   parishStyles,

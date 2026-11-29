@@ -30,7 +30,10 @@ const context = vm.createContext({
   dedicatedGivingUrl: () => url,
   dedicatedGivingEmbedUrl: () => (url ? url + '?embed=1&preview=parish' : ''),
   escapeHtml: (v) => String(v).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;'),
-  window: { location: { origin: 'https://example.test' } },
+  window: {
+    location: { origin: 'https://example.test' },
+    AgapayMfa: { loadQrEncoder: async () => context.qrcode },
+  },
   navigator: { clipboard: { writeText: async (v) => copied.push(v) } },
   setStatus: (...args) => statuses.push(args),
   downloadBlob: (name, blob) => downloads.push({ name, blob }),
@@ -119,7 +122,9 @@ assert.match(statuses.at(-1)[0], /Unable to render bulletin/);
 assert.equal(revoked.length, 6);
 assert.match(context.positionBulletinQr('', 10, 20, 30), /QR code/);
 assert.equal(context.positionBulletinQr('invalid', 10, 20, 30), 'invalid');
-context.qrcode = undefined;
+context.window.AgapayMfa.loadQrEncoder = async () => {
+  throw new Error('QR code unavailable');
+};
 await context.renderQrCode();
 assert.match(elements.get('qrCode').innerHTML, /QR unavailable/);
 console.log(

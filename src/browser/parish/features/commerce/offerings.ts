@@ -81,12 +81,14 @@ function eventsMoney(cents: unknown) {
   return (Number(cents || 0) / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 }
 
-function renderCommerceOfferingQr(details: HTMLDetailsElement) {
+async function renderCommerceOfferingQr(details: HTMLDetailsElement) {
   const target = details.querySelector('[data-offering-qr]');
   const link = details.querySelector<HTMLAnchorElement>('a');
   const download = details.querySelector<HTMLButtonElement>('button');
   if (!target || !link || !download || target.querySelector('svg')) return;
-  if (typeof qrcode === 'undefined') {
+  const qrcode = await window.AgapayMfa.loadQrEncoder().catch(() => null);
+  if (!details.isConnected || !details.open || target.querySelector('svg')) return;
+  if (!qrcode) {
     target.textContent = 'QR code unavailable. You can still open the guest checkout link.';
     return;
   }
@@ -227,7 +229,7 @@ function renderEventsOversightPanel(offeringKind = 'event') {
     ${orderRows ? `<div class="acct-table-wrap"><table class="acct-table"><thead><tr><th>Order</th><th>Customer</th><th>Subtotal</th><th>Tax</th><th>Total</th><th>Fulfillment</th><th>Receipt</th></tr></thead><tbody>${orderRows}</tbody></table></div>` : `<p class="bk-panel-empty">No paid ${copy.plural.toLowerCase()} orders yet.</p>`}`;
   for (const details of body.querySelectorAll<HTMLDetailsElement>('details[data-variant-id]')) {
     details.addEventListener('toggle', () => {
-      if (details.open) renderCommerceOfferingQr(details);
+      if (details.open) void renderCommerceOfferingQr(details);
     });
     details.querySelector('button')?.addEventListener('click', () => downloadCommerceOfferingQr(details));
   }

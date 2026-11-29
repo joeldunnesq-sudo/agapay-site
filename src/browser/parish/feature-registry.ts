@@ -59,7 +59,7 @@
     if (!pending) {
       const templates = Array.from(
         document.querySelectorAll<HTMLTemplateElement>('template[data-parish-tab-styles]')
-      ).filter((template) => template.dataset.parishTabStyles === tab);
+      ).filter((template) => template.dataset.parishTabStyles?.split(' ').includes(tab));
       if (!templates.length) return null;
       pending = Promise.all(templates.map(loadTemplateAssets))
         .then(() => {

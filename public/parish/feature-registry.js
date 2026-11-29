@@ -45,8 +45,8 @@
     if (styledTabs.has(tab)) return null;
     let pending = tabStyleLoads.get(tab);
     if (!pending) {
-      const templates = Array.from(document.querySelectorAll('template[data-parish-tab-styles]')).filter(
-        (template) => template.dataset.parishTabStyles === tab
+      const templates = Array.from(document.querySelectorAll('template[data-parish-tab-styles]')).filter((template) =>
+        template.dataset.parishTabStyles?.split(' ').includes(tab)
       );
       if (!templates.length) return null;
       pending = Promise.all(templates.map(loadTemplateAssets))

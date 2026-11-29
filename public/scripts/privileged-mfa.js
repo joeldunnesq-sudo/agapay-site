@@ -6,6 +6,8 @@
   let stepUpPromise = null;
   let qrEncoderPromise = null;
   function loadQrEncoder() {
+    const existing = window.qrcode;
+    if (existing) return Promise.resolve(existing);
     if (!qrEncoderPromise) {
       qrEncoderPromise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
@@ -415,6 +417,7 @@ ${codes.join('\n')}
   window.AgapayMfa = {
     runFlow,
     installFetchStepUp,
+    loadQrEncoder,
     isSupported: () => Boolean(window.PublicKeyCredential && navigator.credentials),
   };
 })();

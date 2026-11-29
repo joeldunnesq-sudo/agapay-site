@@ -267,6 +267,21 @@ async function openAccountingMigration() {
     accountingMigrationOpening = false;
   }
 }
+async function openAccountingRecovery(button) {
+  const parish = currentParish;
+  if (!parish || button.disabled) return;
+  button.disabled = true;
+  try {
+    await window.ParishFeatureRegistry.loadAssets('parish-recovery-assets');
+    if (currentParish === parish && activeTab === 'accounting')
+      window.ParishRecovery?.openAccounting({ parishId: parish.parishId, headers: authHeaders });
+  } catch {
+    setStatus('Backup and restore could not load. Select it again to retry.', 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+Object.assign(window, { openAccountingRecovery });
 window.ParishFeatureRegistry.register('accounting', {
   load: (force) => loadParishAccounting(force === true),
   refresh: () => loadParishAccounting(true),

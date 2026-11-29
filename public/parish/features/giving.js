@@ -49,7 +49,6 @@ function refreshGivingDashboard() {
 window.ParishFeatureRegistry.register('giving', {
   load: loadGivingTab,
   refresh: refreshGivingDashboard,
-  init: initReconciliationMonths,
   renderOverview: renderGivingOverviewStatus,
   renderOptions: renderGivingOptionsEditor,
 });

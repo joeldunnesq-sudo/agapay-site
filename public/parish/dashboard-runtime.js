@@ -108,7 +108,15 @@ async function loadDashboardInner(btn) {
   }
   try {
     const readDashboard = async () => {
-      const res = await fetch('/api/parish/dashboard/' + encodeURIComponent(parishId), { headers: authHeaders() });
+      const headers = authHeaders();
+      const early =
+        initialLoad && !headers['X-AGAPAY-Accounting-Token']
+          ? await window.takeParishDashboardResponse?.(parishId, headers.Authorization.slice('Bearer '.length))
+          : void 0;
+      const res =
+        early && early.status !== 428
+          ? early
+          : await fetch('/api/parish/dashboard/' + encodeURIComponent(parishId), { headers });
       if (!res.ok) throw Object.assign(new Error('Dashboard request failed'), { status: res.status });
       const data2 = await res.json();
       if (!data2.parish || typeof data2.parish !== 'object' || Array.isArray(data2.parish) || !data2.parish.parishId) {

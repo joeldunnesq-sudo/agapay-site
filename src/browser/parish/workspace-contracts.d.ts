@@ -38,12 +38,27 @@ interface ParishMfaResult extends Record<string, unknown> {
   parishId?: string;
   identityEmail?: string;
 }
+interface ParishQrEncoder {
+  (
+    version: number,
+    level: string
+  ): {
+    addData(value: string, mode?: string): void;
+    make(): void;
+    createSvgTag(cellSize: number, margin: number): string;
+  };
+}
+
+declare const qrcode: ParishQrEncoder;
+
 interface Window {
+  takeParishDashboardResponse?(id: string, token: string): Promise<Response> | undefined;
   ParishFeatureRegistry: ParishFeatureRegistryApi;
   AgapayDiagnostics: { report(error: unknown, operation: unknown): string; recent(): ParishDiagnosticEntry[] };
   AgapayMfa: {
     installFetchStepUp(): void;
     isSupported(): boolean;
+    loadQrEncoder(): Promise<ParishQrEncoder>;
     runFlow(
       input: Record<string, unknown>,
       options?: {

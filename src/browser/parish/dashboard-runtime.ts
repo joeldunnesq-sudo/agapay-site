@@ -127,7 +127,16 @@ async function loadDashboardInner(btn: HTMLButtonElement | null | undefined) {
   }
   try {
     const readDashboard = async () => {
-      const res = await fetch('/api/parish/dashboard/' + encodeURIComponent(parishId), { headers: authHeaders() });
+      const headers = authHeaders();
+      const early =
+        initialLoad && !headers['X-AGAPAY-Accounting-Token']
+          ? await window.takeParishDashboardResponse?.(parishId, headers.Authorization.slice('Bearer '.length))
+          : undefined;
+      // Let the normal fetch wrapper handle MFA challenges.
+      const res =
+        early && early.status !== 428
+          ? early
+          : await fetch('/api/parish/dashboard/' + encodeURIComponent(parishId), { headers });
       if (!res.ok) throw Object.assign(new Error('Dashboard request failed'), { status: res.status });
       const data = (await res.json()) as {
         parish: ParishWorkspaceIdentity;

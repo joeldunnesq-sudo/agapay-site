@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
-import { openParishFixture } from './lib/parish-browser-fixture.mjs';
+import { openParishFixture, parish } from './lib/parish-browser-fixture.mjs';
 import { DISCLOSURE } from '../src/recovery/service.js';
 
 const browser = await chromium.launch({ headless: true });
@@ -72,7 +72,9 @@ try {
     document.querySelector('#settings [data-recovery-status]').textContent.includes('Verified restore-ready')
   );
   assert.equal(requests[0].body.scope, 'parish');
-  await page.getByRole('button', { name: 'Backup & restore', exact: true }).click();
+  await page.evaluate(() =>
+    window.ParishRecovery.openAccounting({ parishId: currentParish.parishId, headers: authHeaders })
+  );
   const panel = page.locator('dialog [data-panel]');
   await panel.locator('[data-recovery-restore]').click();
   const confirm = page.locator('dialog').filter({ has: page.locator('form') });
@@ -101,10 +103,42 @@ try {
   assert.equal(submitted.scope, 'accounting');
   assert.equal(submitted.snapshotId, id);
   assert.equal(submitted.acknowledged, true);
-  const fixture = await openParishFixture(browser);
+  const fixture = await openParishFixture(
+    browser,
+    () => ({
+      parish: {
+        ...parish,
+        subscriptionTier: 'parish',
+        accountingAvailable: true,
+        entitlements: { modules: { accounting: { included: true } } },
+      },
+    }),
+    { '/accounting-access/activation': { body: { status: 'not_started' } } }
+  );
   try {
+    const recoveryRequests = [];
+    fixture.page.on('request', (request) => {
+      if (/\/(?:recovery|backup|portability)\.(?:js|css)$/.test(new URL(request.url()).pathname))
+        recoveryRequests.push(new URL(request.url()).pathname);
+    });
     await fixture.open();
-    await fixture.page.waitForFunction(() => document.querySelector('#parishBackupCard [data-recovery-backup]'));
+    await fixture.page.locator('body.dashboard-ready').waitFor();
+    assert.deepEqual(recoveryRequests, []);
+    await fixture.page.locator('#nav-settings').click();
+    assert.deepEqual(recoveryRequests, []);
+    await fixture.page.evaluate(() => window.switchTab('accounting'));
+    assert.deepEqual(recoveryRequests, []);
+    await fixture.page.locator('[data-recovery-toolbar]').click();
+    const recovery = fixture.page.locator('dialog.parish-recovery-dialog');
+    await recovery.getByText('Backup & restore · Accounting only').waitFor();
+    await recovery.getByRole('button', { name: 'Close', exact: true }).click();
+    await fixture.page.locator('#nav-settings').click();
+    await fixture.page.getByRole('button', { name: 'Backups', exact: true }).click();
+    await fixture.page.locator('#parishBackupCard [data-recovery-backup]').waitFor();
+    assert.equal(recoveryRequests.filter((path) => path === '/parish/recovery.js').length, 1);
+    await fixture.page.getByRole('button', { name: 'Parish profile', exact: true }).click();
+    await fixture.page.getByRole('button', { name: 'Backups', exact: true }).click();
+    assert.equal(recoveryRequests.filter((path) => path === '/parish/recovery.js').length, 1);
     assert.equal(await fixture.page.locator('[data-recovery-toolbar]').count(), 1);
     fixture.assertClean();
   } finally {

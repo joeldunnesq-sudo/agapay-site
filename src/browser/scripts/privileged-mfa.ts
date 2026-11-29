@@ -43,13 +43,15 @@ import type {} from '../native-contracts.js';
     version: number,
     level: string
   ) => {
-    addData(data: string, mode: string): void;
+    addData(data: string, mode?: string): void;
     make(): void;
-    createSvgTag(options: { cellSize: number; margin: number; scalable: boolean }): string;
+    createSvgTag(options: number | { cellSize: number; margin: number; scalable: boolean }, margin?: number): string;
   };
   let qrEncoderPromise: Promise<QrEncoder> | null = null;
 
   function loadQrEncoder() {
+    const existing = (window as unknown as { qrcode?: QrEncoder }).qrcode;
+    if (existing) return Promise.resolve(existing);
     if (!qrEncoderPromise) {
       qrEncoderPromise = new Promise<QrEncoder>((resolve, reject) => {
         const script = document.createElement('script');
@@ -491,6 +493,7 @@ import type {} from '../native-contracts.js';
   window.AgapayMfa = {
     runFlow,
     installFetchStepUp,
+    loadQrEncoder,
     isSupported: () => Boolean(window.PublicKeyCredential && navigator.credentials),
   };
 })();

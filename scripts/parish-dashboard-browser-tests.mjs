@@ -34,6 +34,40 @@ async function scenario(name, response, run, apiResponses) {
 }
 
 try {
+  await scenario(
+    'initial parish request starts before the app script and is consumed once',
+    () => ({ parish }),
+    async ({ page, open, requests }) => {
+      const releaseApp = Promise.withResolvers();
+      await page.route('**/parish/app.js?*', async (route) => {
+        await releaseApp.promise;
+        await route.fallback();
+      });
+      const earlyRequest = page.waitForRequest(
+        (request) => new URL(request.url()).pathname === '/api/parish/dashboard/synthetic-parish'
+      );
+      const loading = open();
+      try {
+        assert.equal((await earlyRequest).headers().authorization, 'Bearer synthetic-session-token');
+      } finally {
+        releaseApp.resolve();
+        await loading;
+      }
+      await ready(page);
+      assert.equal(requests(), 1);
+    }
+  );
+
+  await scenario(
+    'an early challenge goes through the normal authenticated request path',
+    (count) => (count === 1 ? { status: 428, body: { code: 'mfa_step_up_required' } } : { parish }),
+    async ({ page, open, requests }) => {
+      await open();
+      await ready(page);
+      assert.equal(requests(), 2);
+    }
+  );
+
   for (const width of [1440, 393]) {
     let importPosts = 0;
     const row = { rowNumber: 1, name: 'Alex Example', status: 'imported', emailStatus: 'not_requested' };
@@ -204,6 +238,9 @@ try {
         await rangeRequest;
         await page.getByRole('button', { name: 'View events' }).click();
         await page.locator('[data-commerce-panel="events"]').waitFor();
+        await page.getByText('Payment QR code', { exact: true }).click();
+        await page.locator('[data-offering-qr] svg[aria-label="Payment QR code"]').waitFor();
+        assert.equal(requests.filter((path) => path === '/vendor/qrcode.js').length, 1);
         await page.getByRole('tab', { name: 'Meals' }).click();
         await page.locator('[data-commerce-panel="meals"]').waitFor();
         await page.getByRole('tab', { name: 'Overview' }).click();
@@ -217,7 +254,19 @@ try {
         '/bookstore/count-sessions': { body: { sessions: [] } },
         '/bookstore/starter-catalog': { body: { catalog: [] } },
         '/bookstore/sales': { body: { kpis: {}, orders: [] } },
-        '/events': { body: { items: [] } },
+        '/events': {
+          body: {
+            items: [
+              {
+                id: 'fixture-event',
+                variantId: 'synthetic-event',
+                name: 'Synthetic parish event',
+                status: 'active',
+                priceCents: 1200,
+              },
+            ],
+          },
+        },
         '/events/sales': { body: { kpis: {}, orders: [] } },
       }
     );

@@ -7,6 +7,7 @@ import type {
 } from './app-contracts.js';
 import type { ParishAppBindings } from './app.js';
 declare const selectParishSettings: ParishAppBindings['selectParishSettings'];
+declare const loadParishBackup: ParishAppBindings['loadParishBackup'];
 
 // Match Boolean filtering while exposing its non-null result to TypeScript.
 function truthyParishSession<T>(value: T | null | undefined | false): value is NonNullable<T> {
@@ -123,6 +124,7 @@ function switchTab(tab: string, recordHistory = true): unknown {
   content?.classList.toggle('sacraments-tab-active', tab === 'sacraments');
   if (['accounting', 'reconcile'].includes(tab)) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   activeTab = tab;
+  if (tab === 'settings') void loadParishBackup();
   const titles: Record<string, string> = {
     giving: 'Giving Overview',
     reconcile: 'Monthly Reconciliation',

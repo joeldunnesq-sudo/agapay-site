@@ -210,7 +210,6 @@ export type ParishAppSettingsPayload = Partial<ParishAppIdentity> & {
   accountingCatalogChanged?: boolean;
 };
 export interface ParishAppGivingFeature extends ParishRegisteredFeature {
-  init(): unknown;
   renderOverview(): unknown;
   renderOptions(): unknown;
 }

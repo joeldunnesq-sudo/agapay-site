@@ -102,13 +102,13 @@ try {
   const fixture = await openParishFixture(browser);
   try {
     await fixture.open();
-    await fixture.page.waitForFunction(() =>
-      document.getElementById('parishBackupCard')?.textContent.includes('Parish backups')
-    );
+    await fixture.page.locator('body.dashboard-ready').waitFor();
+    assert.equal(await fixture.page.locator('#parishBackupCard [data-download]').count(), 0);
     await fixture.page.evaluate(() => {
       document.getElementById('nav-settings').click();
     });
     await fixture.page.locator('[data-settings-section="backup"]').click();
+    await fixture.page.locator('#parishBackupCard [data-download]').waitFor();
     assert.equal(await fixture.page.locator('#settings-backup').isVisible(), true);
     await fixture.page.locator('#parishBackupCard').scrollIntoViewIfNeeded();
     await fixture.page.screenshot({ path: 'artifacts/parish-backup/settings-desktop.png', fullPage: true });
