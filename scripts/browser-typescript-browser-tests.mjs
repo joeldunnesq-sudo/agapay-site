@@ -251,6 +251,18 @@ try {
     const groupsPage = await groupsContext.newPage(),
       groupsErrors = [],
       groupApi = [];
+    const commerceWrites = [];
+    const commerceItems = [
+      {
+        id: 'item',
+        variantId: 'variant',
+        name: "St. Mary's dinner",
+        priceCents: 1800,
+        eventDate: '2026-10-16',
+        status: 'active',
+        showOnCalendar: true,
+      },
+    ];
     const png = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZlWQAAAAASUVORK5CYII=',
       'base64'
@@ -367,23 +379,23 @@ try {
           sheet: { id: 'fixture-sheet', title: 'Fixture signup', status: 'draft', category: 'general' },
           slots: [{ id: 'slot', label: 'Bring bread', filledCount: 0, neededCount: 1 }],
         };
-      else if (url.pathname === root + '/commerce')
-        body = {
-          parishId: 'fixture-parish',
-          canManage: true,
-          items: [
-            {
-              id: 'item',
-              variantId: 'variant',
-              name: "St. Mary's dinner",
-              priceCents: 1800,
-              eventDate: '2026-10-16',
-              status: 'active',
-              showOnCalendar: true,
-            },
-          ],
-        };
-      else throw Error('Unexpected Groups fixture API ' + url.pathname);
+      else if (url.pathname === root + '/commerce' && request.method() === 'GET')
+        body = { parishId: 'fixture-parish', canManage: true, items: commerceItems };
+      else if (url.pathname === root + '/commerce' && request.method() === 'POST') {
+        const fields = request.postDataJSON();
+        commerceWrites.push(fields);
+        const item = { ...fields, id: 'test-meal', variantId: 'test-meal-ticket' };
+        commerceItems.push(item);
+        body = { ok: true, id: item.id, variantId: item.variantId };
+      } else if (url.pathname === root + '/commerce/test-meal' && request.method() === 'PATCH') {
+        const fields = request.postDataJSON();
+        commerceWrites.push(fields);
+        Object.assign(
+          commerceItems.find(({ id }) => id === 'test-meal'),
+          fields
+        );
+        body = { ok: true };
+      } else throw Error('Unexpected Groups fixture API ' + url.pathname);
       return route.fulfill({ json: body });
     });
     await groupsPage.goto(origin + '/myagapay/groups.html');
@@ -426,7 +438,40 @@ try {
     assert.equal((await download).suggestedFilename(), 'st-mary-s-dinner-qr.svg');
     await groupsPage.getByRole('button', { name: 'Duplicate for next year' }).click();
     assert.equal(await groupsPage.locator('#ministryCommerceCreateForm [name="eventDate"]').inputValue(), '');
-    assert.equal(await groupsPage.locator('#ministryCommerceCreateForm [name="status"]').inputValue(), 'draft');
+    const commerceForm = groupsPage.locator('#ministryCommerceCreateForm');
+    assert.equal(await commerceForm.getByRole('button', { name: 'Save draft' }).isVisible(), true);
+    await commerceForm.getByRole('button', { name: 'Cancel' }).click();
+    await groupsPage.getByText('Add a meal or event', { exact: true }).click();
+    await commerceForm.getByLabel('Listing type').selectOption('meal');
+    await commerceForm.getByLabel('Listing name').fill('Feast-day dinner');
+    await commerceForm.getByLabel(/Price per plate/).fill('18.50');
+    await commerceForm.getByLabel('Date', { exact: true }).fill('2027-01-03');
+    await commerceForm.getByLabel(/Quantity available/).fill('60');
+    await commerceForm.getByRole('button', { name: 'Save draft' }).click();
+    const dinner = groupsPage.locator('.ministry-commerce-card').filter({ hasText: 'Feast-day dinner' });
+    await dinner.getByRole('button', { name: 'Edit draft' }).waitFor();
+    assert.equal(commerceWrites[0].status, 'draft');
+    assert.equal(await dinner.getByText('Show payment QR code').count(), 0);
+    assert.equal(await dinner.getByText(/On parish calendar/).count(), 0);
+    await dinner.getByRole('button', { name: 'Edit draft' }).click();
+    assert.equal(await commerceForm.getByLabel(/Price per plate/).inputValue(), '18.50');
+    assert.equal(await commerceForm.getByLabel('Date', { exact: true }).inputValue(), '2027-01-03');
+    await commerceForm.getByLabel(/Price per plate/).fill('20');
+    await commerceForm.getByRole('button', { name: 'Publish listing' }).click();
+    await groupsPage.locator('#commerceQr-test-meal-ticket svg').waitFor();
+    assert.equal(commerceWrites[1].status, 'active');
+    assert.equal(commerceWrites[1].priceCents, 2000);
+    assert.equal(Object.hasOwn(commerceWrites[1], 'stockQuantity'), false);
+    await groupsPage.setViewportSize({ width: 1440, height: 950 });
+    await dinner.getByRole('button', { name: 'Edit listing' }).click();
+    assert.equal(await commerceForm.getByRole('button', { name: 'Publish listing' }).count(), 0);
+    await commerceForm.getByLabel('Location').fill('Parish Hall');
+    await commerceForm.getByRole('button', { name: 'Save changes' }).click();
+    await dinner.getByText(/Parish Hall/).waitFor();
+    assert.equal(Object.hasOwn(commerceWrites[2], 'status'), false);
+    await dinner.getByText('Show payment QR code').click();
+    await groupsPage.locator('#commerceQr-test-meal-ticket svg').waitFor();
+    assert.equal(await groupsPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
     await groupsPage.locator('.group-thread-back').click();
     assert.equal(new URL(groupsPage.url()).searchParams.has('group'), false);
     assert.ok(await groupsPage.evaluate(() => window.groupFixture.revoked.length > 0));
@@ -434,7 +479,7 @@ try {
     assert.deepEqual(groupsErrors, []);
     assert.equal(requests.get(groupsUrl), 1, 'one deferred support response is fetched on the Groups page');
     console.log(
-      'PASS - mobile Groups message escaping, private photo fetch/upload, read status, signup detail, commerce duplicate defaults and cleanup'
+      'PASS - Groups messages, private uploads, signup details, mobile Commerce drafts and QR publishing, desktop edits and stable listing identity'
     );
   } finally {
     await groupsContext.close();

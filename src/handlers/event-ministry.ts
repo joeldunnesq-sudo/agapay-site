@@ -29,7 +29,7 @@ import type {
 // Ministry writes are ownership-scoped so leaders cannot edit another
 // ministry's listing or one created by parish staff.
 
-import { d1All, d1First, d1Run, generateSecret } from '../lib/core.js';
+import { d1All, d1Batch, d1First, d1Run, generateSecret } from '../lib/core.js';
 
 import { findRegistrationByParishId } from './parish.js';
 
@@ -265,7 +265,7 @@ export async function patchMinistryCommerceItem(
   const product = await d1First<EventSqlRow>(
     env,
     `
-    SELECT p.id, v.id AS variant_id FROM commerce_products p
+    SELECT p.id, p.event_start_time, p.event_end_time, v.id AS variant_id FROM commerce_products p
     LEFT JOIN commerce_product_variants v ON v.product_id = p.id AND v.parish_id = p.parish_id AND v.commerce_module = 'events'
     WHERE p.id = ? AND p.parish_id = ? AND p.commerce_module = 'events' AND p.ministry_id = ?
     LIMIT 1
@@ -280,6 +280,29 @@ export async function patchMinistryCommerceItem(
     throw e;
   }
 
+  if (body.name !== undefined && !String(body.name || '').trim()) {
+    throw Object.assign(new Error('Name is required.'), { status: 422 });
+  }
+  if (body.eventStartTime !== undefined || body.eventEndTime !== undefined) {
+    const start = eventClockTime(body.eventStartTime ?? product.event_start_time);
+    const end = eventClockTime(body.eventEndTime ?? product.event_end_time);
+    if (end && !start) throw Object.assign(new Error('Add a start time before the end time.'), { status: 422 });
+  }
+
+  const editsStock = body.stockQuantity !== undefined || body.trackInventory !== undefined;
+  const checkStock = editsStock && body.expectedStockQuantity !== undefined;
+  const expectedStock = Number(body.expectedStockQuantity);
+  if (
+    checkStock &&
+    (!Number.isSafeInteger(expectedStock) || expectedStock < 0 || typeof body.expectedTrackInventory !== 'boolean')
+  )
+    throw Object.assign(new Error('Enter a valid remaining quantity.'), { status: 422 });
+  const stockPredicate = 'COALESCE(stock_quantity, 0) = ? AND COALESCE(track_inventory, 0) = ?';
+  const stockParameters = [expectedStock, body.expectedTrackInventory ? 1 : 0];
+  if (checkStock && !product.variant_id)
+    throw Object.assign(new Error('This listing has no ticket to update.'), { status: 409 });
+
+  const statements: { sql: string; params: unknown[] }[] = [];
   const now = new Date().toISOString();
   const productFields = [];
   const productParams = [];
@@ -326,11 +349,14 @@ export async function patchMinistryCommerceItem(
   if (productFields.length) {
     productFields.push('updated_at = ?');
     productParams.push(now, productId, parishId, ministryId);
-    await d1Run(
-      env,
-      `UPDATE commerce_products SET ${productFields.join(', ')} WHERE id = ? AND parish_id = ? AND commerce_module = 'events' AND ministry_id = ?`,
-      ...productParams
-    );
+    const availabilityGuard = checkStock
+      ? ` AND EXISTS (SELECT 1 FROM commerce_product_variants WHERE id = ? AND parish_id = ? AND ${stockPredicate})`
+      : '';
+    if (checkStock) productParams.push(product.variant_id, parishId, ...stockParameters);
+    statements.push({
+      sql: `UPDATE commerce_products SET ${productFields.join(', ')} WHERE id = ? AND parish_id = ? AND commerce_module = 'events' AND ministry_id = ?${availabilityGuard}`,
+      params: productParams,
+    });
   }
 
   if (product.variant_id) {
@@ -365,13 +391,19 @@ export async function patchMinistryCommerceItem(
     if (variantFields.length) {
       variantFields.push('updated_at = ?');
       variantParams.push(now, product.variant_id, parishId);
-      await d1Run(
-        env,
-        `UPDATE commerce_product_variants SET ${variantFields.join(', ')} WHERE id = ? AND parish_id = ? AND commerce_module = 'events'`,
-        ...variantParams
-      );
+      if (checkStock) variantParams.push(...stockParameters);
+      statements.push({
+        sql: `UPDATE commerce_product_variants SET ${variantFields.join(', ')} WHERE id = ? AND parish_id = ? AND commerce_module = 'events'${checkStock ? ` AND ${stockPredicate}` : ''}`,
+        params: variantParams,
+      });
     }
   }
 
+  // Both updates check the same inventory snapshot before the variant changes.
+  const results = await d1Batch(env, statements);
+  if (checkStock && !results?.at(-1)?.meta?.changes)
+    throw Object.assign(new Error('Availability changed. Reopen this listing to update the remaining quantity.'), {
+      status: 409,
+    });
   return { ok: true };
 }

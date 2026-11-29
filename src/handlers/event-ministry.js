@@ -1,5 +1,5 @@
 // Generated from src/handlers/event-ministry.ts by npm run build:server. Do not edit.
-import { d1All, d1First, d1Run, generateSecret } from '../lib/core.js';
+import { d1All, d1Batch, d1First, d1Run, generateSecret } from '../lib/core.js';
 import { findRegistrationByParishId } from './parish.js';
 import { commerceSuiteEnabledFor } from '../lib/entitlements.js';
 import '../lib/commerce-readiness.js';
@@ -179,7 +179,7 @@ async function patchMinistryCommerceItem(request, env, parishId, ministryId, pro
   const product = await d1First(
     env,
     `
-    SELECT p.id, v.id AS variant_id FROM commerce_products p
+    SELECT p.id, p.event_start_time, p.event_end_time, v.id AS variant_id FROM commerce_products p
     LEFT JOIN commerce_product_variants v ON v.product_id = p.id AND v.parish_id = p.parish_id AND v.commerce_module = 'events'
     WHERE p.id = ? AND p.parish_id = ? AND p.commerce_module = 'events' AND p.ministry_id = ?
     LIMIT 1
@@ -193,6 +193,27 @@ async function patchMinistryCommerceItem(request, env, parishId, ministryId, pro
     e.status = 404;
     throw e;
   }
+  if (body.name !== void 0 && !String(body.name || '').trim()) {
+    throw Object.assign(new Error('Name is required.'), { status: 422 });
+  }
+  if (body.eventStartTime !== void 0 || body.eventEndTime !== void 0) {
+    const start = eventClockTime(body.eventStartTime ?? product.event_start_time);
+    const end = eventClockTime(body.eventEndTime ?? product.event_end_time);
+    if (end && !start) throw Object.assign(new Error('Add a start time before the end time.'), { status: 422 });
+  }
+  const editsStock = body.stockQuantity !== void 0 || body.trackInventory !== void 0;
+  const checkStock = editsStock && body.expectedStockQuantity !== void 0;
+  const expectedStock = Number(body.expectedStockQuantity);
+  if (
+    checkStock &&
+    (!Number.isSafeInteger(expectedStock) || expectedStock < 0 || typeof body.expectedTrackInventory !== 'boolean')
+  )
+    throw Object.assign(new Error('Enter a valid remaining quantity.'), { status: 422 });
+  const stockPredicate = 'COALESCE(stock_quantity, 0) = ? AND COALESCE(track_inventory, 0) = ?';
+  const stockParameters = [expectedStock, body.expectedTrackInventory ? 1 : 0];
+  if (checkStock && !product.variant_id)
+    throw Object.assign(new Error('This listing has no ticket to update.'), { status: 409 });
+  const statements = [];
   const now = /* @__PURE__ */ new Date().toISOString();
   const productFields = [];
   const productParams = [];
@@ -239,11 +260,14 @@ async function patchMinistryCommerceItem(request, env, parishId, ministryId, pro
   if (productFields.length) {
     productFields.push('updated_at = ?');
     productParams.push(now, productId, parishId, ministryId);
-    await d1Run(
-      env,
-      `UPDATE commerce_products SET ${productFields.join(', ')} WHERE id = ? AND parish_id = ? AND commerce_module = 'events' AND ministry_id = ?`,
-      ...productParams
-    );
+    const availabilityGuard = checkStock
+      ? ` AND EXISTS (SELECT 1 FROM commerce_product_variants WHERE id = ? AND parish_id = ? AND ${stockPredicate})`
+      : '';
+    if (checkStock) productParams.push(product.variant_id, parishId, ...stockParameters);
+    statements.push({
+      sql: `UPDATE commerce_products SET ${productFields.join(', ')} WHERE id = ? AND parish_id = ? AND commerce_module = 'events' AND ministry_id = ?${availabilityGuard}`,
+      params: productParams,
+    });
   }
   if (product.variant_id) {
     const variantFields = [];
@@ -277,13 +301,18 @@ async function patchMinistryCommerceItem(request, env, parishId, ministryId, pro
     if (variantFields.length) {
       variantFields.push('updated_at = ?');
       variantParams.push(now, product.variant_id, parishId);
-      await d1Run(
-        env,
-        `UPDATE commerce_product_variants SET ${variantFields.join(', ')} WHERE id = ? AND parish_id = ? AND commerce_module = 'events'`,
-        ...variantParams
-      );
+      if (checkStock) variantParams.push(...stockParameters);
+      statements.push({
+        sql: `UPDATE commerce_product_variants SET ${variantFields.join(', ')} WHERE id = ? AND parish_id = ? AND commerce_module = 'events'${checkStock ? ` AND ${stockPredicate}` : ''}`,
+        params: variantParams,
+      });
     }
   }
+  const results = await d1Batch(env, statements);
+  if (checkStock && !results?.at(-1)?.meta?.changes)
+    throw Object.assign(new Error('Availability changed. Reopen this listing to update the remaining quantity.'), {
+      status: 409,
+    });
   return { ok: true };
 }
 export { createMinistryCommerceItem, listMinistryCommerceItems, patchMinistryCommerceItem, requireParishCommerceSuite };
