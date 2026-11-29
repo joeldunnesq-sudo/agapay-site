@@ -1,6 +1,6 @@
 'use strict';
 
-/* global currentParish, stewardshipApi, authHeaders, escapeHtml, setStatus */
+/* global currentParish, authHeaders, escapeHtml, setStatus */
 /* exported checkNudgeEligibility, sendNudges */
 
 // Pledge eligibility and donor nudge preview, sending, and modal state.
@@ -8,6 +8,11 @@
 
 // ── Pledge nudge modal ───────────────────────────────────────────────────
 let nudgePreviewData: ParishNudgePreview | null = null;
+
+function stewardshipApi(path = '') {
+  if (!currentParish?.parishId) throw new Error('Load a parish first.');
+  return '/api/parish/dashboard/' + encodeURIComponent(currentParish.parishId) + '/stewardship' + path;
+}
 
 async function checkNudgeEligibility() {
   if (!currentParish) return;

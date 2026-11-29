@@ -65,7 +65,8 @@ try {
       await fixture.open();
       await page.locator('body.dashboard-ready').waitFor();
       if (width === 1280) {
-        await page.evaluate(() => {
+        await page.evaluate(async () => {
+          await window.ParishFeatureRegistry.prepareTab('stewardship');
           return prefetchStewardshipBadge();
         });
         await page.evaluate(() => {

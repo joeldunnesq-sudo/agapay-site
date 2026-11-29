@@ -997,7 +997,6 @@ export default [
     languageOptions: {
       globals: {
         currentParish: 'writable',
-        stewardshipApi: 'readonly',
         authHeaders: 'readonly',
         escapeHtml: 'readonly',
         setStatus: 'readonly',
@@ -1384,6 +1383,7 @@ export default [
     languageOptions: {
       globals: {
         currentParish: 'readonly',
+        stewardshipApi: 'readonly',
         isStarterTier: 'readonly',
         isParishTier: 'readonly',
         isParishPlusActive: 'readonly',

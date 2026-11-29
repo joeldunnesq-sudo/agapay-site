@@ -197,7 +197,11 @@ try {
       historyFails = false;
       await page.evaluate(() => loadGivingHistory());
       assert.equal(await rows.count(), 3);
+      const nudgeRequest = page.waitForRequest((request) =>
+        new URL(request.url()).pathname.endsWith('/stewardship/nudge')
+      );
       await page.locator('#nav-givers').click();
+      await nudgeRequest;
       const cards = page.locator('.pdx-gv-dir-card');
       assert.equal(await cards.count(), 2);
       assert.equal(await cards.first().locator('.pdx-gv-dir-name').textContent(), 'Zoe <giver>');

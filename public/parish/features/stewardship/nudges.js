@@ -1,6 +1,10 @@
 // Generated from src/browser/parish/features/stewardship/nudges.ts by npm run build:browser. Do not edit.
 'use strict';
 let nudgePreviewData = null;
+function stewardshipApi(path = '') {
+  if (!currentParish?.parishId) throw new Error('Load a parish first.');
+  return '/api/parish/dashboard/' + encodeURIComponent(currentParish.parishId) + '/stewardship' + path;
+}
 async function checkNudgeEligibility() {
   if (!currentParish) return;
   const btn = document.getElementById('nudgeBtn');

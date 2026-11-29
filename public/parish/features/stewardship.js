@@ -6,10 +6,6 @@ let stewardshipState = {
   meetings: [],
   selectedMeeting: null,
 };
-function stewardshipApi(path = '') {
-  if (!currentParish?.parishId) throw new Error('Load a parish first.');
-  return '/api/parish/dashboard/' + encodeURIComponent(currentParish.parishId) + '/stewardship' + path;
-}
 async function loadStewardshipPanel(force = false) {
   const status = document.getElementById('stewardshipStatusLabel');
   const planPane = document.getElementById('stewardshipPlanPane');

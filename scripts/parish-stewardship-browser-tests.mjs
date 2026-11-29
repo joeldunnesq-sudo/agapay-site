@@ -140,12 +140,21 @@ const browser = await chromium.launch({ headless: true });
 async function scenario(name, run, overrides = {}, dashboardResponse = () => ({ parish: entitled })) {
   const fixture = await openParishFixture(browser, dashboardResponse, { ...defaults, ...overrides });
   try {
-    await fixture.open();
     const { page } = fixture;
+    const deferredScripts = [];
+    page.on('request', (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path === '/parish/features/stewardship.js' || path === '/parish/stewardship-sections.js')
+        deferredScripts.push(path);
+    });
+    await fixture.open();
     await page.waitForFunction(() => document.body.classList.contains('dashboard-ready'));
+    assert.deepEqual(deferredScripts, [], 'The Giving overview does not download the Stewardship workspace');
     const planTools = page.getByRole('button', { name: 'Explore plan options' });
     if (await planTools.isVisible()) await planTools.click();
     await page.locator('#nav-stewardship').click();
+    await page.locator('#tab-stewardship.active').waitFor();
+    assert.equal(deferredScripts.length, 2);
     await run(page);
     fixture.assertClean();
     console.log(`PASS - ${name}`);
