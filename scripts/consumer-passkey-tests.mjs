@@ -6,6 +6,9 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import vm from 'node:vm';
 import { readWorkerCompositionSource } from './lib/worker-composition-source.mjs';
+import { memoryRateLimiter } from './lib/memory-rate-limiter.mjs';
+import { handleConsumerEmailSignIn } from '../src/handlers/consumer-passkeys.js';
+import { saveDonor } from '../src/lib/donor-repository.js';
 
 import {
   beginConsumerPasskeyAuthentication,
@@ -166,7 +169,7 @@ await test('installed app starts one automatic required passkey request with ema
   assert.match(login, /function isInstalledApp\(\)/);
   assert.match(
     login,
-    /if \(isInstalledApp\(\)\) \{[\s\S]*clearSession\(\)[\s\S]*await signInWithPasskey\(\);[\s\S]*return;/
+    /if \(isInstalledApp\(\)\) \{[\s\S]*clearSession\(\)[\s\S]*signInWithPasskey\(\{ signal:[\s\S]*await conditionalPasskeyPromise;[\s\S]*return;/
   );
   assert.doesNotMatch(login, /passkeyLoginButton|donorPasskeyLogin/);
   assert.match(login, /await stopConditionalPasskey\(\)/);
@@ -243,4 +246,53 @@ await test('switching apps preserves the session while unauthorized responses st
   }
 });
 
-if (!process.exitCode) console.log(`\n${passed} consumer passkey tests passed.`);
+await test('verified My AGAPAY accounts receive styled one-time codes that sign in without a password', async () => {
+  const { env, db } = makeD1Env();
+  for (const migration of ['0001_production_records', '0137_consumer_email_codes']) {
+    db.exec(readFileSync(path.join(root, 'migrations', migration + '.sql'), 'utf8'));
+  }
+  env.AGAPAY_RATE_LIMITER = memoryRateLimiter();
+  env.RESEND_API_KEY = 'synthetic-key';
+  env.AGAPAY_MFA_ENCRYPTION_KEY = 'synthetic-email-code-hmac-key';
+  const email = 'member@example.test';
+  await saveDonor(env, { email, emailVerifiedAt: new Date().toISOString() });
+  const post = (body) =>
+    handleConsumerEmailSignIn(
+      new Request('https://agapay.app/api/donor/email-sign-in', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+      env
+    );
+  const originalFetch = globalThis.fetch;
+  const messages = [];
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, 'https://api.resend.com/emails');
+    messages.push(JSON.parse(options.body));
+    return Response.json({ id: 'synthetic-delivery' });
+  };
+  try {
+    const unregistered = await post({ email: 'unknown@example.test', action: 'send' });
+    const sent = await post({ email, action: 'send' });
+    assert.deepEqual(await unregistered.json(), await sent.json());
+    await post({ email, action: 'send' });
+    assert.equal(messages.length, 1, 'duplicate requests are throttled');
+    assert.equal(messages[0].to, email);
+    assert.match(messages[0].subject, /My AGAPAY/);
+    const code = messages[0].text.match(/\b(\d{6})\b/)[1];
+    assert.match(messages[0].html, /border:2px solid #c9a25b/);
+    assert.ok(messages[0].html.includes(`>${code}</td>`));
+    assert.notEqual(db.prepare('SELECT code_hash FROM consumer_email_codes').get().code_hash, code);
+    const proof = { email, action: 'verify', code };
+    const responses = await Promise.all([post(proof), post(proof)]);
+    assert.deepEqual(responses.map((response) => response.status).sort(), [200, 401]);
+    const session = await responses.find((response) => response.ok).json();
+    assert.equal(session.authMethod, 'email');
+    assert.equal(session.donor.email, email);
+    assert.ok(session.token);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+if (!process.exitCode) console.log(`\n${passed} consumer sign-in tests passed.`);

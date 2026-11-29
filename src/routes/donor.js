@@ -2,6 +2,7 @@
 const SIMPLE_ROUTES = /* @__PURE__ */ new Map([
   ['/api/donor/signup', 'handleDonorSignup'],
   ['/api/donor/login', 'handleDonorLogin'],
+  ['/api/donor/email-sign-in', 'handleConsumerEmailSignIn'],
   ['/api/donor/passkeys/authentication/options', 'handleConsumerPasskeyAuthenticationOptions'],
   ['/api/donor/passkeys/authentication/verify', 'handleConsumerPasskeyAuthenticationVerify'],
   ['/api/donor/passkeys/registration/options', 'handleConsumerPasskeyRegistrationOptions'],

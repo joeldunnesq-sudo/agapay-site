@@ -95,6 +95,7 @@ const INDEPENDENT = new Set(
   )
 );
 const SECRET_TABLES = new Set([
+  'consumer_email_codes',
   'parish_email_credentials',
   'accounting_staff_sessions',
   'directory_import_leases',

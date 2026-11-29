@@ -126,6 +126,17 @@ try {
       '/api/donor/passkeys/authentication/options': {
         body: { options: { challenge: 'dGVzdA', userVerification: 'required' }, pendingToken: 'synthetic-passkey' },
       },
+      '/api/donor/email-sign-in': (request) => {
+        const { action, email, code } = request.postDataJSON();
+        assert.equal(email, 'member@example.test');
+        if (action === 'send') {
+          assert.equal(code, undefined);
+          return { body: { ok: true, message: 'If this email is verified in My AGAPAY, a code is on its way.' } };
+        }
+        assert.equal(action, 'verify');
+        assert.equal(code, '123456');
+        return { body: { ok: true, donor: { email }, token: 'synthetic-consumer-email-session' } };
+      },
     });
     try {
       const { page } = myAgapay;
@@ -151,8 +162,20 @@ try {
       assert.equal(await page.evaluate(() => window.testMediation), installed ? 'device prompt' : 'conditional');
       assert.equal(await page.evaluate(() => window.testUserVerification), 'required');
       assert.equal(await page.getByRole('heading', { name: 'Email sign-in' }).isVisible(), true);
+      await page.locator('#donorEmail').fill('member@example.test');
+      await page.getByRole('button', { name: 'Email me a code' }).click();
+      await page.getByRole('textbox', { name: 'Six-digit code' }).fill('123456');
+      const destination = origin + '/myagapay/';
+      await page.route(destination, (route) => route.fulfill({ status: 204 }));
+      const opened = page.waitForRequest(destination);
+      await page.getByRole('button', { name: 'Verify and sign in' }).click();
+      await opened;
+      assert.equal(
+        await page.evaluate(() => localStorage.getItem('agapayDonorToken')),
+        'synthetic-consumer-email-session'
+      );
       myAgapay.assertClean();
-      console.log(`PASS - My AGAPAY passkey prompt and recovery at ${width}px`);
+      console.log(`PASS - My AGAPAY passkey prompt and passwordless email sign-in at ${width}px`);
     } finally {
       await myAgapay.close();
     }

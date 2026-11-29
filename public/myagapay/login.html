@@ -46,7 +46,7 @@
         <div>
           <div class="eyebrow">Welcome back</div>
           <h1>Open My AGAPAY.</h1>
-          <p>The installed app unlocks with your fingerprint, face, device PIN, or passkey. Email sign-in remains available for recovery.</p>
+          <p>The installed app offers your device passkey first. You can also sign in with an emailed code or your password.</p>
         </div>
       </div>
 
@@ -67,7 +67,7 @@
         <div>
           <span class="passkey-preferred-label">Recovery</span>
           <h2>Email sign-in</h2>
-          <p class="form-help">Use your email and password if biometric sign-in is unavailable or you have not added a passkey yet.</p>
+          <p class="form-help">If biometric sign-in is unavailable, enter your email to get a code or use your password.</p>
         </div>
         <div class="form-group">
           <label class="form-label" for="donorEmail">Email</label>
@@ -78,9 +78,24 @@
           <input class="form-input" id="donorPassword" type="password" autocomplete="current-password" placeholder="Your password" />
         </div>
         <div class="donor-auth-actions">
-          <button class="btn btn-gold" type="submit">Log in</button>
+          <button class="btn btn-gold" id="donorEmailCodeSend" type="button">Email me a code</button>
+          <button class="btn btn-ghost" type="submit">Log in with password</button>
           <a class="btn btn-ghost" href="/myagapay/signup">Sign up</a>
           <button class="btn btn-ghost" type="button" data-donor-auth-view="reset">Forgot password?</button>
+        </div>
+      </form>
+
+      <form class="donor-auth-card" id="donorEmailCodeForm" hidden>
+        <h2>Enter your email code</h2>
+        <p class="form-help">Check your inbox for a six-digit code. The code expires after five minutes.</p>
+        <div class="form-group">
+          <label class="form-label" for="donorEmailCode">Six-digit code</label>
+          <input class="form-input" id="donorEmailCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+        </div>
+        <div class="donor-auth-actions">
+          <button class="btn btn-gold" type="submit">Verify and sign in</button>
+          <button class="btn btn-ghost" type="button" id="donorEmailCodeResend">Resend code</button>
+          <button class="btn btn-ghost" type="button" data-donor-auth-view="login">Back to sign-in</button>
         </div>
       </form>
 
@@ -134,11 +149,15 @@
     (() => {
       const status = document.getElementById("donorStatus");
       const loginForm = document.getElementById("donorLoginForm");
+      const emailCodeForm = document.getElementById("donorEmailCodeForm");
+      const emailCodeInput = document.getElementById("donorEmailCode");
+      let emailCodeAddress = "";
       const resetRequestForm = document.getElementById("donorResetRequestForm");
       const resetConfirmForm = document.getElementById("donorResetConfirmForm");
       const passkeyOffer = document.getElementById("donorPasskeyOffer");
       let conditionalPasskeyController = null;
       let conditionalPasskeyPromise = null;
+      let passkeyDismissed = false;
 
       function setStatus(message, tone = "info") {
         if (!status) return;
@@ -149,6 +168,7 @@
 
       function showForm(form) {
         if (loginForm) loginForm.hidden = form !== "login";
+        if (emailCodeForm) emailCodeForm.hidden = form !== "email-code";
         if (resetRequestForm) resetRequestForm.hidden = form !== "reset";
         if (resetConfirmForm) resetConfirmForm.hidden = form !== "confirm";
         setStatus("");
@@ -221,6 +241,7 @@
       }
 
       async function stopConditionalPasskey() {
+        passkeyDismissed = true;
         const pending = conditionalPasskeyPromise;
         conditionalPasskeyController?.abort();
         conditionalPasskeyController = null;
@@ -231,6 +252,56 @@
       function isInstalledApp() {
         return window.matchMedia?.("(display-mode: standalone)")?.matches || window.navigator.standalone === true;
       }
+
+      async function sendEmailCode(button, email) {
+        if (!email) {
+          setStatus("Enter your email address.", "error");
+          document.getElementById("donorEmail").focus();
+          return;
+        }
+        button.disabled = true;
+        await stopConditionalPasskey();
+        setStatus("Requesting a code…");
+        try {
+          const data = await postJson("/api/donor/email-sign-in", { email, action: "send" });
+          emailCodeAddress = email;
+          showForm("email-code");
+          emailCodeInput.value = "";
+          emailCodeInput.focus();
+          setStatus(data.message);
+        } catch (error) {
+          setStatus(error.message, "error");
+        } finally {
+          button.disabled = false;
+        }
+      }
+
+      document.getElementById("donorEmailCodeSend").addEventListener("click", (event) => {
+        const emailInput = document.getElementById("donorEmail");
+        if (emailInput.reportValidity()) void sendEmailCode(event.currentTarget, emailInput.value.trim());
+      });
+      document.getElementById("donorEmailCodeResend").addEventListener("click", (event) => {
+        void sendEmailCode(event.currentTarget, emailCodeAddress);
+      });
+      emailCodeForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const button = event.submitter;
+        if (button) button.disabled = true;
+        try {
+          const data = await postJson("/api/donor/email-sign-in", {
+            email: emailCodeAddress,
+            action: "verify",
+            code: emailCodeInput.value.trim()
+          });
+          completeSignIn(data, emailCodeAddress);
+          openDestination();
+        } catch (error) {
+          setStatus(error.message, "error");
+          emailCodeInput.focus();
+        } finally {
+          if (button) button.disabled = false;
+        }
+      });
 
       document.getElementById("donorPasskeyCreate")?.addEventListener("click", async (event) => {
         const button = event.currentTarget;
@@ -353,12 +424,14 @@
         // passkey is available or the device prompt is dismissed.
         if (isInstalledApp()) {
           window.MyAgapayShell?.clearSession();
-          await signInWithPasskey();
+          conditionalPasskeyController = new AbortController();
+          conditionalPasskeyPromise = signInWithPasskey({ signal: conditionalPasskeyController.signal });
+          await conditionalPasskeyPromise;
           return;
         }
         if (!window.PublicKeyCredential.isConditionalMediationAvailable) return;
         try {
-          if (!(await window.PublicKeyCredential.isConditionalMediationAvailable())) return;
+          if (!(await window.PublicKeyCredential.isConditionalMediationAvailable()) || passkeyDismissed) return;
           conditionalPasskeyController = new AbortController();
           conditionalPasskeyPromise = signInWithPasskey({ mediation: "conditional", signal: conditionalPasskeyController.signal });
         } catch {
