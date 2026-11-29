@@ -456,6 +456,10 @@ await test('parish login and named staff prefer an emailed code with one-time ve
     assert.equal(deliveries.length, 1);
     assert.equal(deliveries[0].to, financeEmail);
     const code = deliveries[0].text.match(/\b(\d{6})\b/)[1];
+    assert.match(deliveries[0].html, /Verify your sign-in/);
+    assert.match(deliveries[0].html, /bgcolor="#061522"/);
+    assert.match(deliveries[0].html, /border:2px solid #c9a25b/);
+    assert.ok(deliveries[0].html.includes(`>${code}</td>`), 'the HTML and plain-text parts carry the same code');
     assert.equal((await post(verify, { pendingToken, method: 'email', code: 'invalid' })).status, 400);
     const transactionId = pendingToken.split('.')[0];
     const metadata = JSON.parse(

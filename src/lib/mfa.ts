@@ -417,6 +417,29 @@ export async function sendMfaEmailCode(env: MfaEnvironment, transaction: MfaTran
     to: transaction.metadata!.emailRecipient!,
     subject: 'Your AGAPAY parish dashboard code',
     text: `Your AGAPAY parish dashboard verification code is ${code}. Use it before your five-minute verification window ends. If you did not request this code, you can ignore this email.`,
+    html: `
+      <div style="background:#f4f0e6;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#061522;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#fffdf8;">
+          <tr>
+            <td bgcolor="#061522" style="background:#061522;color:#ffffff;padding:16px 24px;font-size:18px;font-weight:bold;">
+              <img src="https://agapay.app/mark.png" alt="" width="32" height="32" style="vertical-align:middle;margin-right:8px;" />AGAPAY
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px;font-size:16px;line-height:1.5;">
+              <h1 style="margin:0 0 12px;font-size:24px;line-height:1.25;">Verify your sign-in</h1>
+              <p style="margin:0 0 20px;">Enter this code to finish signing in to your Parish Dashboard.</p>
+              <table role="presentation" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td style="border:2px solid #c9a25b;border-radius:8px;background:#fff9eb;padding:10px 16px;color:#061522;font-family:monospace;font-size:30px;font-weight:bold;letter-spacing:0.12em;">${code}</td>
+                </tr>
+              </table>
+              <p style="margin:20px 0 0;">Your sign-in window lasts five minutes. If you didn’t request this code, you can ignore this email.</p>
+            </td>
+          </tr>
+        </table>
+      </div>
+    `,
   });
   if (result.status !== 'sent') throw new MfaServiceError('email_delivery_failed');
 }
