@@ -130,6 +130,12 @@ async function loadCommunicationsTab(force = false) {
   const disabledNotice = document.getElementById('communicationsDisabledNotice');
   const badge = document.getElementById('communicationsNavBadge');
   const toggle = document.getElementById('communicationsEnabledSwitch');
+  if (included && !document.getElementById('parishLifeSourceIssues')) {
+    workspace?.insertAdjacentHTML(
+      'beforebegin',
+      '<div id="parishLifeSourceIssues" class="communications-paywall koinonia-studio-notice" aria-live="polite" hidden></div>'
+    );
+  }
   const issues = document.getElementById('parishLifeSourceIssues');
   const enabled = Boolean(currentParish.communicationsEnabled);
   if (workspace) workspace.hidden = !included;

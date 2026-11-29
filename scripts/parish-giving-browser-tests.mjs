@@ -82,8 +82,8 @@ const browser = await chromium.launch({ headless: true });
 async function scenario(name, run, overrides = {}, dashboardResponse = () => ({ parish: givingParish })) {
   const fixture = await openParishFixture(browser, dashboardResponse, { ...defaults, ...overrides });
   try {
-    await fixture.open();
     const { page } = fixture;
+    await page.goto(`${origin}/parish/dashboard?tab=giving`);
     await page.waitForFunction(() => document.body.classList.contains('dashboard-ready'));
     // Wait for the boot's delayed history load before typing into forms it redraws.
     await page.locator('#historyTableWrap tbody tr').first().waitFor({ state: 'attached' });

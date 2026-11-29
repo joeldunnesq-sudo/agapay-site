@@ -5,7 +5,7 @@
   parishFeatureRequests:writable,
   activeTab, setStatus, authHeaders, isStarterTier, moduleIncluded, refreshSubscriptionStatus,
   refreshStripeStatus, refreshParishLibraryNavigationStatus, saveSession, renderDashboard,
-  switchTab, setSacramentsDashboardTab,
+  switchTab, setSacramentsDashboardTab, syncParishStaffHome, refreshParishStaffHome,
   showParishFeatureRequestPopup, updateStewardshipBadges, isParishPlusActive, loadRegisteredParishFeature */
 
 function emptyBookstoreCatalog(): ParishBookstoreCatalogState {
