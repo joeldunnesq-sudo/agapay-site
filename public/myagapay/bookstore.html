@@ -17,11 +17,11 @@
   <script src="/donor/session.js?v=c516cd6a6611e3be"></script>
   <script src="/myagapay-shell.js?v=cc175c8d4e172fad"></script>
   <script src="/donor/bookstore-presentation.js?v=d76ce3754db2ef2b" defer></script>
-  <script src="/donor/controllers/bookstore.js?v=15a86d8fb192c9d0" defer></script>
+  <script src="/donor/controllers/bookstore.js?v=8141a01279814330" defer></script>
   <script src="/donor/controllers/calendar.js?v=926b8dcf09dabf64" defer></script>
   <script src="/donor/controllers/history.js?v=5634795bbdf2fb25" defer></script>
   <script src="/donor/controllers/sacraments.js?v=0fcb331d33fa2cd0" defer></script>
-  <script src="/donor/app.js?v=d795495f0e75d7a7" defer></script>
+  <script src="/donor/app.js?v=e74635ff6bfc2af3" defer></script>
   <link rel="stylesheet" href="/styles/numbers.css" />
   <link rel="manifest" href="/myagapay/manifest.webmanifest?v=c6e32ab2d6840dc9" />
   <link rel="apple-touch-icon" sizes="180x180" href="/images/app/apple-touch-icon-blue.png" />
@@ -505,9 +505,10 @@
     }
   </style>
   <link rel="stylesheet" href="/donor/bookstore-experience.css?v=e5b7f79fd6495580" />
-  <script src="/donor/bookstore-experience.js?v=ce30cc01faccc22d" defer></script>
-<link rel="stylesheet" href="/myagapay/app-header.css?v=2f573e0e6bb73c55" />
-<script src="/myagapay/app-header.js?v=437b023b1c51e1e5" defer></script>
+  <link rel="stylesheet" href="/myagapay/feature-availability.css?v=61b4683d0e66fc26" />
+  <script src="/donor/bookstore-experience.js?v=c02f28d70f0f1be7" defer></script>
+<link rel="stylesheet" href="/myagapay/app-header.css?v=df0056dcae9cddc3" />
+<script src="/myagapay/app-header.js?v=d89dd084fbd95a3c" defer></script>
 </head>
 <body class="bookstore-boutique donor-mobile-page donor-bookstore-page app-inner-page app-main-feature-page">
   <div class="app">
@@ -529,7 +530,6 @@
           <div class="bookstore-storefront-card" id="bookstoreFormCard">
             <div class="card-header"><div class="card-title"><span class="card-icon"><svg viewBox="0 0 28 28"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span> Shop the Parish Bookstore</div></div>
             <div class="card-body">
-              <div class="notice" id="bookstoreUnavailableNotice" style="display:none;"></div>
                 <div class="bookstore-store-context">
                   <svg class="bookstore-church-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v5M9.5 4.5h5M5 21V11l7-5 7 5v10H5ZM2 21h20M10 21v-6h4v6M3 13v8M21 13v8"/></svg><div class="bookstore-store-context-copy"><label class="form-label">Shopping at</label><div class="form-input" id="commemorationParishDisplay" aria-live="polite">Loading your parish...</div></div>
                   
@@ -543,6 +543,7 @@
                   </div>
                   <button class="boutique-bag" type="button" onclick="openBookstoreBag()" aria-label="Open shopping cart">Cart <span id="bookstoreBagCount">0</span></button><input id="bookstoreParishId" type="hidden" />
                 </div>
+              <div id="bookstoreUnavailableNotice" style="display:none;"></div>
               <form id="bookstoreForm" onsubmit="submitBookstoreOrder(event)">
                 <button class="bookstore-mobile-cart-bar" id="bookstoreMobileCartBar" type="button" aria-controls="bookstoreCartPanel" aria-expanded="false" onclick="toggleBookstoreMobileCart()" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 10h10.9l2-7H6"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/></svg><span>Cart <span class="bookstore-mobile-cart-count" id="bookstoreMobileCartCount">0</span></span><strong id="bookstoreMobileCartTotal">$0.00</strong><em id="bookstoreMobileCartAction">View</em></button>
                 <div class="bookstore-shop-grid" id="bookstoreShopGrid">
@@ -586,12 +587,14 @@
 
                   <div class="bookstore-cart-card" id="bookstoreCartPanel" role="region" aria-labelledby="bookstoreCartTitle">
                     <div class="bookstore-cart-header">
-                      <div><span class="bookstore-cart-kicker">Ready when you are</span><label class="form-label" id="bookstoreCartTitle">Your cart</label></div>
+                      <div><span class="bookstore-cart-kicker">In-person checkout</span><label class="form-label" id="bookstoreCartTitle">Your cart</label></div>
                       <span class="bookstore-cart-count" id="bookstoreCartCount">0</span><button class="bookstore-cart-close" type="button" onclick="setBookstoreMobileCartOpen(false)" aria-label="Close cart">×</button>
                     </div>
                     <div id="bookstoreCartList" class="bookstore-cart-list"><div class="notice">Your cart is empty.</div></div>
                     <div class="bookstore-cart-total"><span>Item subtotal</span><span id="bookstoreCartTotal">$0.00</span></div>
-                    <div class="section-gap"><label class="form-label" for="bookstorePickupNote">Note for the parish (optional)</label><input class="form-input" id="bookstorePickupNote" placeholder="e.g. will pick up after Liturgy Sunday" /></div>
+                    <div class="section-gap">
+                      <label class="fee-toggle"><input id="bookstoreItemsInHand" type="checkbox" required /><span><strong>I have all the items with me at the parish bookstore.</strong><small>Pay before taking the items with you.</small></span></label>
+                    </div>
                     <div class="section-gap">
                       <label class="fee-toggle" for="bookstoreCoverFees"><input id="bookstoreCoverFees" type="checkbox" checked /><span><strong>Cover the processing fee</strong><small>Default yes, so your parish receives the full item price.</small></span></label>
                     </div>

@@ -1,0 +1,76 @@
+.feature-availability-card {
+  display: grid;
+  grid-template-columns: minmax(210px, 1fr) minmax(0, 1.65fr);
+  border: 1px solid #e3dac9;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #fffdf8;
+  box-shadow: 0 14px 34px #3a2d1710;
+}
+.feature-availability-art {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-height: 224px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, #294e60, #102837 72%, #0b1f2c);
+}
+.feature-availability-art::before,
+.feature-availability-art::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inline-size: 146px;
+  block-size: 146px;
+  border: 1px solid #ddb76970;
+  border-radius: 50%;
+}
+.feature-availability-art::after {
+  inline-size: 184px;
+  block-size: 184px;
+  border-color: #ddb76930;
+  box-shadow: 0 0 0 19px #ddb7690c;
+}
+.feature-availability-art img {
+  border-radius: 20px;
+  box-shadow: 0 12px 26px #06152277;
+}
+.feature-availability-copy {
+  align-self: center;
+  padding: clamp(24px, 5vw, 48px);
+}
+.feature-availability-copy h2 {
+  max-width: 17ch;
+  margin: 0;
+  color: #18354b;
+  font:
+    600 clamp(30px, 4vw, 46px)/1.04 'Cormorant Garamond',
+    Georgia,
+    serif;
+}
+.feature-availability-copy p {
+  max-width: 37ch;
+  margin: 12px 0 20px;
+  color: #53626a;
+  line-height: 1.55;
+}
+.feature-availability-copy .btn {
+  max-width: 100%;
+  min-height: 44px;
+  white-space: normal;
+}
+.directory-availability .feature-availability-art {
+  background: radial-gradient(ellipse at center, #345852, #15322f 72%, #0e2526);
+}
+@media (max-width: 620px) {
+  .feature-availability-card {
+    grid-template-columns: 1fr;
+  }
+  .feature-availability-art {
+    min-height: 170px;
+  }
+  .feature-availability-copy {
+    padding: 24px;
+  }
+}

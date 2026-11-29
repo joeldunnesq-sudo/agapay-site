@@ -207,6 +207,18 @@ try {
     assert.ok(await name.evaluate((el) => getComputedStyle(el).whiteSpace === 'nowrap'));
     assert.ok(await page.locator('.app-header-bar').evaluate((el) => el.scrollWidth <= el.clientWidth));
   }
+  for (const feature of ['bookstore', 'directory', 'account']) {
+    await page.goto(`https://agapay.test/myagapay/${feature}`);
+    const header = page.locator('.app-header-bar');
+    await header.waitFor();
+    for (const width of [390, 540, 860, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const bounds = await header.boundingBox();
+      assert.equal(bounds.x, 0, `${feature} header starts at the left at ${width}px`);
+      assert.equal(bounds.y, 0, `${feature} header starts at the top at ${width}px`);
+      assert.equal(bounds.width, width, `${feature} header spans the viewport at ${width}px`);
+    }
+  }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => sessionStorage.setItem('fixture-browser-tab', '1'));
   await page.goto('https://agapay.test/myagapay');
@@ -446,12 +458,13 @@ try {
   await page.waitForURL('**/myagapay/bookstore');
   await page
     .locator('#bookstoreUnavailableNotice')
-    .getByText(/hasn't activated Bookstore Payments/)
+    .getByRole('heading', { name: /hasn’t set up Bookstore checkout yet/ })
     .waitFor();
   assert.equal(await page.getByRole('button', { name: 'Scan book barcode' }).isVisible(), false);
   await fixedTabs.getByRole('link', { name: 'Directory' }).click();
   await page.waitForURL('**/myagapay/directory');
   await page.getByRole('heading', { name: 'Directory is unavailable' }).waitFor();
+  await page.waitForFunction(() => document.querySelector('#directoryAvailability img')?.naturalWidth > 0);
   assert.equal(await page.locator('#memberDirectory').isVisible(), false);
   await page.getByRole('button', { name: 'Set up family information' }).click();
   await page.getByRole('button', { name: 'Create a new household' }).click();

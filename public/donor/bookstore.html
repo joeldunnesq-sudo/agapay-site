@@ -11,15 +11,16 @@
   <script src="https://unpkg.com/htmx.org@1.9.12"></script>
   <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js" defer></script>
   <link rel="stylesheet" href="/donor/style.css?v=0827b53392c46b76" />
+  <link rel="stylesheet" href="/myagapay/feature-availability.css?v=61b4683d0e66fc26" />
   <script src="/security.js?v=75eba12e9a4d5837"></script>
   <script src="/donor/session.js?v=c516cd6a6611e3be"></script>
   <script src="/myagapay-shell.js?v=cc175c8d4e172fad" defer></script>
   <script src="/donor/bookstore-presentation.js?v=d76ce3754db2ef2b" defer></script>
-  <script src="/donor/controllers/bookstore.js?v=15a86d8fb192c9d0" defer></script>
+  <script src="/donor/controllers/bookstore.js?v=8141a01279814330" defer></script>
   <script src="/donor/controllers/calendar.js?v=926b8dcf09dabf64" defer></script>
   <script src="/donor/controllers/history.js?v=5634795bbdf2fb25" defer></script>
   <script src="/donor/controllers/sacraments.js?v=0fcb331d33fa2cd0" defer></script>
-  <script src="/donor/app.js?v=d795495f0e75d7a7" defer></script>
+  <script src="/donor/app.js?v=e74635ff6bfc2af3" defer></script>
   <link rel="stylesheet" href="/styles/numbers.css" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="/images/app/apple-touch-icon-blue.png" />
@@ -211,7 +212,9 @@
                     </div>
                     <div id="bookstoreCartList" class="bookstore-cart-list"><div class="notice">Your cart is empty.</div></div>
                     <div class="bookstore-cart-total"><span>Item subtotal</span><span id="bookstoreCartTotal">$0.00</span></div>
-                    <div class="section-gap"><label class="form-label" for="bookstorePickupNote">Note for the parish (optional)</label><input class="form-input" id="bookstorePickupNote" placeholder="e.g. will pick up after Liturgy Sunday" /></div>
+                    <div class="section-gap">
+                      <label class="fee-toggle"><input id="bookstoreItemsInHand" type="checkbox" required /><span><strong>I have all the items with me at the parish bookstore.</strong><small>Pay before taking the items with you.</small></span></label>
+                    </div>
                     <div class="section-gap">
                       <label class="fee-toggle" for="bookstoreCoverFees"><input id="bookstoreCoverFees" type="checkbox" checked /><span><strong>Cover the processing fee</strong><small>Default yes, so your parish receives the full item price.</small></span></label>
                     </div>

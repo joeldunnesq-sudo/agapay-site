@@ -110,7 +110,7 @@ const PORTABILITY_SCHEMA = Object.freeze({
   "koinonia_prayer_acknowledgements": ["created_at", "parish_id", "person_id", "request_id"],
   "koinonia_prayer_activity": ["action", "actor_person_id", "actor_type", "created_at", "detail", "id", "parish_id", "request_id"],
   "koinonia_prayer_reports": ["created_at", "id", "parish_id", "reason", "reporter_person_id", "request_id", "resolved_at"],
-  "koinonia_prayer_requests": ["anonymous_to_parish", "answered_at", "archived_at", "body", "created_at", "decline_reason", "expires_at", "household_id", "id", "moderation_note", "parish_id", "published_at", "revision", "status", "submitted_by_person_id", "updated_at", "visibility"],
+  "koinonia_prayer_requests": ["anonymous_to_parish", "answered_at", "archived_at", "body", "created_at", "decline_reason", "expires_at", "household_id", "id", "moderation_note", "parish_id", "published_at", "revision", "status", "submitted_by_person_id", "submitted_by_user_id", "updated_at", "visibility"],
   "koinonia_prayer_settings": ["allow_anonymous", "approval_required", "auto_archive_days", "created_at", "notification_mode", "parish_id", "pastoral_notice", "updated_at"],
   "koinonia_prayer_views": ["last_opened_at", "parish_id", "person_id"],
   "koinonia_signup_activity": ["action", "actor_person_id", "created_at", "id", "parish_id", "sheet_id", "slot_id", "summary"],

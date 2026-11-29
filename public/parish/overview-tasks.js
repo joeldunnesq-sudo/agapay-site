@@ -85,16 +85,13 @@ async function refreshParishOverviewTasks() {
       'communications',
       '/prayer-requests',
       'prayers',
-      ({ awaitingReview }) => [['prayers', 'Prayer requests to moderate', awaitingReview]],
+      ({ awaitingReview }) => [['prayers', 'Prayer requests to review', awaitingReview]],
     ],
     [
       'bookstore',
       '/bookstore/sales',
       'bookstore',
-      ({ ready, inventory }) => [
-        ['ready', 'Orders ready to fulfill', ready],
-        ['inventory', 'Inventory exceptions', inventory],
-      ],
+      ({ inventory }) => [['inventory', 'Inventory exceptions', inventory]],
     ],
   ];
   const groups = {
@@ -156,7 +153,7 @@ async function openParishOverviewTask(action) {
     setParishPrayerFilter('review', document.querySelector('[data-prayer-admin-filter="review"]'));
     setKoinoniaStudioView('prayers');
     document.querySelector('[data-prayer-admin-filter="review"]')?.focus();
-  } else if (action === 'ready' || action === 'inventory') {
+  } else if (action === 'inventory') {
     await switchTab('bookstore');
     if (activeTab !== 'bookstore') return;
     window.ParishFeatureRegistry?.get('commerce')?.selectProduct('bookstore', false);

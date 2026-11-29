@@ -16,10 +16,12 @@ try {
   const context = await browser.newContext({ viewport: { width: 412, height: 915 }, serviceWorkers: 'block' });
   let donor = { ...initialDonor };
   const saves = [];
+  const learnRequests = [];
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.hostname !== 'agapay.test') return route.fulfill({ status: 204, body: '' });
     if (url.pathname.startsWith('/api/')) {
+      if (url.pathname.startsWith('/api/learn/')) learnRequests.push(url.pathname);
       let payload = {};
       if (url.pathname === '/api/parishes') payload = { parishes: [parish] };
       if (url.pathname === '/api/donor/dashboard') {
@@ -61,6 +63,9 @@ try {
   await page.waitForFunction(() => document.getElementById('settingsName')?.value === 'Test Member');
   const amount = page.locator('#pledgeAmount');
   assert.equal(await amount.inputValue(), '25.50', 'Loading settings preserves pledge cents');
+  assert.equal(await amount.isVisible(), false, 'Giving starts collapsed');
+  assert.equal(await page.locator('#consumerPasskeyCard').isVisible(), false, 'Security starts collapsed');
+  assert.equal(await page.getByText(/AGAPAY Learn/).count(), 0);
   assert.equal(await amount.evaluate((input) => input.validity.valid), true, 'Existing pledge can be submitted');
   await page.locator('#settingsName').fill('Updated Member');
   await page.evaluate(() => {
@@ -82,6 +87,7 @@ try {
   };
   await saveSettings();
   assert.equal(saves.at(-1).pledgeAmountCents, 2550, 'An unrelated profile edit preserves the pledge');
+  await page.locator('#pledge > summary').click();
   await amount.fill('-1');
   assert.equal(await amount.evaluate((input) => input.validity.valid), false, 'Negative pledges remain invalid');
   await amount.fill('37.255');
@@ -97,6 +103,9 @@ try {
   await page.reload();
   await page.waitForFunction(() => document.getElementById('pledgeAmount')?.value === '37.25');
   assert.equal(await page.evaluate(() => localStorage.getItem('agapayDonorToken')), 'test-session');
+  await page.goto('https://agapay.test/myagapay/account#pledge');
+  assert.equal(await amount.isVisible(), true, 'Pledge links open Giving');
+  assert.deepEqual(learnRequests, []);
   errors.assertClean();
   const legacy = await readFile(new URL('../public/donor/settings.html', import.meta.url), 'utf8');
   assert.match(legacy, /id="pledgeAmount"[^>]*step="0\.01"/);

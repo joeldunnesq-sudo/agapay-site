@@ -129,7 +129,7 @@ function openBookstoreDetail(index: number) {
       ${product.onSale ? `<span class="boutique-sale-label">Sale · ${Number(product.savingsPercent)}% off</span>` : ''}
       <p class="bookstore-detail-price">${product.onSale ? `<del>${formatCentsAsDollars(product.regularPriceCents)}</del> ` : ''}<strong>${formatCentsAsDollars(product.priceCents)}</strong></p>
       <button type="button" class="btn btn-gold" onclick="addBookstoreDetailToCart(${index})" ${available ? '' : 'disabled'}>${available ? 'Add to your cart' : 'Out of stock'}</button>
-      <p class="bookstore-detail-note">${product.fulfillmentType === 'physical_pickup' ? 'Pickup details are confirmed at checkout.' : 'Fulfillment details are confirmed at checkout.'}</p>
+      <p class="bookstore-detail-note">Pay for this item when you have it with you at the parish bookstore.</p>
     </div>`;
   dialog.showModal();
 }

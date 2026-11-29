@@ -1396,7 +1396,8 @@ CREATE TABLE koinonia_prayer_requests (
   id                       TEXT    PRIMARY KEY,
   parish_id                TEXT    NOT NULL,
   household_id             TEXT,
-  submitted_by_person_id   TEXT    NOT NULL REFERENCES directory_people(id) ON DELETE CASCADE,
+  submitted_by_person_id   TEXT    REFERENCES directory_people(id) ON DELETE CASCADE,
+  submitted_by_user_id     TEXT    REFERENCES platform_users(id) ON DELETE CASCADE,
   body                     TEXT    NOT NULL,
   visibility               TEXT    NOT NULL DEFAULT 'parish_members'
                                   CHECK (visibility IN ('parish_members', 'clergy_only')),
@@ -1411,7 +1412,9 @@ CREATE TABLE koinonia_prayer_requests (
   expires_at               INTEGER,
   answered_at              INTEGER,
   archived_at              INTEGER,
-  revision                 INTEGER NOT NULL DEFAULT 1
+  revision                 INTEGER NOT NULL DEFAULT 1,
+  CHECK ((submitted_by_person_id IS NULL) <> (submitted_by_user_id IS NULL)),
+  CHECK (submitted_by_user_id IS NULL OR visibility = 'clergy_only')
 );
 CREATE TABLE koinonia_prayer_settings (
   parish_id            TEXT    PRIMARY KEY,
@@ -3065,6 +3068,9 @@ CREATE INDEX idx_koinonia_prayer_requests_expiry
   ON koinonia_prayer_requests(parish_id, status, expires_at);
 CREATE INDEX idx_koinonia_prayer_requests_parish_status
   ON koinonia_prayer_requests(parish_id, status, visibility, created_at DESC);
+CREATE INDEX idx_koinonia_prayer_requests_user
+  ON koinonia_prayer_requests(parish_id, submitted_by_user_id, created_at DESC)
+  WHERE submitted_by_user_id IS NOT NULL;
 CREATE INDEX idx_koinonia_prayer_requests_submitter
   ON koinonia_prayer_requests(parish_id, submitted_by_person_id, created_at DESC);
 CREATE INDEX idx_koinonia_signup_activity ON koinonia_signup_activity(parish_id,sheet_id,created_at DESC);

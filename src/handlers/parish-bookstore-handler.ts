@@ -205,26 +205,23 @@ export async function handleParishBookstore(
   // only the next page of orders (keyset pagination).
   if (segments[0] === 'sales' && request.method === 'GET') {
     const params = new URL(request.url).searchParams;
-    const ready = "(o.payment_status IN ('paid','partially_refunded') AND o.fulfillment_status = 'ready')";
     const inventory =
-      "(o.payment_status IN ('paid','partially_refunded') AND o.fulfillment_status IN ('pending','ready') AND instr(COALESCE(o.parish_notes, ''), ?) > 0)";
+      "(o.payment_status IN ('paid','partially_refunded') AND o.fulfillment_status IN ('pending','ready','none') AND instr(COALESCE(o.parish_notes, ''), ?) > 0)";
     if (params.get('summary') === '1') {
-      const row = await d1First<{ ready: number; inventory: number }>(
+      const row = await d1First<{ inventory: number }>(
         env,
-        `SELECT COUNT(CASE WHEN ${ready} THEN 1 END) AS ready,
-        COUNT(CASE WHEN ${inventory} THEN 1 END) AS inventory
-        FROM commerce_orders o WHERE o.parish_id = ? AND o.commerce_module = 'bookstore'`,
-        BOOKSTORE_INVENTORY_ATTENTION,
-        parishId
+        `SELECT COUNT(*) AS inventory FROM commerce_orders o
+        WHERE o.parish_id = ? AND o.commerce_module = 'bookstore' AND ${inventory}`,
+        parishId,
+        BOOKSTORE_INVENTORY_ATTENTION
       );
       return json(
-        { ready: Number(row?.ready || 0), inventory: Number(row?.inventory || 0) },
+        { ready: 0, inventory: Number(row?.inventory || 0) },
         { headers: { 'Cache-Control': 'private, no-store' } }
       );
     }
     const attention = params.get('attention');
-    const whereAttention =
-      attention === 'ready' ? ` AND ${ready}` : attention === 'inventory' ? ` AND ${inventory}` : '';
+    const whereAttention = attention === 'inventory' ? ` AND ${inventory}` : '';
     const rangeParam = params.get('range') || '90d';
     const cursorParam = params.get('cursor') || '';
     const qRaw = (params.get('q') || '').trim().toLowerCase().slice(0, 80);

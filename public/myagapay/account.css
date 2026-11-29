@@ -1,0 +1,214 @@
+.donor-settings-page {
+  --account-card-border: #e4dac8;
+  --account-ink: #18354b;
+  --account-muted: #53636e;
+}
+
+.donor-settings-page .app-page-header--full-width .app-header-body {
+  width: min(100%, 760px);
+  padding-inline: clamp(16px, 4vw, 32px);
+}
+
+.donor-settings-page .page.account-page {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  width: min(100%, 760px);
+  min-height: auto;
+  padding: 0 clamp(16px, 4vw, 32px) 32px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#accountSettingsForm {
+  display: grid;
+  gap: 12px;
+}
+
+.account-panel {
+  min-width: 0;
+  border: 1px solid var(--account-card-border);
+  border-radius: 14px;
+  background: #fffdf8;
+  color: var(--account-ink);
+  scroll-margin-top: 16px;
+}
+
+.account-panel-body {
+  padding: clamp(16px, 4vw, 24px);
+}
+
+.account-panel h2 {
+  margin: 0 0 14px;
+  font:
+    600 26px/1.1 'Cormorant Garamond',
+    Georgia,
+    serif;
+}
+
+.account-panel > summary,
+.account-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px clamp(16px, 4vw, 24px);
+  list-style: none;
+  cursor: pointer;
+}
+
+.account-panel > summary::-webkit-details-marker {
+  display: none;
+}
+
+.account-panel > summary::after {
+  content: '';
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  margin-inline: 4px;
+  border-right: 2px solid #876b36;
+  border-bottom: 2px solid #876b36;
+  transform: rotate(45deg);
+}
+
+.account-panel[open] > summary::after {
+  transform: rotate(225deg);
+}
+
+.account-link {
+  border-block-start: 1px solid var(--account-card-border);
+}
+
+.account-panel[open] > summary {
+  border-block-end: 1px solid var(--account-card-border);
+}
+
+.account-link {
+  text-decoration: none;
+}
+
+.account-panel > summary small,
+.account-link small {
+  display: block;
+  margin-top: 3px;
+  color: var(--account-muted);
+  font-size: 13px;
+}
+
+.account-panel > summary:hover,
+.account-link:hover {
+  background: #f4eee2;
+}
+
+.account-panel .form-help {
+  color: var(--account-muted);
+}
+
+.account-panel .parish-search {
+  margin-bottom: 8px;
+}
+
+.account-subsection {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--account-card-border);
+}
+
+.account-subsection-heading,
+.account-save {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.account-subsection-heading h2 {
+  margin: 0;
+}
+
+.account-save {
+  padding-block: 4px;
+}
+
+.account-save .notice {
+  margin: 0;
+}
+
+.account-logout {
+  justify-self: start;
+  margin-top: 4px;
+}
+
+.account-pledge {
+  max-width: 420px;
+}
+
+.account-pledge fieldset {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+
+.pledge-cadence-toggle {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--account-card-border);
+  border-radius: 10px;
+  background: #f7f2e8;
+}
+
+.pledge-cadence-toggle label {
+  position: relative;
+  cursor: pointer;
+}
+
+.pledge-cadence-toggle input {
+  position: absolute;
+  opacity: 0;
+}
+
+.pledge-cadence-toggle span {
+  display: block;
+  padding: 10px 18px;
+  border-radius: 7px;
+  text-align: center;
+}
+
+.pledge-cadence-toggle input:checked + span {
+  background: var(--account-ink);
+  color: white;
+}
+
+.pledge-cadence-toggle input:focus-visible + span {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.account-currency {
+  position: relative;
+}
+
+.account-currency span {
+  position: absolute;
+  inset: 50% auto auto 12px;
+  transform: translateY(-50%);
+}
+
+.account-currency input {
+  padding-inline-start: 28px;
+}
+
+@media (max-width: 540px) {
+  .account-panel .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .account-save .btn {
+    width: 100%;
+  }
+}

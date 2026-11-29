@@ -65,7 +65,7 @@ function renderParishPrayerRequests() {
       const reported = Number(item.reportCount || 0);
       const classes = `${item.status === 'flagged' ? ' is-flagged' : ''}${item.visibility === 'clergy_only' ? ' is-clergy' : ''}`;
       const quickApprove = ['pending', 'flagged'].includes(item.status)
-        ? `<button class="is-primary" type="button" onclick="quickApproveParishPrayer('${escapeAttr(item.id)}')">Approve</button>`
+        ? `<button class="is-primary" type="button" onclick="quickApproveParishPrayer('${escapeAttr(item.id)}')">${item.visibility === 'clergy_only' ? 'Acknowledge' : 'Approve'}</button>`
         : '';
       return `<article class="prayer-admin-row${classes}"><span class="prayer-admin-avatar" aria-hidden="true">${escapeHtml(name.slice(0, 1).toUpperCase())}</span><div class="prayer-admin-row-copy"><div class="prayer-admin-row-meta"><strong>${escapeHtml(name)}</strong><span>${escapeHtml(parishPrayerStatusLabel(item.status))}</span><span>${item.visibility === 'clergy_only' ? 'Clergy only' : 'Parish community'}</span>${item.anonymous ? '<span>Anonymous to parishioners</span>' : ''}${reported ? `<span class="is-alert">${reported} report${reported === 1 ? '' : 's'}</span>` : ''}</div><p>${escapeHtml(item.body)}</p><small>${escapeHtml(parishPrayerDate(item.createdAt))} · ${Number(item.prayerCount || 0)} parishioner${Number(item.prayerCount || 0) === 1 ? '' : 's'} prayed</small></div><div class="prayer-admin-row-actions">${quickApprove}<button type="button" onclick="openParishPrayerReview('${escapeAttr(item.id)}')">Review</button></div></article>`;
     })
@@ -120,10 +120,15 @@ async function quickApproveParishPrayer(requestId) {
   try {
     await patchParishPrayerRequest(requestId, {
       status: 'active',
-      visibility: 'parish_members',
+      visibility: item.visibility,
       expectedRevision: item.revision,
     });
-    setStatus('Prayer request approved and published to the parish.', 'success');
+    setStatus(
+      item.visibility === 'clergy_only'
+        ? 'Private prayer request acknowledged.'
+        : 'Prayer request approved and published to the parish.',
+      'success'
+    );
   } catch (error) {
     setStatus(error.message, 'error');
   }
@@ -138,7 +143,9 @@ function openParishPrayerReview(requestId) {
     `${item.actualRequesterName || item.requesterName || 'Parishioner'}${item.anonymous ? ' · anonymous to parishioners' : ''}`;
   document.getElementById('prayerAdminReviewBody').textContent = item.body || '';
   document.getElementById('prayerAdminReviewStatus').value = item.status;
-  document.getElementById('prayerAdminReviewVisibility').value = item.visibility;
+  const visibility = document.getElementById('prayerAdminReviewVisibility');
+  visibility.value = item.visibility;
+  visibility.disabled = item.submittedByPersonId === '';
   document.getElementById('prayerAdminReviewNote').value = item.moderationNote || '';
   document.getElementById('prayerAdminDeclineReason').value = item.declineReason || '';
   if (typeof dialog.showModal === 'function') dialog.showModal();
