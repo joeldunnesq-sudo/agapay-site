@@ -6,7 +6,9 @@ interface DonorPushResponse {
   configured?: boolean;
   publicKey?: string;
   error?: string;
+  preferences?: Record<PushPreference, boolean>;
 }
+type PushPreference = 'updates' | 'calendar' | 'media';
 (function () {
   'use strict';
 
@@ -56,6 +58,29 @@ interface DonorPushResponse {
     card.querySelector('.push-notification-actions')?.removeAttribute('aria-busy');
     if (enable) enable.hidden = Boolean(subscription);
     if (disable) disable.hidden = !subscription;
+    const save = card.querySelector<HTMLButtonElement>('[data-push-save]');
+    if (save) save.hidden = !subscription;
+  }
+
+  async function syncSubscription(card: HTMLElement, subscription: PushSubscription, savePreferences = false) {
+    const preferences = Object.fromEntries(
+      Array.from(card.querySelectorAll<HTMLInputElement>('input[data-push-preference]'), (control) => [
+        control.dataset.pushPreference,
+        control.checked,
+      ])
+    );
+    const result = await pushApi('/api/donor/push/subscribe', {
+      method: 'POST',
+      body: JSON.stringify({
+        ...subscription.toJSON(),
+        ...(savePreferences && Object.keys(preferences).length ? { preferences } : {}),
+      }),
+    });
+    if (result?.preferences) {
+      card.querySelectorAll<HTMLInputElement>('input[data-push-preference]').forEach((control) => {
+        control.checked = result.preferences![control.dataset.pushPreference as PushPreference];
+      });
+    }
   }
 
   async function currentRegistration() {
@@ -92,12 +117,9 @@ interface DonorPushResponse {
       if (!config.configured || !config.publicKey) throw new Error('Push notifications are temporarily unavailable.');
       card.dataset.vapidPublicKey = config.publicKey;
       const subscription = await registration.pushManager.getSubscription();
-      if (subscription) {
-        await pushApi('/api/donor/push/subscribe', {
-          method: 'POST',
-          body: JSON.stringify(subscription.toJSON()),
-        });
-      }
+      if (subscription) await syncSubscription(card, subscription);
+      const preferences = card.querySelector<HTMLElement>('[data-push-preferences]');
+      if (preferences) preferences.hidden = false;
       renderButtons(card, subscription);
       if (subscription) {
         setStatus(card, 'Notifications are enabled on this device.', 'success');
@@ -131,10 +153,7 @@ interface DonorPushResponse {
           userVisibleOnly: true,
           applicationServerKey: base64UrlBytes(card.dataset.vapidPublicKey!),
         });
-        await pushApi('/api/donor/push/subscribe', {
-          method: 'POST',
-          body: JSON.stringify(subscription.toJSON()),
-        });
+        await syncSubscription(card, subscription, true);
         renderButtons(card, subscription);
         setStatus(card, 'Notifications are enabled on this device.', 'success');
       } catch (caught) {
@@ -142,6 +161,21 @@ interface DonorPushResponse {
         setStatus(card, error.message || 'Unable to enable notifications.', 'error');
       } finally {
         enable.disabled = false;
+      }
+    });
+
+    const save = card.querySelector<HTMLButtonElement>('[data-push-save]');
+    save?.addEventListener('click', async () => {
+      save.disabled = true;
+      try {
+        const subscription = await registration.pushManager.getSubscription();
+        if (!subscription) throw new Error('Turn on notifications on this device first.');
+        await syncSubscription(card, subscription, true);
+        setStatus(card, 'Notification preferences saved for this device.', 'success');
+      } catch (caught) {
+        setStatus(card, (caught as Error).message || 'Unable to save preferences.', 'error');
+      } finally {
+        save.disabled = false;
       }
     });
 

@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/myagapay/account.css?v=a863da1ee25d5ae3" />
   <script src="/pwa-register.js?v=b41a4196ec973449" defer></script>
   <script src="/donor/session.js?v=c516cd6a6611e3be"></script>
+  <script src="/myagapay/push-notifications.js?v=5a91267ae20cadc8" defer></script>
   <script src="/myagapay-shell.js?v=eaf678a3919aae0f"></script>
   <script src="/donor/controllers/calendar.js?v=654127bbad4ef6d9" defer></script>
   <script src="/donor/controllers/history.js?v=5634795bbdf2fb25" defer></script>
@@ -139,6 +140,30 @@
             <div class="notice" id="donorStatus" role="status" style="display:none"></div>
           </div>
         </form>
+        <section class="account-panel" id="notifications" aria-labelledby="accountPushHeading" data-push-notifications>
+          <div class="account-panel-body">
+            <h2 id="accountPushHeading">Push notifications</h2>
+            <p class="form-help">Choose which alerts to receive on this device.</p>
+            <fieldset data-push-preferences hidden>
+              <legend>Notify me about</legend>
+              <div class="form-grid">
+                <label><input type="checkbox" data-push-preference="updates" checked /> Parish announcements and updates</label>
+                <label><input type="checkbox" data-push-preference="calendar" checked /> Service and calendar changes</label>
+                <label><input type="checkbox" data-push-preference="media" checked /> New parish videos and recordings</label>
+              </div>
+            </fieldset>
+            <div class="push-notification-actions" aria-busy="true">
+              <button type="button" class="btn btn-gold" data-push-enable hidden>Enable notifications</button>
+              <button type="button" class="btn btn-gold" data-push-save hidden>Save preferences</button>
+              <button type="button" class="btn btn-ghost" data-push-disable hidden>Disable notifications</button>
+            </div>
+            <div class="push-ios-guidance" data-push-ios-guidance hidden>
+              <strong>Add My AGAPAY to your Home Screen first</strong>
+              <p>In Safari, tap Share, choose <em>Add to Home Screen</em>, then enable notifications in the installed app.</p>
+            </div>
+            <p class="form-help" data-push-status role="status" aria-live="polite">Checking this device…</p>
+          </div>
+        </section>
         <details class="account-panel" id="delete-account">
           <summary><span><strong>Privacy &amp; account deletion</strong><small>Privacy policy and data requests</small></span></summary>
           <div class="account-panel-body">

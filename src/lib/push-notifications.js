@@ -1,5 +1,7 @@
 // Generated from src/lib/push-notifications.ts by npm run build:server. Do not edit.
-import { buildPushPayload } from '@block65/webcrypto-web-push';
+import { encryptNotification } from '@block65/webcrypto-web-push';
+import { Buffer } from 'node:buffer';
+import { createPrivateKey, sign } from 'node:crypto';
 import {
   generateSecret,
   hasProductionStore,
@@ -56,17 +58,33 @@ function normalizePushSubscription(input = {}) {
 }
 async function savePushSubscription(env, { parishId, donorId, subscription }) {
   const normalized = normalizePushSubscription(subscription);
-  await database(env)
+  const supplied = subscription.preferences;
+  const preferences = supplied == null ? null : supplied;
+  if (
+    preferences !== null &&
+    (typeof preferences.updates !== 'boolean' ||
+      typeof preferences.calendar !== 'boolean' ||
+      typeof preferences.media !== 'boolean')
+  )
+    throw new Error('Invalid notification preferences.');
+  const row = await database(env)
     .prepare(
       `
-    INSERT INTO push_subscriptions (id, parish_id, donor_id, endpoint, p256dh, auth)
-    VALUES (?, ?, ?, ?, ?, ?)
+    INSERT INTO push_subscriptions
+      (id, parish_id, donor_id, endpoint, p256dh, auth, notify_updates, notify_calendar, notify_media)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(endpoint) DO UPDATE SET
       parish_id = excluded.parish_id,
       donor_id = excluded.donor_id,
       p256dh = excluded.p256dh,
       auth = excluded.auth,
-      created_at = datetime('now')
+      notify_updates = CASE WHEN ? = 1 OR push_subscriptions.donor_id <> excluded.donor_id
+        THEN excluded.notify_updates ELSE push_subscriptions.notify_updates END,
+      notify_calendar = CASE WHEN ? = 1 OR push_subscriptions.donor_id <> excluded.donor_id
+        THEN excluded.notify_calendar ELSE push_subscriptions.notify_calendar END,
+      notify_media = CASE WHEN ? = 1 OR push_subscriptions.donor_id <> excluded.donor_id
+        THEN excluded.notify_media ELSE push_subscriptions.notify_media END
+    RETURNING notify_updates, notify_calendar, notify_media
   `
     )
     .bind(
@@ -75,10 +93,23 @@ async function savePushSubscription(env, { parishId, donorId, subscription }) {
       normalizeEmail(donorId),
       normalized.endpoint,
       normalized.p256dh,
-      normalized.auth
+      normalized.auth,
+      Number(preferences?.updates ?? true),
+      Number(preferences?.calendar ?? false),
+      preferences ? Number(preferences.media) : null,
+      Number(Boolean(preferences)),
+      Number(Boolean(preferences)),
+      Number(Boolean(preferences))
     )
-    .run();
-  return normalized;
+    .first();
+  return {
+    ...normalized,
+    preferences: {
+      updates: row?.notify_updates === 1,
+      calendar: row?.notify_calendar === 1,
+      media: row?.notify_media === 1,
+    },
+  };
 }
 async function removePushSubscription(env, { parishId, donorId, endpoint }) {
   const normalizedEndpoint = cleanEndpoint(endpoint);
@@ -93,7 +124,7 @@ async function removePushSubscription(env, { parishId, donorId, endpoint }) {
     .run();
   return Number(result?.meta?.changes || 0) > 0;
 }
-async function listParishPushSubscriptions(env, parishId, { excludePersonId = '' } = {}) {
+async function listParishPushSubscriptions(env, parishId, { excludePersonId = '', topic } = {}) {
   const exclusion = excludePersonId
     ? `
     AND NOT EXISTS (
@@ -103,15 +134,43 @@ async function listParishPushSubscriptions(env, parishId, { excludePersonId = ''
       WHERE user.email = push.donor_id AND user.status = 'active' AND link.person_id = ?
     )`
     : '';
+  const topicFilter = topic
+    ? {
+        updates: 'push.notify_updates = 1',
+        calendar: 'push.notify_calendar = 1',
+        media: 'push.notify_media = 1',
+        audio: 'COALESCE(push.notify_media, push.notify_updates) = 1',
+      }[topic]
+    : '';
+  const currentParish = topic
+    ? `AND EXISTS (
+    SELECT 1 FROM donors d WHERE d.email = push.donor_id AND d.default_parish_id = push.parish_id
+  ) AND ${topicFilter}`
+    : '';
+  const mediaAccess =
+    topic === 'media' || topic === 'audio'
+      ? `AND EXISTS (
+    SELECT 1 FROM platform_users u
+    JOIN directory_person_links l ON l.external_id = u.id AND l.link_type = 'platform_user' AND l.active = 1
+    JOIN directory_people p ON p.id = l.person_id AND p.active = 1
+    JOIN directory_parish_affiliations a ON a.person_id = p.id AND a.parish_id = push.parish_id
+      AND a.active = 1 AND a.status <> 'former_member'
+    JOIN directory_household_members m ON m.person_id = p.id AND m.active = 1
+    JOIN directory_households h ON h.id = m.household_id AND h.parish_id = push.parish_id AND h.active = 1
+    JOIN directory_household_verifications v ON v.household_id = h.id AND v.parish_id = h.parish_id
+      AND v.verification_status = 'current' AND v.verification_due_at >= ?
+    WHERE u.email = push.donor_id AND u.status = 'active'
+  )`
+      : '';
   const result = await database(env)
     .prepare(
       `
     SELECT push.id, push.parish_id, push.donor_id, push.endpoint, push.p256dh, push.auth
     FROM push_subscriptions push
-    WHERE push.parish_id = ?${exclusion}
+    WHERE push.parish_id = ?${exclusion} ${currentParish} ${mediaAccess}
   `
     )
-    .bind(...(excludePersonId ? [parishId, excludePersonId] : [parishId]))
+    .bind(parishId, ...(excludePersonId ? [excludePersonId] : []), ...(mediaAccess ? [Date.now()] : []))
     .all();
   return result.results || [];
 }
@@ -163,6 +222,40 @@ async function listPersonPushSubscriptions(env, { parishId, personId }) {
     .bind(parishId, personId)
     .all();
   return result.results || [];
+}
+async function buildPushPayload(message, subscription, vapid) {
+  const point = Buffer.from(vapid.publicKey, 'base64url');
+  const key = createPrivateKey({
+    format: 'jwk',
+    key: {
+      kty: 'EC',
+      crv: 'P-256',
+      x: point.subarray(1, 33).toString('base64url'),
+      y: point.subarray(33, 65).toString('base64url'),
+      d: vapid.privateKey,
+    },
+  });
+  const protectedHeader = Buffer.from(JSON.stringify({ typ: 'JWT', alg: 'ES256' })).toString('base64url');
+  const claims = Buffer.from(
+    JSON.stringify({
+      aud: new URL(subscription.endpoint).origin,
+      exp: Math.floor(Date.now() / 1e3) + 60 * 60,
+      sub: vapid.subject,
+    })
+  ).toString('base64url');
+  const signingInput = `${protectedHeader}.${claims}`;
+  const signature = sign('sha256', Buffer.from(signingInput), { key, dsaEncoding: 'ieee-p1363' }).toString('base64url');
+  return {
+    method: 'POST',
+    headers: {
+      authorization: `vapid t=${signingInput}.${signature}, k=${vapid.publicKey}`,
+      'content-encoding': 'aes128gcm',
+      'content-type': 'application/octet-stream',
+      ttl: String(message.options.ttl),
+      urgency: message.options.urgency,
+    },
+    body: await encryptNotification(subscription, new TextEncoder().encode(message.data)),
+  };
 }
 async function sendWebPush(
   env,
@@ -229,7 +322,7 @@ function notificationExcerpt(value, max = 160) {
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 }
 async function sendAnnouncementPush(env, { parishId, parishName, announcement }, dependencies = {}) {
-  const subscriptions = await listParishPushSubscriptions(env, parishId);
+  const subscriptions = await listParishPushSubscriptions(env, parishId, { topic: 'updates' });
   return deliverPushNotifications(
     env,
     subscriptions,
@@ -243,16 +336,29 @@ async function sendAnnouncementPush(env, { parishId, parishName, announcement },
   );
 }
 async function sendTeachingPush(env, { parishId, parishName, teaching }, dependencies = {}) {
-  const subscriptions = await listParishPushSubscriptions(env, parishId);
+  const subscriptions = await listParishPushSubscriptions(env, parishId, {
+    topic: teaching.audioUrl ? 'audio' : 'updates',
+  });
   return deliverPushNotifications(
     env,
     subscriptions,
     {
       title: `New teaching from ${String(parishName || 'your parish').trim()}`,
-      body: notificationExcerpt(teaching.title || teaching.body) || 'New teaching is available.',
+      body: teaching.audioUrl
+        ? 'A new recording is available in My AGAPAY.'
+        : notificationExcerpt(teaching.title || teaching.body) || 'New teaching is available.',
       url: '/myagapay/teaching',
       tag: `teaching-${teaching.id}`,
     },
+    dependencies
+  );
+}
+async function sendParishFeedPush(env, parishId, topic, notification, dependencies = {}) {
+  if (!pushConfigured(env)) return { attempted: 0, sent: 0, expired: 0, failed: 0 };
+  return deliverPushNotifications(
+    env,
+    await listParishPushSubscriptions(env, parishId, { topic }),
+    notification,
     dependencies
   );
 }
@@ -387,7 +493,10 @@ async function handleDonorPush(request, env, action = '') {
         donorId,
         subscription: await request.json().catch(() => ({})),
       });
-      return privateJson({ ok: true, endpoint: subscription.endpoint }, { status: 201 });
+      return privateJson(
+        { ok: true, endpoint: subscription.endpoint, preferences: subscription.preferences },
+        { status: 201 }
+      );
     } catch (error) {
       return privateJson({ error: error.message || 'Invalid push subscription.' }, { status: 422 });
     }
@@ -418,6 +527,7 @@ export {
   sendExchangeListingPush,
   sendExchangeMessagePush,
   sendGroupMessagePush,
+  sendParishFeedPush,
   sendSignupPublishedPush,
   sendSignupReminderPush,
   sendTeachingPush,

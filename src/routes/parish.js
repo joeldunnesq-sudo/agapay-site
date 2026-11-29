@@ -74,7 +74,7 @@ async function routeParishRequest({ request, env, ctx, url, actions }) {
       return actions.handleParishTeaching(request, env, parishId, normalizedSubpath.replace(/^teaching\/?/, ''), ctx);
     }
     if (normalizedSubpath === 'video' || normalizedSubpath.startsWith('video/')) {
-      return actions.handleParishVideo(request, env, parishId, normalizedSubpath.replace(/^video\/?/, ''));
+      return actions.handleParishVideo(request, env, parishId, normalizedSubpath.replace(/^video\/?/, ''), ctx);
     }
     if (normalizedSubpath === 'blog') return actions.handleParishBlog(request, env, parishId);
     return actions.handleParishCommunications(request, env, parishId, subpath, ctx);
