@@ -9,6 +9,7 @@ import {
   markParishDashboardSessionMfaVerified,
   privilegedMfaRequired,
   rateLimit,
+  rateLimitByKey,
   resolveAdminSession,
   resolveParishDashboardSession,
   unauthorized,
@@ -18,11 +19,20 @@ import {
   beginMfaAuthentication,
   beginMfaEnrollment,
   freshMfaAt,
+  loadMfaTransaction,
   mfaStatus,
+  parishDashboardMfaEmail,
+  sendMfaEmailCode,
   verifyMfaAuthentication,
   verifyMfaEnrollment,
 } from '../lib/mfa.js';
-import { issuePlatformUserSession, markPlatformUserSessionMfaVerified, requirePlatformUser } from '../lib/identity.js';
+import {
+  findPlatformUserById,
+  issuePlatformUserSession,
+  markPlatformUserSessionMfaVerified,
+  requirePlatformUser,
+} from '../lib/identity.js';
+import { getMembership } from '../lib/memberships.js';
 import { recordAuditEvent } from '../lib/audit-log.js';
 import { mfaErrorDetails } from '../lib/mfa-diagnostics.js';
 import { findRegistrationByParishId, saveRegistrationRecord } from './parish.js';
@@ -39,6 +49,27 @@ async function bodyJson(request) {
     return null;
   }
 }
+async function parishStaffMfaContext(env, userId, parishId) {
+  const [user, membership] = await Promise.all([
+    findPlatformUserById(env, userId),
+    getMembership(env, { userId, parishId }),
+  ]);
+  return user?.status === 'active' && membership?.status === 'active' ? { user, membership } : null;
+}
+async function requireCurrentEmailRecipient(env, transaction) {
+  const metadata = transaction?.metadata;
+  let recipient = '';
+  if (metadata?.emailRecipient && transaction?.principal_type === 'parish_admin') {
+    const found = await findRegistrationByParishId(env, transaction.principal_id);
+    recipient = parishDashboardMfaEmail(found?.registration.treasurerEmail, found?.registration.priestEmail);
+  } else if (metadata?.emailRecipient && transaction?.principal_type === 'platform_user' && metadata.parishId) {
+    const staff = await parishStaffMfaContext(env, transaction.principal_id, metadata.parishId);
+    if (staff?.user.email_verified_at && staff.membership.id === metadata.membershipId)
+      recipient = parishDashboardMfaEmail(staff.user.email);
+  }
+  if (!recipient || recipient !== metadata?.emailRecipient)
+    throw new Error('Email verification is unavailable for this sign-in.');
+}
 async function finalizeMfa(env, request, result) {
   const { transaction, verifiedAt, recoveryCodes = [] } = result;
   const metadata = transaction.metadata || {};
@@ -50,10 +81,20 @@ async function finalizeMfa(env, request, result) {
     if (transaction.principal_type === 'platform_admin') {
       if (!(await markAdminSessionMfaVerified(env, metadata.sessionId, verifiedAt)))
         throw new Error('Admin session expired during verification.');
-    } else if (transaction.principal_type === 'parish_admin') {
-      const found = await findRegistrationByParishId(env, transaction.principal_id);
+    } else if (transaction.principal_type === 'parish_admin' || (metadata.parishSessionId && metadata.parishId)) {
+      const parishId = transaction.principal_type === 'parish_admin' ? transaction.principal_id : metadata.parishId;
+      const found = await findRegistrationByParishId(env, parishId);
       if (!found) throw new Error('Parish session expired during verification.');
-      const marked = markParishDashboardSessionMfaVerified(found.registration, metadata.sessionId, verifiedAt);
+      if (metadata.parishSessionId) {
+        const staff = await parishStaffMfaContext(env, transaction.principal_id, parishId);
+        if (staff?.membership.id !== metadata.membershipId)
+          throw new Error('Staff session expired during verification.');
+      }
+      const marked = markParishDashboardSessionMfaVerified(
+        found.registration,
+        metadata.parishSessionId || metadata.sessionId,
+        verifiedAt
+      );
       if (!marked.changed) throw new Error('Parish session expired during verification.');
       await saveRegistrationRecord(env, found.key, marked.registration, found.registration);
     } else if (transaction.principal_type === 'platform_user') {
@@ -91,6 +132,7 @@ async function finalizeMfa(env, request, result) {
         const parishSession = await issueParishDashboardSession(found.registration, {
           mfaVerifiedAt: verifiedAt,
           accessType: 'staff',
+          staffUserId: transaction.principal_id,
         });
         await saveRegistrationRecord(env, found.key, parishSession.registration, found.registration);
         payload = {
@@ -120,7 +162,11 @@ async function finalizeMfa(env, request, result) {
     targetId: `${transaction.principal_type}:${transaction.principal_id}`,
     organizationId:
       transaction.principal_type === 'parish_admin' ? transaction.principal_id : metadata.parishId || null,
-    metadata: { purpose: transaction.purpose, recoveryCodesIssued: recoveryCodes.length },
+    metadata: {
+      purpose: transaction.purpose,
+      recoveryCodesIssued: recoveryCodes.length,
+      ...(result.method ? { method: result.method } : {}),
+    },
   });
   return payload;
 }
@@ -165,10 +211,39 @@ async function handleMfaVerify(request, env) {
   const body = await bodyJson(request);
   if (!body) return json({ error: 'Invalid JSON body' }, { status: 400 });
   try {
+    if (body.method === 'email') {
+      const transaction = await loadMfaTransaction(env, body.pendingToken);
+      if (!transaction) throw new Error('MFA verification expired. Please sign in again.');
+      await requireCurrentEmailRecipient(env, transaction);
+    }
     const result = await verifyMfaAuthentication(env, request, body.pendingToken, body);
     return json(await finalizeMfa(env, request, result));
   } catch (error) {
     return mfaError(error, 'authentication_verify');
+  }
+}
+async function handleMfaEmailSend(request, env) {
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, { status: 405 });
+  const limited = await rateLimit(request, env, 'mfa-email-send', { limit: 20, windowSeconds: 300 });
+  if (limited) return limited;
+  const body = await bodyJson(request);
+  if (!body) return json({ error: 'Invalid JSON body' }, { status: 400 });
+  try {
+    const transaction = await loadMfaTransaction(env, body.pendingToken);
+    if (!transaction) throw new Error('MFA verification expired. Please sign in again.');
+    await requireCurrentEmailRecipient(env, transaction);
+    const accountLimited = await rateLimitByKey(
+      request,
+      env,
+      'mfa-email-send-account',
+      `${transaction.principal_type}:${transaction.principal_id}`,
+      { limit: 6, windowSeconds: 300 }
+    );
+    if (accountLimited) return accountLimited;
+    await sendMfaEmailCode(env, transaction);
+    return json({ ok: true });
+  } catch (error) {
+    return mfaError(error, 'email_send');
   }
 }
 async function platformAdminMfaContext(request, env) {
@@ -188,7 +263,17 @@ async function rawStepUpContext(request, env, principalType, principalId) {
     const found = await findRegistrationByParishId(env, principalId);
     if (!found) return null;
     const session = await resolveParishDashboardSession(found.registration, token);
-    return session ? { sessionId: session.id, mfaVerifiedAt: session.mfaVerifiedAt } : null;
+    return session
+      ? {
+          sessionId: session.id,
+          mfaVerifiedAt: session.mfaVerifiedAt,
+          staffUserId: session.staffUserId,
+          emailRecipient:
+            session.accessType === 'primary_parish' && session.mfaVerifiedAt
+              ? parishDashboardMfaEmail(found.registration.treasurerEmail, found.registration.priestEmail)
+              : '',
+        }
+      : null;
   }
   if (principalType === 'platform_user') {
     const user = await requirePlatformUser(request, env);
@@ -227,11 +312,32 @@ async function handleMfaStepUp(request, env) {
   const context = await rawStepUpContext(request, env, principalType, principalId);
   if (!context || typeof context.sessionId !== 'string') return unauthorized();
   try {
+    if ('staffUserId' in context && context.staffUserId) {
+      const staff = await parishStaffMfaContext(env, context.staffUserId, principalId);
+      if (!staff) return unauthorized();
+      const flow2 = await beginMfaAuthentication(env, request, {
+        principalType: 'platform_user',
+        principalId: staff.user.id,
+        purpose: 'step_up',
+        metadata: {
+          parishSessionId: context.sessionId,
+          parishId: principalId,
+          membershipId: staff.membership.id,
+          emailRecipient:
+            context.mfaVerifiedAt && staff.user.email_verified_at ? parishDashboardMfaEmail(staff.user.email) : '',
+        },
+      });
+      return json({ ok: true, ...flow2 });
+    }
     const flow = await beginMfaAuthentication(env, request, {
       principalType,
       principalId,
       purpose: 'step_up',
-      metadata: { sessionId: context.sessionId, actor: context.actor || '' },
+      metadata: {
+        sessionId: context.sessionId,
+        actor: 'actor' in context ? context.actor || '' : '',
+        emailRecipient: 'emailRecipient' in context ? context.emailRecipient : '',
+      },
     });
     return json({ ok: true, ...flow });
   } catch (error) {
@@ -391,6 +497,7 @@ export {
   beginRequiredMfaLogin,
   enforcePrivilegedMfa,
   handleAdminMfaManagement,
+  handleMfaEmailSend,
   handleMfaEnrollmentOptions,
   handleMfaEnrollmentVerify,
   handleMfaStatus,

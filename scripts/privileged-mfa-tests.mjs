@@ -17,7 +17,13 @@ import {
   verifyMfaAuthentication,
   verifyMfaEnrollment,
 } from '../src/lib/mfa.js';
-import { issueAdminSession, issueParishDashboardSession } from '../src/lib/core.js';
+import {
+  applyParishDashboardPassword,
+  issueAdminSession,
+  issueParishDashboardSession,
+  resolveParishDashboardSession,
+} from '../src/lib/core.js';
+import { setPlatformUserPassword } from '../src/lib/identity.js';
 import {
   enforcePrivilegedMfa,
   handleMfaEnrollmentOptions,
@@ -382,6 +388,148 @@ await test('step-up assurance expires after fifteen minutes', async () => {
   assert.equal(freshMfaAt(new Date(now - 14 * 60_000).toISOString(), now), true);
   assert.equal(freshMfaAt(new Date(now - 16 * 60_000).toISOString(), now), false);
   assert.equal(freshMfaAt('', now), false);
+});
+
+await test('parish login and named staff prefer an emailed code with one-time verification', async () => {
+  const { env, db } = makeD1Env();
+  const parishId = 'email-mfa-parish';
+  const password = 'synthetic-parish-password';
+  const staffEmail = 'staff@example.test';
+  const staffUserId = 'staff-email-test';
+  const financeEmail = 'finance@example.test';
+  env.RESEND_API_KEY = 'synthetic-email-provider-key';
+  const registration = await applyParishDashboardPassword(
+    { parishId, parishName: 'Email MFA Parish', priestEmail: 'clergy@example.test', treasurerEmail: financeEmail },
+    password
+  );
+  db.prepare('INSERT INTO registrations(reference,parish_id,updated_at,data) VALUES(?,?,?,?)').run(
+    'email-mfa-registration',
+    parishId,
+    new Date().toISOString(),
+    JSON.stringify(registration)
+  );
+  db.prepare('INSERT INTO platform_users(id,email) VALUES(?,?)').run(staffUserId, staffEmail);
+  await setPlatformUserPassword(env, staffUserId, password);
+  db.prepare('INSERT INTO parish_memberships(id,user_id,parish_id,status) VALUES(?,?,?,?)').run(
+    'staff-email-membership',
+    staffUserId,
+    parishId,
+    'active'
+  );
+
+  const deliveries = [];
+  const savedFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, 'https://api.resend.com/emails');
+    deliveries.push(JSON.parse(options.body));
+    return Response.json({ id: 'synthetic-email' });
+  };
+  const post = (path, body, token) =>
+    worker.fetch(
+      new Request(`https://agapay.app${path}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(body),
+      }),
+      env
+    );
+  const send = '/api/mfa/email/send';
+  const verify = '/api/mfa/verify';
+  const stored = () => JSON.parse(db.prepare('SELECT data FROM registrations WHERE parish_id = ?').get(parishId).data);
+  try {
+    const parishPath = `/api/parish/dashboard/${parishId}/session`;
+    assert.equal((await post(parishPath, { password: 'wrong' })).status, 401);
+    const login = await post(parishPath, { password, email: 'untrusted@example.test' });
+    assert.equal(login.status, 200);
+    const { pendingToken, methods, token, enrollmentRequired, emailHint } = await login.json();
+    assert.equal(token, undefined);
+    assert.deepEqual(methods, ['email']);
+    assert.equal(emailHint, 'f•••@example.test');
+    assert.equal(enrollmentRequired, false);
+    assert.equal(deliveries.length, 0);
+    assert.equal((await post('/api/mfa/enrollment/options', { pendingToken, method: 'totp' })).status, 400);
+    assert.equal((await post(send, { pendingToken, email: 'untrusted@example.test' })).status, 200);
+    assert.equal((await post(send, { pendingToken })).status, 400);
+    assert.equal(deliveries.length, 1);
+    assert.equal(deliveries[0].to, financeEmail);
+    const code = deliveries[0].text.match(/\b(\d{6})\b/)[1];
+    assert.equal((await post(verify, { pendingToken, method: 'email', code: 'invalid' })).status, 400);
+    const transactionId = pendingToken.split('.')[0];
+    const metadata = JSON.parse(
+      db.prepare('SELECT metadata_json FROM privileged_mfa_transactions WHERE id = ?').get(transactionId).metadata_json
+    );
+    assert.match(metadata.emailCodeHash, /^[A-Za-z0-9_-]{43}$/);
+    const proof = { pendingToken, method: 'email', code };
+    const confirmations = await Promise.all([post(verify, proof), post(verify, proof)]);
+    assert.deepEqual(confirmations.map((response) => response.status).sort(), [200, 400]);
+    const parishSession = await confirmations.find((response) => response.ok).json();
+    assert.ok((await resolveParishDashboardSession(stored(), parishSession.token)).mfaVerifiedAt);
+    assert.equal((await post(send, { pendingToken })).status, 400);
+
+    // A parish with a passkey from before the rollout can switch on its next login.
+    db.prepare(
+      `INSERT INTO privileged_webauthn_credentials
+        (credential_id, principal_type, principal_id, credential_public_key) VALUES (?, ?, ?, ?)`
+    ).run('c2F2ZWQ', 'parish_admin', parishId, 'saved-public-key');
+    const returning = await (await post(parishPath, { password })).json();
+    assert.deepEqual(returning.methods, ['email', 'passkey']);
+    assert.equal(returning.enrollmentRequired, false);
+    assert.equal(returning.passkeyOptions.allowCredentials[0].id, 'c2F2ZWQ');
+    assert.equal((await post(send, { pendingToken: returning.pendingToken })).status, 200);
+    const returningCode = deliveries.at(-1).text.match(/\b(\d{6})\b/)[1];
+    const switched = await post(verify, { pendingToken: returning.pendingToken, method: 'email', code: returningCode });
+    assert.equal(switched.status, 200);
+    assert.ok((await resolveParishDashboardSession(stored(), (await switched.json()).token)).mfaVerifiedAt);
+    assert.deepEqual((await mfaStatus(env, 'parish_admin', parishId)).methods, ['passkey']);
+
+    const staffLogin = await post('/api/identity/login', { email: staffEmail, password, parishId });
+    assert.equal(staffLogin.status, 200);
+    const staff = await staffLogin.json();
+    assert.deepEqual(staff.methods, ['email']);
+    assert.equal((await post(send, { pendingToken: staff.pendingToken })).status, 200);
+    assert.equal(deliveries.at(-1).to, staffEmail);
+    const staffCode = deliveries.at(-1).text.match(/\b(\d{6})\b/)[1];
+    const confirmed = await post(verify, { pendingToken: staff.pendingToken, method: 'email', code: staffCode });
+    assert.equal(confirmed.status, 200);
+    const { parishToken } = await confirmed.json();
+    assert.equal((await resolveParishDashboardSession(stored(), parishToken)).staffUserId, staffUserId);
+    const startStepUp = await post(
+      '/api/mfa/step-up',
+      { principalType: 'parish_admin', principalId: parishId },
+      parishToken
+    );
+    assert.equal(startStepUp.status, 200);
+    const stepUp = await startStepUp.json();
+    assert.deepEqual(stepUp.methods, ['email']);
+    assert.equal((await post(send, { pendingToken: stepUp.pendingToken })).status, 200);
+    assert.equal(deliveries.at(-1).to, staffEmail);
+    const stepUpProof = {
+      pendingToken: stepUp.pendingToken,
+      method: 'email',
+      code: deliveries.at(-1).text.match(/\b(\d{6})\b/)[1],
+    };
+    db.prepare('UPDATE parish_memberships SET status = ? WHERE user_id = ?').run('revoked', staffUserId);
+    assert.equal((await post(verify, stepUpProof)).status, 400);
+    db.prepare('UPDATE parish_memberships SET status = ? WHERE user_id = ?').run('active', staffUserId);
+    const refreshed = await post(verify, stepUpProof);
+    assert.equal(refreshed.status, 200);
+    const assurance = await refreshed.json();
+    assert.equal(assurance.token, undefined);
+    assert.equal((await resolveParishDashboardSession(stored(), parishToken)).mfaVerifiedAt, assurance.mfaVerifiedAt);
+
+    delete env.RESEND_API_KEY;
+    const fallback = await (await post(parishPath, { password })).json();
+    assert.deepEqual(fallback.methods, ['passkey']);
+    db.prepare('DELETE FROM privileged_webauthn_credentials WHERE principal_id = ?').run(parishId);
+    const offline = await (await post(parishPath, { password })).json();
+    assert.equal(offline.enrollmentRequired, false);
+    assert.equal((await post(send, { pendingToken: offline.pendingToken })).status, 503);
+  } finally {
+    globalThis.fetch = savedFetch;
+  }
 });
 
 await test("adding an authenticator requires the primary parish's fresh MFA and preserves passkeys and recovery codes", async () => {

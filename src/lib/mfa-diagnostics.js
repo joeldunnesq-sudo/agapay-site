@@ -1,7 +1,11 @@
 // Generated from src/lib/mfa-diagnostics.ts by npm run build:server. Do not edit.
 class MfaServiceError extends Error {
   constructor(reason) {
-    super('Authenticator verification is temporarily unavailable. Please use a passkey or try again later.');
+    super(
+      reason === 'email_delivery_failed'
+        ? 'We could not confirm delivery. Try again in 30 seconds or use another available method.'
+        : 'Authenticator verification is temporarily unavailable. Please use a passkey or try again later.'
+    );
     this.name = 'MfaServiceError';
     this.reason = reason;
   }
@@ -12,6 +16,7 @@ const SERVICE_REASONS = /* @__PURE__ */ new Set([
   'totp_decrypt_failed',
   'totp_profile_write_failed',
   'totp_transaction_write_failed',
+  'email_delivery_failed',
 ]);
 const EXPECTED_ERRORS = /* @__PURE__ */ new Map([
   ['MFA setup expired. Please sign in again.', 'setup_expired'],
@@ -20,6 +25,9 @@ const EXPECTED_ERRORS = /* @__PURE__ */ new Map([
   ['Verify an existing MFA method before adding another one.', 'existing_factor_required'],
   ['Unsupported MFA method.', 'unsupported_method'],
   ['That authenticator code is not valid.', 'totp_code_invalid'],
+  ['That emailed code is invalid or has expired.', 'email_code_invalid'],
+  ['Email verification is unavailable for this sign-in.', 'email_unavailable'],
+  ['Wait 30 seconds before requesting another code. If your sign-in expired, sign in again.', 'email_resend_wait'],
   ['Authenticator setup was not started.', 'totp_setup_missing'],
   ['That recovery code is invalid or has already been used.', 'recovery_code_invalid'],
   ['Passkey setup was not started.', 'passkey_setup_missing'],

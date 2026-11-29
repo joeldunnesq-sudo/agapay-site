@@ -33,7 +33,7 @@ import {
   verifyParishDashboardPassword,
 } from '../lib/core.js';
 
-import { beginMfaAuthentication } from '../lib/mfa.js';
+import { beginMfaAuthentication, parishDashboardMfaEmail } from '../lib/mfa.js';
 
 import '../lib/stewardship-funds.js';
 
@@ -196,7 +196,9 @@ export async function handleParishSession(request: Request, env: Partial<Env>, p
         principalType: 'parish_admin',
         principalId: parishId,
         purpose: 'login',
-        metadata: {},
+        metadata: {
+          emailRecipient: parishDashboardMfaEmail(found.registration.treasurerEmail, found.registration.priestEmail),
+        },
       })),
     });
 

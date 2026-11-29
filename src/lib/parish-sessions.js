@@ -13,7 +13,10 @@ function pruneParishDashboardSessions(sessions, nowMs = Date.now()) {
     return Number.isFinite(expiresAtMs) && expiresAtMs > nowMs;
   });
 }
-async function issueParishDashboardSession(registration, { mfaVerifiedAt = '', accessType = 'primary_parish' } = {}) {
+async function issueParishDashboardSession(
+  registration,
+  { mfaVerifiedAt = '', accessType = 'primary_parish', staffUserId } = {}
+) {
   const sessionAccess = accessType === 'staff' ? 'staff' : 'primary_parish';
   const nowMs = Date.now();
   const token = generateSecret('agp_parish');
@@ -30,6 +33,7 @@ async function issueParishDashboardSession(registration, { mfaVerifiedAt = '', a
     expiresAt,
     mfaVerifiedAt: mfaVerifiedAt || '',
     accessType: sessionAccess,
+    ...(sessionAccess === 'staff' && staffUserId ? { staffUserId } : {}),
   });
   sessions.sort((a, b) => String(field(a, 'createdAt') || '').localeCompare(String(field(b, 'createdAt') || '')));
   while (sessions.length > PARISH_SESSION_MAX) sessions.shift();
@@ -48,11 +52,13 @@ async function resolveParishDashboardSession(registration, token) {
   for (const session of active) {
     const submitted = await hashSessionToken(token, field(session, 'sessionSalt') || '');
     if (secureCompare(submitted, field(session, 'tokenHash') || '')) {
+      const staffUserId = field(session, 'staffUserId');
       return {
         id: field(session, 'id') || '',
         expiresAt: field(session, 'expiresAt') || '',
         mfaVerifiedAt: field(session, 'mfaVerifiedAt') || '',
         accessType: field(session, 'accessType') || '',
+        ...(typeof staffUserId === 'string' && staffUserId ? { staffUserId } : {}),
       };
     }
   }

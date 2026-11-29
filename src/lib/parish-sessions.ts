@@ -7,12 +7,14 @@ export const PARISH_SESSION_MAX = 16;
 export interface ParishSessionOptions {
   mfaVerifiedAt?: string;
   accessType?: string;
+  staffUserId?: string;
 }
 export interface ResolvedParishSession {
   id: unknown;
   expiresAt: unknown;
   mfaVerifiedAt: unknown;
   accessType: unknown;
+  staffUserId?: string;
 }
 
 // Match JS property access on legacy JSON without assuming a validated record.
@@ -32,7 +34,7 @@ export function pruneParishDashboardSessions(sessions: unknown, nowMs = Date.now
 
 export async function issueParishDashboardSession<TRecord extends RegistrationRecord | null | undefined>(
   registration: TRecord,
-  { mfaVerifiedAt = '', accessType = 'primary_parish' }: ParishSessionOptions = {}
+  { mfaVerifiedAt = '', accessType = 'primary_parish', staffUserId }: ParishSessionOptions = {}
 ) {
   const sessionAccess: 'staff' | 'primary_parish' = accessType === 'staff' ? 'staff' : 'primary_parish';
   const nowMs = Date.now();
@@ -50,6 +52,7 @@ export async function issueParishDashboardSession<TRecord extends RegistrationRe
     expiresAt,
     mfaVerifiedAt: mfaVerifiedAt || '',
     accessType: sessionAccess,
+    ...(sessionAccess === 'staff' && staffUserId ? { staffUserId } : {}),
   });
   sessions.sort((a, b) => String(field(a, 'createdAt') || '').localeCompare(String(field(b, 'createdAt') || '')));
   while (sessions.length > PARISH_SESSION_MAX) sessions.shift();
@@ -72,11 +75,13 @@ export async function resolveParishDashboardSession(
   for (const session of active) {
     const submitted = await hashSessionToken(token, field(session, 'sessionSalt') || '');
     if (secureCompare(submitted, field(session, 'tokenHash') || '')) {
+      const staffUserId = field(session, 'staffUserId');
       return {
         id: field(session, 'id') || '',
         expiresAt: field(session, 'expiresAt') || '',
         mfaVerifiedAt: field(session, 'mfaVerifiedAt') || '',
         accessType: field(session, 'accessType') || '',
+        ...(typeof staffUserId === 'string' && staffUserId ? { staffUserId } : {}),
       };
     }
   }

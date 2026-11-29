@@ -1,4 +1,5 @@
-export type MfaEnvironment = Partial<Env> & { readonly AGAPAY_MFA_ENCRYPTION_KEY?: unknown };
+import type { EmailEnv } from './email.js';
+export type MfaEnvironment = EmailEnv & { readonly AGAPAY_MFA_ENCRYPTION_KEY?: unknown };
 import type {
   AuthenticationResponseJSON,
   RegistrationResponseJSON,
@@ -7,12 +8,14 @@ import type {
 } from '@simplewebauthn/server';
 export interface MfaMetadata extends Record<string, unknown> {
   sessionId?: string;
+  parishSessionId?: string;
   actor?: string;
   parishId?: string;
   parish?: unknown;
   identityEmail?: string;
   membershipId?: string;
   enrollmentMethod?: string;
+  emailRecipient?: string;
 }
 export interface MfaTransaction {
   purpose: string;
@@ -24,6 +27,7 @@ export interface MfaVerification {
   transaction: MfaTransaction;
   verifiedAt: string;
   recoveryCodes?: string[];
+  method?: 'email';
 }
 export interface MfaBody extends Record<string, unknown> {
   pendingToken?: unknown;
@@ -87,6 +91,8 @@ import {
 } from './core.js';
 import { base64UrlToBytes, bytesToBase64Url, opaqueWebauthnUserId, safeJson, webauthnRpContext } from './webauthn.js';
 import { MfaServiceError } from './mfa-diagnostics.js';
+import { sendEmail } from './email.js';
+import { normalizeEmail } from './normalize-email.js';
 
 const MFA_TRANSACTION_TTL_MS = 5 * 60 * 1000;
 const MFA_STEP_UP_TTL_MS = 15 * 60 * 1000;
@@ -94,6 +100,8 @@ const TOTP_PERIOD_SECONDS = 30;
 const TOTP_DIGITS = 6;
 const TOTP_WINDOW = 1;
 const RECOVERY_CODE_COUNT = 10;
+const EMAIL_CODE_RESEND_MS = 30_000;
+const MFA_MAX_ATTEMPTS = 10;
 
 export const MFA_PRINCIPAL_TYPES = new Set(['platform_admin', 'parish_admin', 'platform_user']);
 
@@ -112,6 +120,14 @@ function randomBytes(length: number) {
   const bytes = new Uint8Array(length);
   crypto.getRandomValues(bytes);
   return bytes;
+}
+
+export function parishDashboardMfaEmail(...addresses: unknown[]) {
+  return addresses.map(normalizeEmail).find((address) => /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(address)) || '';
+}
+
+function emailDeliveryConfigured(env: MfaEnvironment) {
+  return Boolean(String(env.RESEND_API_KEY || '').trim() && String(env.AGAPAY_MFA_ENCRYPTION_KEY || '').trim());
 }
 
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -301,12 +317,25 @@ export async function loadMfaTransaction(env: MfaEnvironment, pendingToken: unkn
   const [id, secret] = String(pendingToken || '').split('.', 2);
   if (!id || !secret) return null;
   const row = await d1First<MfaTransactionRow>(env, 'SELECT * FROM privileged_mfa_transactions WHERE id = ?1', id);
-  if (!row || row.consumed_at || Date.parse(row.expires_at || '') <= Date.now() || Number(row.attempts || 0) >= 10)
+  if (
+    !row ||
+    row.consumed_at ||
+    Date.parse(row.expires_at || '') <= Date.now() ||
+    Number(row.attempts || 0) >= MFA_MAX_ATTEMPTS
+  )
     return null;
   const submitted = await hashSessionToken(secret, row.token_salt || '');
   if (!secureCompare(submitted, row.token_hash || '')) return null;
   if (consumeAttempt) {
-    await d1Run(env, 'UPDATE privileged_mfa_transactions SET attempts = attempts + 1 WHERE id = ?1', id);
+    const claimed = await d1Run(
+      env,
+      `UPDATE privileged_mfa_transactions SET attempts = attempts + 1
+       WHERE id = ?1 AND consumed_at IS NULL AND expires_at > ?2 AND attempts < ?3`,
+      id,
+      nowIso(),
+      MFA_MAX_ATTEMPTS
+    );
+    if (Number(claimed?.meta?.changes || 0) !== 1) return null;
   }
   return { ...row, metadata: safeJson(row.metadata_json, {}) as MfaMetadata };
 }
@@ -328,12 +357,87 @@ async function updateTransactionChallenge(
 }
 
 export async function consumeMfaTransaction(env: MfaEnvironment, transactionId: string) {
-  await d1Run(
+  const result = await d1Run(
     env,
     'UPDATE privileged_mfa_transactions SET consumed_at = ?2 WHERE id = ?1 AND consumed_at IS NULL',
     transactionId,
     nowIso()
   );
+  return Number(result?.meta?.changes || 0) === 1;
+}
+
+function emailMfaAllowed(transaction: MfaTransaction) {
+  return Boolean(
+    transaction.metadata?.emailRecipient &&
+    (transaction.purpose === 'login' || transaction.purpose === 'step_up') &&
+    (transaction.principal_type === 'parish_admin' ||
+      (transaction.principal_type === 'platform_user' && transaction.metadata.parishId))
+  );
+}
+
+async function emailCodeHash(env: MfaEnvironment, transactionId: string, code: string) {
+  const secret = String(env.AGAPAY_MFA_ENCRYPTION_KEY || '').trim();
+  if (!secret) throw new MfaServiceError('email_delivery_failed');
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [
+    'sign',
+  ]);
+  const digest = await crypto.subtle.sign('HMAC', key, encoder.encode(`agapay-mfa-email:v1:${transactionId}:${code}`));
+  return bytesToBase64Url(new Uint8Array(digest));
+}
+
+export async function sendMfaEmailCode(env: MfaEnvironment, transaction: MfaTransactionRow) {
+  if (!emailMfaAllowed(transaction)) throw new Error('Email verification is unavailable for this sign-in.');
+  if (!emailDeliveryConfigured(env)) throw new MfaServiceError('email_delivery_failed');
+  const now = Date.now();
+  const value = new Uint32Array(1);
+  // Use rejection sampling to give every six-digit code the same probability.
+  do crypto.getRandomValues(value);
+  while (value[0] >= 4_294_000_000);
+  const code = String(value[0] % 1_000_000).padStart(6, '0');
+  const hash = await emailCodeHash(env, transaction.id, code);
+  const reserved = await d1Run(
+    env,
+    `UPDATE privileged_mfa_transactions
+     SET metadata_json = json_set(metadata_json, '$.emailCodeHash', ?2, '$.emailCodeSentAt', ?3)
+     WHERE id = ?1 AND consumed_at IS NULL AND expires_at > ?4 AND attempts < ?5
+       AND COALESCE(json_extract(metadata_json, '$.emailCodeSentAt'), 0) <= ?6`,
+    transaction.id,
+    hash,
+    now,
+    new Date(now).toISOString(),
+    MFA_MAX_ATTEMPTS,
+    now - EMAIL_CODE_RESEND_MS
+  );
+  if (Number(reserved?.meta?.changes || 0) !== 1)
+    throw new Error('Wait 30 seconds before requesting another code. If your sign-in expired, sign in again.');
+
+  const result = await sendEmail(env, {
+    from: env.AGAPAY_FROM_EMAIL || 'AGAPAY <onboarding@agapay.app>',
+    to: transaction.metadata!.emailRecipient!,
+    subject: 'Your AGAPAY parish dashboard code',
+    text: `Your AGAPAY parish dashboard verification code is ${code}. Use it before your five-minute verification window ends. If you did not request this code, you can ignore this email.`,
+  });
+  if (result.status !== 'sent') throw new MfaServiceError('email_delivery_failed');
+}
+
+async function consumeMfaEmailCode(env: MfaEnvironment, transaction: MfaTransactionRow, code: unknown) {
+  if (!emailMfaAllowed(transaction)) return false;
+  const submitted = typeof code === 'string' ? code.trim() : '';
+  const expected = transaction.metadata?.emailCodeHash;
+  if (!/^\d{6}$/.test(submitted) || typeof expected !== 'string') return false;
+  if (!secureCompare(await emailCodeHash(env, transaction.id, submitted), expected)) return false;
+  const now = nowIso();
+  const consumed = await d1Run(
+    env,
+    `UPDATE privileged_mfa_transactions SET consumed_at = ?3
+     WHERE id = ?1 AND consumed_at IS NULL AND expires_at > ?3
+       AND json_extract(metadata_json, '$.emailCodeHash') = ?2`,
+    transaction.id,
+    expected,
+    now
+  );
+  return Number(consumed?.meta?.changes || 0) === 1;
 }
 
 export async function beginMfaAuthentication(
@@ -342,6 +446,15 @@ export async function beginMfaAuthentication(
   { principalType, principalId, purpose = 'login', metadata = {} }: TransactionInput
 ) {
   const status = await mfaStatus(env, principalType, principalId);
+  const emailEligible = emailMfaAllowed({
+    principal_type: principalType,
+    principal_id: principalId,
+    purpose,
+    metadata,
+  });
+  // An inbox-bound account must still verify a factor when mail delivery is unavailable.
+  const offerEmail = emailEligible && (emailDeliveryConfigured(env) || !status.enrolled);
+  const [localPart, domain] = offerEmail ? metadata.emailRecipient!.split('@') : [];
   const transaction = await saveTransaction(env, { principalType, principalId, purpose, metadata });
   let passkeyOptions: PublicKeyCredentialRequestOptionsJSON | null = null;
   if (status.methods.includes('passkey')) {
@@ -360,10 +473,11 @@ export async function beginMfaAuthentication(
   }
   return {
     mfaRequired: true,
-    enrollmentRequired: !status.enrolled,
+    enrollmentRequired: !status.enrolled && !emailEligible && purpose !== 'step_up',
     pendingToken: transaction.pendingToken,
     expiresAt: transaction.expiresAt,
-    methods: status.methods,
+    methods: offerEmail ? ['email', ...status.methods] : status.methods,
+    ...(offerEmail ? { emailHint: `${localPart.slice(0, 1)}•••@${domain}` } : {}),
     passkeyOptions,
   };
 }
@@ -438,7 +552,7 @@ export async function beginMfaEnrollment(
   if (!['login', 'invitation', 'manage'].includes(transaction.purpose))
     throw new Error('This MFA transaction cannot enroll a new method.');
   const currentStatus = await mfaStatus(env, transaction.principal_type, transaction.principal_id);
-  if (currentStatus.enrolled && transaction.purpose !== 'manage') {
+  if ((currentStatus.enrolled || emailMfaAllowed(transaction)) && transaction.purpose !== 'manage') {
     throw new Error('Verify an existing MFA method before adding another one.');
   }
   if (
@@ -573,7 +687,7 @@ export async function verifyMfaEnrollment(
   const currentStatus = await mfaStatus(env, transaction.principal_type, transaction.principal_id);
   if (transaction.purpose === 'manage' && method === 'totp' && currentStatus.methods.includes('totp'))
     throw new Error('This setup cannot replace an existing authenticator.');
-  if (currentStatus.enrolled && transaction.purpose !== 'manage') {
+  if ((currentStatus.enrolled || emailMfaAllowed(transaction)) && transaction.purpose !== 'manage') {
     throw new Error('Verify an existing MFA method before adding another one.');
   }
   if (method === 'totp') {
@@ -676,6 +790,11 @@ export async function verifyMfaAuthentication(
   const transaction = await loadMfaTransaction(env, pendingToken, { consumeAttempt: true });
   if (!transaction || (transaction.purpose === 'manage' && transaction.principal_type === 'platform_admin'))
     throw new Error('MFA verification expired. Please sign in again.');
+  if (method === 'email') {
+    if (!(await consumeMfaEmailCode(env, transaction, code)))
+      throw new Error('That emailed code is invalid or has expired.');
+    return { transaction, recoveryCodes: [], verifiedAt: nowIso(), method: 'email' as const };
+  }
   if (method === 'totp') {
     const profile = await loadMfaProfile(env, transaction.principal_type, transaction.principal_id);
     if (!profile?.totp_confirmed_at || !(await verifyTotpCode(await decryptTotpSecret(env, profile), code))) {
@@ -723,6 +842,7 @@ export async function verifyMfaAuthentication(
   } else {
     throw new Error('Choose a passkey, authenticator code, or recovery code.');
   }
-  await consumeMfaTransaction(env, transaction.id);
+  if (!(await consumeMfaTransaction(env, transaction.id)))
+    throw new Error('MFA verification expired. Please sign in again.');
   return { transaction, recoveryCodes: [], verifiedAt: nowIso() };
 }

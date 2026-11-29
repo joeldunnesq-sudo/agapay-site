@@ -6,6 +6,7 @@ const SIMPLE_ROUTES = /* @__PURE__ */ new Map([
   ['/api/mfa/enrollment/options', 'handleMfaEnrollmentOptions'],
   ['/api/mfa/enrollment/verify', 'handleMfaEnrollmentVerify'],
   ['/api/mfa/verify', 'handleMfaVerify'],
+  ['/api/mfa/email/send', 'handleMfaEmailSend'],
   ['/api/mfa/step-up', 'handleMfaStepUp'],
   ['/api/mfa/status', 'handleMfaStatus'],
   ['/api/mfa/parish-authenticator', 'handleParishAuthenticatorSetup'],
