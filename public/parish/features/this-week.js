@@ -1,4 +1,22 @@
 // Generated from src/browser/parish/features/this-week.ts by npm run build:browser. Do not edit.
+async function fetchParishWeek(parishId, requestedWeek = '', signal) {
+  const staffToken = sessionStorage.getItem(identitySessionStorageKey);
+  const staffEmail = sessionStorage.getItem(identityEmailStorageKey);
+  const query = requestedWeek ? '?' + new URLSearchParams({ week: requestedWeek }) : '';
+  const response = await fetch(`/api/parish/dashboard/${encodeURIComponent(parishId)}/this-week${query}`, {
+    headers:
+      staffToken && staffEmail
+        ? { Accept: 'application/json', Authorization: 'Bearer ' + staffToken, 'X-AGAPAY-User-Email': staffEmail }
+        : authHeaders(),
+    cache: 'no-store',
+    signal,
+  });
+  if (!response.ok) throw new Error('Unable to load the parish week.');
+  const week = await response.json();
+  if (!week.weekStart || !Array.isArray(week.events) || !Array.isArray(week.serving))
+    throw new Error('The parish week response was incomplete.');
+  return week;
+}
 (() => {
   const mount = document.getElementById('ministriesWeekMount');
   if (!mount) return;
@@ -46,6 +64,7 @@
   let selectedDay = '';
   let requestedWeek = '';
   let request = null;
+  let previewRequest = null;
   const dayMs = 864e5;
   const localDate = (day) => /* @__PURE__ */ new Date(`${day}T00:00:00Z`);
   const dayLabel = (day, options) =>
@@ -67,6 +86,42 @@
   function weekLink(href, text) {
     if (!href || !/^\/myagapay\/(groups|signups|events)\?/.test(href)) return '';
     return `<a class="parish-week-link" href="${escapeAttr(href)}">${escapeHtml(text)} <span aria-hidden="true">↗</span></a>`;
+  }
+  async function previewParishWeek() {
+    const target = document.getElementById('parishHomeWeekPreview');
+    const id = currentParish?.parishId;
+    if (!target || !id) return;
+    previewRequest?.abort();
+    const preview = new AbortController();
+    previewRequest = preview;
+    target.innerHTML = '<p role="status">Loading the parish week…</p>';
+    try {
+      const data = await fetchParishWeek(id, '', preview.signal);
+      if (preview.signal.aborted || currentParish?.parishId !== id) return;
+      const events = data.events.filter((event) => event.day >= data.today).slice(0, 3);
+      const needs = data.serving.filter((slot) => slot.day >= data.today && (slot.open || slot.coverage)).length;
+      const serving = needs
+        ? `<p class="parish-staff-week-needs">${numberLabel(needs, 'signup')} need${needs === 1 ? 's' : ''} volunteers or coverage.</p>`
+        : '';
+      const calendar =
+        data.calendarState !== 'connected'
+          ? `<p>${data.calendarState === 'unavailable' ? 'The connected calendar is unavailable.' : 'No parish calendar is connected.'}</p>`
+          : '';
+      target.innerHTML =
+        serving +
+        calendar +
+        (events.length
+          ? `<ul>${events
+              .map(
+                (event) =>
+                  `<li><strong>${escapeHtml(event.title)}</strong><span>${dayLabel(event.day, { weekday: 'short', month: 'short', day: 'numeric' })} · ${event.allDay ? 'All day' : timeLabel(event.startsAt, data.timeZone)}</span></li>`
+              )
+              .join('')}</ul>`
+          : '<p>No upcoming events are shown for this week.</p>');
+    } catch {
+      if (preview.signal.aborted || currentParish?.parishId !== id) return;
+      target.innerHTML = '<p role="status">The parish week is unavailable. Try again in This Week.</p>';
+    }
   }
   function renderDayButtons(data) {
     const days = Array.from({ length: 7 }, (_, day) => shiftDay(data.weekStart, day));
@@ -133,7 +188,7 @@
           <p class="parish-week-serving-team">${escapeHtml(slot.ministry)}</p>
           <h4>${escapeHtml(slot.label)}</h4>
           <p class="parish-week-serving-when">${escapeHtml(slot.title)} · ${dayLabel(slot.day, { weekday: 'short', month: 'short', day: 'numeric' })} · ${timeLabel(slot.startsAt, data.timeZone)}</p>
-          <div class="parish-week-serving-footer"><div>${badges}</div>${weekLink(slot.href, 'Signup')}</div>
+          <div class="parish-week-serving-footer"><div>${badges}</div><div class="parish-week-serving-links">${weekLink(slot.href, 'Signup')}${weekLink(slot.manageHref, 'Manage signup')}</div></div>
         </li>`;
               })
               .join('')}</ul>`
@@ -174,16 +229,18 @@
         : data.calendarState === 'not_connected'
           ? '<p class="parish-week-notice">Connect a calendar in Connections &amp; settings to include parish services.</p>'
           : '';
-    details.innerHTML = `<div class="parish-week-grid${data.signupsEnabled ? '' : ' parish-week-grid--agenda-only'}">
-      <section class="parish-week-agenda" aria-labelledby="parishWeekAgendaLabel">
+    const needsAttention = slots.some((slot) => slot.day >= data.today && (slot.open > 0 || slot.coverage > 0));
+    const agendaPanel = `<section class="parish-week-agenda" aria-labelledby="parishWeekAgendaLabel">
         <header>
           <div><h3 id="parishWeekAgendaLabel">${selectedDay ? dayLabel(selectedDay, { weekday: 'long' }) + ' agenda' : 'Agenda'}</h3>
           <p>${numberLabel(events.length, 'scheduled event')}</p></div>
         </header>
         ${calendarNotice}
         ${agenda || '<p class="parish-week-empty">There are no scheduled events in this view.</p>'}
-      </section>
-      ${renderServing(data, slots)}
+      </section>`;
+    const servingPanel = renderServing(data, slots);
+    details.innerHTML = `<div class="parish-week-grid${data.signupsEnabled ? '' : ' parish-week-grid--agenda-only'}${needsAttention ? ' parish-week-grid--needs-attention' : ''}">
+      ${needsAttention ? servingPanel + agendaPanel : agendaPanel + servingPanel}
     </div>`;
     message.textContent = `${dateRange}. ${numberLabel(events.length, 'scheduled event')} shown.`;
   }
@@ -191,7 +248,6 @@
     const nextParishId = currentParish?.parishId || '';
     if (!nextParishId) return;
     if (parishId !== nextParishId) {
-      nextWeek = '';
       parishId = nextParishId;
       week = null;
       selectedDay = '';
@@ -204,24 +260,11 @@
     nav.hidden = !week;
     details.innerHTML = '<p class="parish-week-empty">Loading the parish week…</p>';
     message.textContent = 'Loading the parish week.';
-    const query = nextWeek ? '?' + new URLSearchParams({ week: nextWeek }) : '';
     try {
-      const staffToken = sessionStorage.getItem(identitySessionStorageKey);
-      const staffEmail = sessionStorage.getItem(identityEmailStorageKey);
-      const response = await fetch(`/api/parish/dashboard/${encodeURIComponent(nextParishId)}/this-week${query}`, {
-        headers:
-          staffToken && staffEmail
-            ? { Accept: 'application/json', Authorization: 'Bearer ' + staffToken, 'X-AGAPAY-User-Email': staffEmail }
-            : authHeaders(),
-        cache: 'no-store',
-        signal: current.signal,
-      });
-      if (!response.ok) throw new Error('Unable to load the parish week.');
-      const loaded = await response.json();
+      const loaded = await fetchParishWeek(nextParishId, nextWeek, current.signal);
       if (current.signal.aborted || currentParish?.parishId !== nextParishId) return;
-      if (!loaded.weekStart || !Array.isArray(loaded.events) || !Array.isArray(loaded.serving))
-        throw new Error('The parish week response was incomplete.');
-      if (loaded.weekStart !== week?.weekStart) selectedDay = '';
+      const day = new URLSearchParams(window.location.search).get('day') || '';
+      selectedDay = /^20\d{2}-\d{2}-\d{2}$/.test(day) && day >= loaded.weekStart && day <= loaded.weekEnd ? day : '';
       week = loaded;
       render(loaded);
     } catch {
@@ -236,6 +279,15 @@
       }
     }
   }
+  function rememberWeek(weekValue, dayValue = '') {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('tab') !== 'communications') return;
+    if (weekValue) url.searchParams.set('week', weekValue);
+    else url.searchParams.delete('week');
+    if (dayValue) url.searchParams.set('day', dayValue);
+    else url.searchParams.delete('day');
+    if (url.href !== window.location.href) window.history.pushState(null, '', url);
+  }
   panel.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-week-action], button[data-week-day]');
     if (!button) return;
@@ -247,15 +299,26 @@
     if (!week || request) return;
     if (weekDay || weekAction === 'all') {
       selectedDay = weekDay === selectedDay ? '' : weekDay || '';
+      rememberWeek(week.weekStart, selectedDay);
       render(week);
       if (weekDay) nav.querySelector(`[data-week-day="${weekDay}"]`)?.focus();
     } else if (weekAction === 'current') {
       selectedDay = '';
+      rememberWeek('');
       void load('');
     } else if (weekAction === 'previous' || weekAction === 'next') {
       selectedDay = '';
-      void load(shiftDay(week.weekStart, weekAction === 'previous' ? -7 : 7));
+      const next = shiftDay(week.weekStart, weekAction === 'previous' ? -7 : 7);
+      rememberWeek(next);
+      void load(next);
     }
   });
-  window.ParishFeatureRegistry.register('this-week', { load });
+  window.ParishFeatureRegistry.register('this-week', {
+    load: () => {
+      const selected = new URLSearchParams(window.location.search).get('week') || '';
+      const valid = /^20\d{2}-\d{2}-\d{2}$/.test(selected) && localDate(selected).getUTCDay() === 1;
+      return load(valid ? selected : '');
+    },
+    preview: previewParishWeek,
+  });
 })();

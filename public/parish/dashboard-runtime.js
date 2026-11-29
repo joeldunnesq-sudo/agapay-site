@@ -148,6 +148,7 @@ async function loadDashboardInner(btn) {
     bookstoreLowStockOnly = false;
     saveSession();
     renderDashboard();
+    const defaultTab = syncParishStaffHome() ? 'home' : 'giving';
     syncBookstoreLowStockNavigation();
     setTimeout(() => loadBookstoreLowStockBadge(), 150);
     const googleCalendarResult = new URLSearchParams(window.location.search).get('googleCalendar');
@@ -173,7 +174,12 @@ async function loadDashboardInner(btn) {
         window.history.replaceState(null, '', returnUrl);
       }
       const tab = new URLSearchParams(window.location.search).get('tab');
-      if (tab && document.getElementById('nav-' + tab)) await switchTab(tab);
+      const nav = tab ? document.getElementById('nav-' + tab) : null;
+      if (tab && nav) await switchTab(tab === 'home' && nav.hidden ? defaultTab : tab, false);
+      else if (defaultTab === 'home') await switchTab('home', false);
+    } else if (activeTab === 'home') {
+      if (defaultTab === 'home') refreshParishStaffHome();
+      else await switchTab('giving');
     }
     parishFeatureRequests = data.featureRequests || [];
     showParishFeatureRequestPopup(data.featureRequests || []);
@@ -213,8 +219,9 @@ async function loadDashboardInner(btn) {
 document.getElementById('openParishSections')?.addEventListener('click', openParishSections);
 window.addEventListener('popstate', () => {
   if (!currentParish) return;
-  const tab = new URLSearchParams(window.location.search).get('tab') || 'giving';
+  const defaultTab = syncParishStaffHome() ? 'home' : 'giving';
+  const tab = new URLSearchParams(window.location.search).get('tab') || defaultTab;
   const available = document.getElementById('nav-' + tab);
   if (available && !available.hidden) switchTab(tab, false);
-  else if (activeTab !== 'giving') switchTab('giving', false);
+  else if (activeTab !== defaultTab) switchTab(defaultTab, false);
 });

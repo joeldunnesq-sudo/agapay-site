@@ -77,6 +77,8 @@ try {
   let empty = false;
   let failOverview = false;
   let failMembers = false;
+  let canManageSignup = true;
+  let signupDetailRequests = 0;
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.hostname !== 'agapay.test') return route.fulfill({ status: 204, body: '' });
@@ -96,6 +98,15 @@ try {
       if (url.pathname.endsWith('/schedule'))
         payload = { events: Array.from({ length: 12 }, (_, index) => ({ ...event, id: `event-${index}` })) };
       if (url.pathname.endsWith('/resources')) payload = { resources: [resource] };
+      if (url.pathname === '/api/donor/koinonia/signups') {
+        payload = {
+          sheets: [{ ...overview.signup, ministryId: group.id, status: 'open', canManage: canManageSignup }],
+        };
+      }
+      if (url.pathname === '/api/donor/koinonia/signups/coffee-signup') {
+        signupDetailRequests++;
+        payload = { sheet: { ...overview.signup, ministryId: group.id, status: 'open' }, slots: [] };
+      }
       return route.fulfill({ json: payload });
     }
     let filename = url.pathname;
@@ -205,6 +216,15 @@ try {
     await page.locator('[data-group-tab="schedule"]').isVisible(),
     'Navigation remains usable after an overview error'
   );
+  await page.goto('https://agapay.test/myagapay/groups?group=hospitality&signup=coffee-signup');
+  await page.locator('#groupSignupsWorkspace').getByRole('heading', { name: 'Sunday hospitality team' }).waitFor();
+  assert.equal(await page.locator('[data-group-tab="signups"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(signupDetailRequests, 1);
+  canManageSignup = false;
+  await page.reload();
+  await page.getByText('This signup is unavailable in the selected ministry.').waitFor();
+  assert.equal(signupDetailRequests, 1);
+  errors.assertClean();
   console.log(
     'PASS - ministry homes and schedules scroll at four widths, conversation fits its viewport, return navigation works, and empty/error states remain useful'
   );

@@ -15,6 +15,15 @@ let communicationsState: KoinoniaCommunicationsState = {
   blog: null,
   readers: {},
 };
+const parishLifeSources = {
+  announcements: { path: '', label: 'Announcements' },
+  teaching: { path: '/teaching', label: 'Audio and teaching' },
+  video: { path: '/video', label: 'Video' },
+  blog: { path: '/blog', label: 'Parish blog settings' },
+} as const;
+type ParishLifeSource = keyof typeof parishLifeSources;
+const parishLifeUnavailable = new Set<ParishLifeSource>();
+let parishLifeLoading: Promise<void> | null = null;
 
 function syncKoinoniaVideoAdminAvailability() {
   document.querySelectorAll<HTMLElement>('[data-native-video-upload]').forEach((element) => {
@@ -49,9 +58,23 @@ const koinoniaMinistryImageUrls = new Map<string, string>();
 let koinoniaStudioView = 'overview';
 let koinoniaMinistriesView: 'this-week' | 'teams' = 'this-week';
 
-function setKoinoniaMinistriesView(view = koinoniaMinistriesView) {
+function rememberParishLifeView() {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get('tab') !== 'communications') return;
+  url.searchParams.set('view', koinoniaStudioView);
+  if (koinoniaStudioView === 'ministries') url.searchParams.set('ministry', koinoniaMinistriesView);
+  else url.searchParams.delete('ministry');
+  if (koinoniaStudioView !== 'ministries' || koinoniaMinistriesView !== 'this-week') {
+    url.searchParams.delete('week');
+    url.searchParams.delete('day');
+  }
+  if (url.href !== window.location.href) window.history.pushState(null, '', url);
+}
+
+function setKoinoniaMinistriesView(view = koinoniaMinistriesView, recordHistory = true) {
   if (!currentParish?.parishLifeAvailable || !moduleIncluded('communications')) return;
   koinoniaMinistriesView = view;
+  if (recordHistory) rememberParishLifeView();
   document.querySelectorAll<HTMLElement>('[data-ministries-panel]').forEach((panel) => {
     panel.hidden = panel.dataset.ministriesPanel !== view;
   });
@@ -79,7 +102,7 @@ function contentCategoryLabel(category: unknown) {
     .replace(/\b\w/g, (character) => character.toUpperCase());
 }
 
-function setKoinoniaStudioView(view = 'overview') {
+function setKoinoniaStudioView(view = 'overview', recordHistory = true) {
   const allowed = new Set([
     'overview',
     'content',
@@ -93,6 +116,13 @@ function setKoinoniaStudioView(view = 'overview') {
     'news',
   ]);
   koinoniaStudioView = allowed.has(view) ? view : 'overview';
+  if (recordHistory) rememberParishLifeView();
+  showKoinoniaStudioView();
+  if (koinoniaStudioView === 'ministries') return setKoinoniaMinistriesView(koinoniaMinistriesView, false);
+  if (koinoniaStudioView === 'prayers') return loadParishPrayerRequests();
+}
+
+function showKoinoniaStudioView() {
   document.querySelectorAll<HTMLElement>('[data-koinonia-panel]').forEach((panel) => {
     panel.hidden = panel.dataset.koinoniaPanel !== koinoniaStudioView;
   });
@@ -107,15 +137,6 @@ function setKoinoniaStudioView(view = 'overview') {
   if (koinoniaStudioView === 'overview') renderKoinoniaOverview();
   if (koinoniaStudioView === 'content') renderKoinoniaContentLibrary();
   if (koinoniaStudioView === 'bulletins') void loadBulletins();
-  if (koinoniaStudioView === 'ministries') {
-    const button = document.querySelector<HTMLElement>('[data-koinonia-view="ministries"]');
-    const menu = button?.parentElement;
-    if (button && menu && menu.scrollWidth > menu.clientWidth) {
-      menu.scrollLeft = button.getBoundingClientRect().left - menu.getBoundingClientRect().left + menu.scrollLeft;
-    }
-    void setKoinoniaMinistriesView();
-  }
-  if (koinoniaStudioView === 'prayers') loadParishPrayerRequests();
 }
 
 async function loadCommunicationsTab(force = false) {
@@ -128,11 +149,19 @@ async function loadCommunicationsTab(force = false) {
   const disabledNotice = document.getElementById('communicationsDisabledNotice') as HTMLElement;
   const badge = document.getElementById('communicationsNavBadge') as HTMLElement;
   const toggle = document.getElementById('communicationsEnabledSwitch') as HTMLInputElement;
+  if (included && !document.getElementById('parishLifeSourceIssues')) {
+    workspace?.insertAdjacentHTML(
+      'beforebegin',
+      '<div id="parishLifeSourceIssues" class="communications-paywall koinonia-studio-notice" aria-live="polite" hidden></div>'
+    );
+  }
+  const issues = document.getElementById('parishLifeSourceIssues');
   const enabled = Boolean(currentParish.communicationsEnabled);
   if (workspace) workspace.hidden = !included;
   if (paywall) paywall.hidden = included;
   if (disabledNotice) disabledNotice.hidden = !included || enabled;
   if (badge) badge.hidden = included;
+  if (issues) issues.hidden = !included || !parishLifeUnavailable.size;
   if (toggle) {
     toggle.checked = enabled;
     toggle.disabled = !included;
@@ -153,57 +182,96 @@ async function loadCommunicationsTab(force = false) {
     if (label) label.textContent = subfeatureEnabled ? 'On' : 'Off';
   });
   syncModuleStatusNavigation('communications', included, enabled);
+  if (included && !force) {
+    const location = new URLSearchParams(window.location.search);
+    koinoniaMinistriesView = location.get('ministry') === 'teams' ? 'teams' : 'this-week';
+    const view = location.get('view') || 'overview';
+    // Leave the initial loading indicator visible until the sources settle.
+    if (view !== 'overview' || communicationsState.loaded) void setKoinoniaStudioView(view, false);
+  }
   if (!included || (communicationsState.loaded && !force)) return;
-  const [announcementResponse, teachingResponse, videoResponse, blogResponse] = await Promise.all([
-    fetch(communicationsApi(), { headers: authHeaders(), cache: 'no-store' }),
-    fetch(communicationsApi('/teaching'), { headers: authHeaders(), cache: 'no-store' }),
-    fetch(communicationsApi('/video'), { headers: authHeaders(), cache: 'no-store' }),
-    fetch(communicationsApi('/blog'), { headers: authHeaders(), cache: 'no-store' }),
-  ]);
-  const [data, teachingData, videoData, blogData] = await Promise.all([
-    announcementResponse.json() as Promise<KoinoniaResponse>,
-    teachingResponse.json() as Promise<KoinoniaResponse>,
-    videoResponse.json() as Promise<KoinoniaResponse>,
-    blogResponse.json() as Promise<KoinoniaResponse>,
-  ]);
-  if (!announcementResponse.ok) {
-    setStatus(data.error || 'Unable to load announcements.', 'error');
-    return;
+  if (force && parishLifeLoading) await parishLifeLoading;
+  return loadParishLifeSources(Object.keys(parishLifeSources) as ParishLifeSource[]);
+}
+
+function loadParishLifeSources(sources: ParishLifeSource[]) {
+  if (parishLifeLoading) return parishLifeLoading;
+  if (!currentParish?.parishLifeAvailable || !moduleIncluded('communications')) return;
+  parishLifeLoading = refreshParishLifeSources(sources).finally(() => {
+    parishLifeLoading = null;
+  });
+  return parishLifeLoading;
+}
+
+async function refreshParishLifeSources(sources: ParishLifeSource[]) {
+  const parishId = currentParish?.parishId;
+  const results = await Promise.allSettled(
+    sources.map(async (source) => {
+      const response = await fetch(communicationsApi(parishLifeSources[source].path), {
+        headers: authHeaders(),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) throw new Error('Parish Life source unavailable');
+      return (await response.json()) as KoinoniaResponse;
+    })
+  );
+  if (currentParish?.parishId !== parishId || !moduleIncluded('communications')) return;
+  results.forEach((result, index) => {
+    const source = sources[index];
+    if (result.status === 'rejected' || !result.value || typeof result.value !== 'object') {
+      parishLifeUnavailable.add(source);
+      return;
+    }
+    parishLifeUnavailable.delete(source);
+    const data = result.value;
+    if (source === 'announcements') communicationsState.announcements = data.announcements || [];
+    if (source === 'teaching') communicationsState.teaching = data.posts || [];
+    if (source === 'video') {
+      communicationsState.videos = data.videos || [];
+      communicationsState.youtube = data.youtube || [];
+      communicationsState.youtubeChannel = data.youtubeChannel || null;
+    }
+    if (source === 'blog') communicationsState.blog = data.blog || null;
+  });
+  communicationsState.loaded = true;
+  const issues = document.getElementById('parishLifeSourceIssues');
+  if (issues) {
+    issues.hidden = !parishLifeUnavailable.size;
+    issues.innerHTML = [...parishLifeUnavailable]
+      .map(
+        (source) =>
+          `<p>${parishLifeSources[source].label} could not refresh. <button type="button" class="btn btn-ghost btn-sm" data-source-retry="${source}">Retry ${parishLifeSources[source].label.toLowerCase()}</button></p>`
+      )
+      .join('');
+    issues.querySelectorAll<HTMLButtonElement>('[data-source-retry]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        button.disabled = true;
+        try {
+          await loadParishLifeSources([button.dataset.sourceRetry as ParishLifeSource]);
+        } finally {
+          button.disabled = false;
+        }
+      });
+    });
   }
-  if (!teachingResponse.ok) {
-    setStatus(teachingData.error || 'Unable to load teaching posts.', 'error');
-    return;
-  }
-  if (!videoResponse.ok) {
-    setStatus(videoData.error || 'Unable to load video posts.', 'error');
-    return;
-  }
-  if (!blogResponse.ok) {
-    setStatus(blogData.error || 'Unable to load the priest’s blog settings.', 'error');
-    return;
-  }
-  communicationsState = {
-    loaded: true,
-    announcements: data.announcements || [],
-    teaching: teachingData.posts || [],
-    videos: videoData.videos || [],
-    youtube: videoData.youtube || [],
-    youtubeChannel: videoData.youtubeChannel || null,
-    blog: blogData.blog || null,
-    readers: communicationsState.readers || {},
-  };
   syncKoinoniaVideoAdminAvailability();
   const youtubeChannelUrl = document.getElementById('youtubeChannelUrl') as HTMLInputElement;
-  if (youtubeChannelUrl) youtubeChannelUrl.value = communicationsState.youtubeChannel?.channelUrl || '';
+  if (youtubeChannelUrl && sources.includes('video') && !parishLifeUnavailable.has('video'))
+    youtubeChannelUrl.value = communicationsState.youtubeChannel?.channelUrl || '';
   const blogEnabled = document.getElementById('parishBlogEnabled') as HTMLInputElement;
   const blogSourceUrl = document.getElementById('parishBlogSourceUrl') as HTMLInputElement;
   const blogFeedStatus = document.getElementById('parishBlogFeedStatus') as HTMLElement;
-  if (blogEnabled) blogEnabled.checked = Boolean(communicationsState.blog?.enabled);
-  if (blogSourceUrl) blogSourceUrl.value = communicationsState.blog?.sourceUrl || '';
+  if (sources.includes('blog') && !parishLifeUnavailable.has('blog')) {
+    if (blogEnabled) blogEnabled.checked = Boolean(communicationsState.blog?.enabled);
+    if (blogSourceUrl) blogSourceUrl.value = communicationsState.blog?.sourceUrl || '';
+  }
   if (blogFeedStatus)
-    blogFeedStatus.textContent = communicationsState.blog?.feedUrl
-      ? `Validated feed: ${communicationsState.blog.feedUrl}`
-      : 'No blog feed configured.';
+    blogFeedStatus.textContent = parishLifeUnavailable.has('blog')
+      ? 'Blog settings unavailable.'
+      : communicationsState.blog?.feedUrl
+        ? `Validated feed: ${communicationsState.blog.feedUrl}`
+        : 'No blog feed configured.';
   renderCommunicationsList();
   renderTeachingAdminList();
   renderVideoAdminList();
@@ -211,7 +279,6 @@ async function loadCommunicationsTab(force = false) {
   renderKoinoniaOverview();
   if (koinoniaStudioView === 'ministries' && koinoniaMinistriesView === 'teams') loadKoinoniaMinistries(true);
   if (koinoniaStudioView === 'prayers') loadParishPrayerRequests(true);
-  if (koinoniaStudioView !== 'ministries') setKoinoniaStudioView(koinoniaStudioView);
 }
 
 async function saveParishBlogSettings(event: SubmitEvent) {

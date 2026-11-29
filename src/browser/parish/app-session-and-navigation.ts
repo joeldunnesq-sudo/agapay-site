@@ -87,6 +87,7 @@ function setPaymentStatus(msg: string, tone: string) {
 
 // ── TAB NAV ──────────────────────────────────────────────
 function switchTab(tab: string, recordHistory = true): unknown {
+  if (tab === 'home' && !syncParishStaffHome()) tab = 'giving';
   if (tab === 'parishplus') tab = 'bookstore';
   if (tab === 'commerce') tab = 'bookstore';
   if (tab === 'funds') tab = 'options';
@@ -126,6 +127,7 @@ function switchTab(tab: string, recordHistory = true): unknown {
   activeTab = tab;
   if (tab === 'settings') void loadParishBackup();
   const titles: Record<string, string> = {
+    home: 'Parish Home',
     giving: 'Giving Overview',
     reconcile: 'Monthly Reconciliation',
     history: 'Giving History',
@@ -155,9 +157,14 @@ function switchTab(tab: string, recordHistory = true): unknown {
     const dialog = document.getElementById('parishSectionsDialog') as HTMLDialogElement | null;
     if (dialog?.open) dialog.close();
     const url = new URL(window.location.href);
-    if ((url.searchParams.get('tab') || 'giving') !== tab) {
-      if (tab === 'giving') url.searchParams.delete('tab');
+    const defaultTab = document.getElementById('nav-home')?.hidden === false ? 'home' : 'giving';
+    const previousTab = url.searchParams.get('tab') || defaultTab;
+    if (previousTab !== tab) {
+      if (tab === defaultTab) url.searchParams.delete('tab');
       else url.searchParams.set('tab', tab);
+      if (previousTab === 'communications') {
+        for (const parameter of ['view', 'ministry', 'week', 'day']) url.searchParams.delete(parameter);
+      }
       window.history.pushState(null, '', url);
     }
     const target = title.getClientRects().length ? title : panel;
@@ -165,6 +172,7 @@ function switchTab(tab: string, recordHistory = true): unknown {
     target.focus({ preventScroll: true });
   }
   syncTopbarTabIcon(tab);
+  if (tab === 'home') refreshParishStaffHome();
   if (tab === 'giving') refreshParishAttention();
   if (['history', 'givers', 'options', 'reconcile'].includes(tab)) loadRegisteredParishFeature('giving', tab);
   if (tab === 'campaigns' && currentParish) loadRegisteredParishFeature('campaigns');

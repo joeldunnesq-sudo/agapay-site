@@ -73,6 +73,7 @@ export interface GroupUiSheet {
   slotCount?: number;
   openingCount?: number;
   ministryId?: string;
+  canManage?: boolean;
 }
 export interface GroupUiSlot {
   id: string;

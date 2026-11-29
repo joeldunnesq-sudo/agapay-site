@@ -937,6 +937,8 @@ export default [
         refreshSubscriptionStatus: 'readonly',
         refreshStripeStatus: 'readonly',
         refreshParishLibraryNavigationStatus: 'readonly',
+        syncParishStaffHome: 'readonly',
+        refreshParishStaffHome: 'readonly',
         saveSession: 'readonly',
         renderDashboard: 'readonly',
         isStarterTier: 'readonly',

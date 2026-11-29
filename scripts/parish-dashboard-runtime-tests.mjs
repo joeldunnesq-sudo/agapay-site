@@ -29,7 +29,13 @@ function createPage() {
       removeItem: (key) => storage.delete(key),
     },
     localStorage: { getItem: () => null },
-    location: { search: '', hash: '', pathname: '/parish/login', replace() {} },
+    location: {
+      href: 'https://parish.test/parish/login',
+      search: '',
+      hash: '',
+      pathname: '/parish/login',
+      replace() {},
+    },
     navigator: {},
     setTimeout() {},
     clearTimeout() {},
@@ -204,6 +210,7 @@ assert.deepEqual(calls, []);
 // Real Koinonia loading should cache data, refresh on demand, and keep the
 // selected publishing channel. Responses stay entirely within this test.
 const requests = [];
+dashboard.context.AbortSignal = AbortSignal;
 dashboard.run(
   "currentParish = { parishId: 'test-parish', parishLifeAvailable: true, communicationsEnabled: true, accountingAvailable: true }"
 );
