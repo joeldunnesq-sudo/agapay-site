@@ -188,6 +188,8 @@ export const serverTypeScriptSources = Object.freeze([
   'src/accounting/migration/service.ts',
   'src/accounting/reconciliation/service.ts',
   'src/accounting/commerce/service.ts',
+  'src/accounting/commerce/listing-allocations.ts',
+  'src/accounting/commerce/listing-fees.ts',
   'src/accounting/source-wiring.ts',
   'src/handlers/directory-admin.ts',
   'src/handlers/directory-self-service.ts',

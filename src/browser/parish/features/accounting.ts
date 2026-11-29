@@ -329,3 +329,18 @@ window.ParishFeatureRegistry.register('accounting', {
     if (status && !status.completed) switchTab('accounting');
   },
 });
+
+let accountingSelectedWorkspace = '';
+
+function openAccountingWorkspace(section: string | undefined) {
+  if (!section || !accountingWorkspaceDefinition(section)) return;
+  if (section === 'close') return setAccountingView('close');
+  accountingCloseTaskCode = '';
+  accountingSelectedWorkspace = section;
+  setAccountingView('workspace');
+  if (accountingView === 'workspace') {
+    const main = document.querySelector('.acct-suite-main');
+    main?.scrollTo({ top: 0 });
+    document.getElementById('accountingWorkspaceHeading')?.focus({ preventScroll: true });
+  }
+}

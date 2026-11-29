@@ -174,7 +174,6 @@ function renderAccountingReadiness(accounting, pane = document.getElementById('a
 let accountingHomeTask = '';
 let accountingViewRequest = 0;
 let accountingHomeTrigger = '';
-let accountingSelectedWorkspace = '';
 const ACCOUNTING_WORKSPACES = {
   activity: {
     title: 'Money in & out',
@@ -218,11 +217,17 @@ const ACCOUNTING_WORKSPACES = {
   },
   bank: {
     title: 'Banking & giving',
-    views: ['banking', 'integrations'],
+    views: ['banking', 'integrations', 'commerce'],
     tools: [
       ['Bank accounts', 'Review accounts and record transfers.', 'openAccountingHomeBankAccounts()', 'banking'],
       ['Bank reconciliation', 'Match statements to the books.', 'openAccountingHomeBank()'],
       ['Giving payouts', 'Review deposits, funds, fees, and refunds.', 'openAccountingGivingReconciliation()'],
+      [
+        'Commerce',
+        'Review sales, refunds, Stripe fees, and fund mappings.',
+        "setAccountingView('commerce')",
+        'commerce',
+      ],
       [
         'Posting & integrations',
         'Review source activity, posting exceptions, and connections.',
@@ -313,23 +318,11 @@ const ACCOUNTING_WORKSPACES = {
 function accountingWorkspaceDefinition(section) {
   return Object.hasOwn(ACCOUNTING_WORKSPACES, section) ? ACCOUNTING_WORKSPACES[section] : null;
 }
-function openAccountingWorkspace(section) {
-  if (!section || !accountingWorkspaceDefinition(section)) return;
-  if (section === 'close') return setAccountingView('close');
-  accountingCloseTaskCode = '';
-  accountingSelectedWorkspace = section;
-  setAccountingView('workspace');
-  if (accountingView === 'workspace') {
-    const main = document.querySelector('.acct-suite-main');
-    main?.scrollTo({ top: 0 });
-    document.getElementById('accountingWorkspaceHeading')?.focus({ preventScroll: true });
-  }
-}
 function renderAccountingWorkspaceDirectory(pane) {
   const section = accountingWorkspaceDefinition(accountingSelectedWorkspace);
   if (!section) return;
   const parishTier = accountingData.tier === 'advanced_operations';
-  const tools = section.tools.filter((tool) => tool[3] !== 'budgets' || parishTier);
+  const tools = section.tools.filter((tool) => !['budgets', 'commerce'].includes(tool[3] || '') || parishTier);
   pane.innerHTML = `<section class="acct-workspace-directory"><h2 id="accountingWorkspaceHeading" tabindex="-1">${escapeHtml(section.title)}</h2>
     ${accountingSelectedWorkspace === 'activity' ? `<div class="acct-command-actions acct-workspace-entry-actions">${accountingOverviewEntryActions()}</div>` : ''}
     ${accountingSelectedWorkspace === 'close' ? accountingMonthEndChecklist() : ''}
@@ -406,6 +399,7 @@ function accountingViewTitle() {
     setup: 'Setup',
     settings: 'Settings',
     integrations: 'Settings',
+    commerce: 'Commerce',
   };
   return titles[accountingView] || 'Overview';
 }
@@ -546,6 +540,10 @@ function renderAccountingPane() {
   }
   if (accountingView === 'integrations') {
     renderAccountingIntegrations(pane);
+    return;
+  }
+  if (accountingView === 'commerce') {
+    renderAccountingCommerce(pane);
     return;
   }
   if (accountingView === 'close') {
@@ -724,6 +722,7 @@ function setAccountingView(view, onHome = false) {
     'budgets',
     'banking',
     'integrations',
+    'commerce',
     'close',
     'governance',
   ].includes(view)

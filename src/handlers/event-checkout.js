@@ -100,10 +100,12 @@ async function normalizeEventCartItems(env, parishId, items) {
       env,
       `
       SELECT p.id, p.name, p.description, p.item_category, p.default_tax_code, p.fulfillment_type, p.sales_close_at,
+             p.ministry_id, m.display_name AS ministry_name,
              v.id AS variant_id, v.unit_price_cents, v.tax_code, v.fulfillment_type AS variant_fulfillment_type,
              v.stock_quantity, v.track_inventory, v.max_quantity_per_order
       FROM commerce_product_variants v
       JOIN commerce_products p ON p.id = v.product_id AND p.parish_id = v.parish_id
+      LEFT JOIN directory_ministries m ON m.id = p.ministry_id AND m.parish_id = p.parish_id
       WHERE p.parish_id = ? AND p.commerce_module = 'events'
         AND p.status = 'active' AND v.commerce_module = 'events' AND v.status = 'active' AND v.id = ?
       LIMIT 1
@@ -135,7 +137,11 @@ async function normalizeEventCartItems(env, parishId, items) {
       taxCode: product.taxCode,
       fulfillmentType: product.fulfillmentType,
       offeringKind: product.offeringKind,
-      snapshot: product,
+      snapshot: {
+        ...product,
+        ministryId: row.ministry_id || '',
+        ministryName: row.ministry_name || (row.ministry_id ? 'Ministry' : 'Parish'),
+      },
     });
   }
   if (!normalized.length) throw new Error('Add at least one item before checkout.');

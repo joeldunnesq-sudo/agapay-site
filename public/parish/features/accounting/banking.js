@@ -59,6 +59,192 @@ function renderAccountingIntegrationsBase(pane) {
     commerce = data.commerce;
   pane.innerHTML = `<div class="acct-list-head"><div><span class="acct-kicker">Automated posting</span><h2>Give & Stripe accounting</h2><p>Donation charges, Stripe fees, refunds, and payouts flow into the ledger with traceable source records.</p></div></div><div class="acct-kpis"><div><span>Source events</span><strong>${give.events || 0}</strong></div><div><span>Gross contributions</span><strong>${accountingMoney(give.grossContributions)}</strong></div><div><span>Stripe fees</span><strong>${accountingMoney(give.stripeFees)}</strong></div></div><div class="acct-setup-grid"><section class="acct-card acct-settings"><span class="acct-kicker">Posting policy</span><h2>Integration settings</h2><label>Posting mode<select id="accountingIntegrationMode"><option value="automatic" ${settings.postingMode === 'automatic' ? 'selected' : ''}>Automatic</option><option value="review_required" ${settings.postingMode === 'review_required' ? 'selected' : ''}>Review before posting</option></select></label><button class="acct-primary" onclick="saveAccountingIntegrationSettings()">Save policy</button></section><section class="acct-card"><span class="acct-kicker">Stripe clearing</span><h2>${accountingMoney(data.clearing?.calculatedBalance)} expected balance</h2><p>${data.clearing?.balanced === false ? 'Review the difference against Stripe before closing the period.' : 'Charges, fees, refunds, and payouts are aligned for this period.'}</p></section></div>${accountingData.tier !== 'advanced_operations' ? accountingParishOnly() : `<div class="acct-list-head"><div><span class="acct-kicker">Parish Commerce</span><h2>Commerce accounting</h2><p>Bookstore and Meals &amp; Events sales, refunds, fees, inventory cost, and sales-tax liability post into one traceable ledger workflow.</p></div><button class="acct-refresh" onclick="downloadAccountingFile(accountingApi('/commerce/sales-tax.csv'),'agapay-commerce-sales-tax.csv')">Export tax report</button></div><div class="acct-kpis"><div><span>Net sales</span><strong>${accountingMoney(commerce?.netSales)}</strong></div><div><span>Sales tax collected</span><strong>${accountingMoney(commerce?.salesTaxCollected)}</strong></div><div><span>Needs review</span><strong>${(commerce?.unposted || 0) + (commerce?.exceptions || 0)}</strong></div></div>`}`;
 }
+function renderAccountingCommerce(pane) {
+  if (accountingData.tier !== 'advanced_operations') {
+    pane.innerHTML = accountingParishOnly();
+    return;
+  }
+  pane.innerHTML = `<div class="acct-list-head"><div><h2>Posting queue</h2><p>Review parish sales, refunds, and Stripe processing fees.</p></div>
+    <button type="button" class="acct-refresh" data-commerce-tax>Export sales tax report</button></div>
+    <form class="acct-phase-form" data-commerce-filters>
+      <label>Sales channel<select name="channel"><option value="">All channels</option><option value="bookstore">Bookstore</option><option value="events">Meals &amp; Events</option></select></label>
+      <label>Posting status<select name="status"><option value="review">Needs review</option><option value="posted">Posted</option><option value="all">All activity</option></select></label>
+    </form><p role="status" data-commerce-message></p><div data-commerce-postings></div>`;
+  const filters = pane.querySelector('[data-commerce-filters]');
+  const results = pane.querySelector('[data-commerce-postings]');
+  const message = pane.querySelector('[data-commerce-message]');
+  let offset = 0;
+  let request = 0;
+  async function load(openId = '') {
+    const current = ++request;
+    const params = new URLSearchParams({
+      channel: String(new FormData(filters).get('channel') || ''),
+      status: String(new FormData(filters).get('status') || 'review'),
+      offset: String(offset),
+    });
+    results.setAttribute('aria-busy', 'true');
+    try {
+      const data = await accountingDeskRead('/commerce/postings?' + params);
+      if (current !== request || !results.isConnected) return;
+      results.innerHTML =
+        data.entries.map((entry) => accountingCommercePostingCard(entry, data, openId)).join('') ||
+        '<p>No Commerce entries match these filters.</p>';
+      results.insertAdjacentHTML(
+        'beforeend',
+        `<div class="acct-row-actions">
+        ${offset ? '<button type="button" class="acct-refresh" data-commerce-page="previous">Previous page</button>' : ''}
+        ${data.nextOffset !== null ? `<button type="button" class="acct-refresh" data-commerce-page="${data.nextOffset}">Next page</button>` : ''}
+      </div>`
+      );
+    } catch (error) {
+      if (current === request && results.isConnected)
+        results.innerHTML = `<p>${escapeHtml(error.message)}</p><button type="button" class="acct-refresh" data-commerce-page="${offset}">Try again</button>`;
+    } finally {
+      if (current === request) results.removeAttribute('aria-busy');
+    }
+  }
+  async function mutate(button, action, payload) {
+    const postingId = button.closest('[data-commerce-posting]')?.dataset.commercePosting;
+    if (!postingId) return;
+    button.disabled = true;
+    message.textContent = '';
+    try {
+      const response = await fetch(
+        accountingApi('/commerce/postings/' + encodeURIComponent(postingId) + '/' + action),
+        {
+          method: 'POST',
+          headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      );
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || data.error || 'Unable to update this Commerce entry.');
+      message.textContent =
+        action === 'post'
+          ? 'Journal entry posted.'
+          : action === 'mapping'
+            ? 'Mapping saved. Preview the entry to refresh its journal lines.'
+            : 'Posting preview is ready.';
+      await load(postingId);
+    } catch (error) {
+      message.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  }
+  filters.addEventListener('change', () => {
+    offset = 0;
+    message.textContent = '';
+    void load();
+  });
+  results.addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.dataset.commercePage) {
+      offset =
+        button.dataset.commercePage === 'previous' ? Math.max(0, offset - 20) : Number(button.dataset.commercePage);
+      void load();
+    }
+    if (button.dataset.commerceAction)
+      void mutate(button, button.dataset.commerceAction, { proposalHash: button.dataset.proposalHash });
+  });
+  results.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!form.matches('[data-commerce-mapping]')) return;
+    event.preventDefault();
+    const button = form.querySelector('button');
+    if (button) void mutate(button, 'mapping', Object.fromEntries(new FormData(form)));
+  });
+  pane
+    .querySelector('[data-commerce-tax]')
+    ?.addEventListener('click', () =>
+      downloadAccountingFile(accountingApi('/commerce/sales-tax.csv'), 'agapay-commerce-sales-tax.csv')
+    );
+  void load();
+}
+function accountingCommercePostingCard(entry, data, openId) {
+  const sale = entry.sourceType === 'commerce_sale_completed';
+  const fee = entry.sourceType.includes('fee');
+  const amount = sale
+    ? entry.grossMerchandiseAmount +
+      entry.salesTaxAmount -
+      (entry.discountAmount || 0) +
+      (entry.shippingAmount || 0) +
+      (entry.tipOrDonationAmount || 0)
+    : fee
+      ? entry.feeAmount
+      : entry.refundAmount || entry.grossMerchandiseAmount;
+  const label = sale
+    ? 'Sale'
+    : fee
+      ? 'Stripe fee'
+      : entry.sourceType.includes('refund')
+        ? 'Refund'
+        : entry.sourceType.replace(/^commerce_/, '').replaceAll('_', ' ');
+  const status =
+    entry.status === 'waiting_for_review'
+      ? 'Ready for review'
+      : entry.status === 'waiting_for_source'
+        ? 'Waiting for original sale'
+        : entry.status.replaceAll('_', ' ');
+  const options = (choices, selected) =>
+    '<option value="">Choose…</option>' +
+    choices
+      .filter((choice) => choice.selectable)
+      .map(
+        (choice) =>
+          `<option value="${escapeAttr(choice.id)}"${choice.id === selected ? ' selected' : ''}>${escapeHtml(choice.label)}</option>`
+      )
+      .join('');
+  const accountLabel = (choices, id) => choices.find((choice) => choice.id === id)?.label || id;
+  return `<details class="acct-card" data-commerce-posting="${escapeAttr(entry.id)}"${openId === entry.id ? ' open' : ''}>
+    <summary><strong>${escapeHtml(label)} · ${escapeHtml(entry.items[0]?.name || entry.orderNumber || entry.orderId)}</strong>
+      <span> · ${entry.channel === 'events' ? 'Meals &amp; Events' : entry.channel === 'bookstore' ? 'Bookstore' : escapeHtml(entry.channel)}
+      · ${accountingDate(entry.occurredAt)} · ${accountingMoney(amount)}
+      · ${escapeHtml(status)}</span></summary>
+    <p>Order ${escapeHtml(entry.orderNumber || entry.orderId)}${entry.journalEntryNumber ? ` · Journal ${escapeHtml(entry.journalEntryNumber)}` : ''}</p>
+    ${entry.exceptionMessage ? `<p>${escapeHtml(entry.exceptionMessage)}</p>` : ''}
+    ${entry.items
+      .map(
+        (
+          item
+        ) => `<div><p><strong>${escapeHtml(item.name)}</strong>${item.ministryName ? ` · ${escapeHtml(item.ministryName)}` : ''}
+      ${fee ? '' : ` · ${accountingMoney(item.amount)}${item.tax ? ` · Tax ${accountingMoney(item.tax)}` : ''}`}</p>
+      ${
+        sale && entry.channel === 'events' && data.canMap && item.version
+          ? `<form class="acct-phase-form" data-commerce-mapping>
+        <input type="hidden" name="listingId" value="${escapeAttr(item.id)}"><input type="hidden" name="expectedVersion" value="${item.version}">
+        <label>Revenue account<select name="revenueAccountId" required>${options(data.accounts, item.revenueAccountId)}</select></label>
+        <label>Fund<select name="fundId" required>${options(data.funds, item.fundId)}</select></label>
+        <button type="submit" class="acct-refresh">${entry.status === 'posted' ? 'Save mapping for future sales' : 'Save mapping'}</button>
+      </form>`
+          : ''
+      }</div>`
+      )
+      .join('')}
+    ${
+      entry.proposal
+        ? `<div class="acct-table-wrap"><table class="acct-table"><thead><tr><th>Account</th><th>Fund</th><th>Debit</th><th>Credit</th></tr></thead><tbody>
+      ${entry.proposal.lines
+        .map(
+          (
+            line
+          ) => `<tr><td>${escapeHtml(accountLabel(data.accounts, line.accountId))}</td><td>${escapeHtml(accountLabel(data.funds, line.fundId))}</td>
+      <td>${line.debitAmount ? accountingMoney(line.debitAmount) : '—'}</td><td>${line.creditAmount ? accountingMoney(line.creditAmount) : '—'}</td></tr>`
+        )
+        .join('')}
+    </tbody></table></div>`
+        : ''
+    }
+    ${
+      data.canReview && !['posted', 'ignored', 'superseded'].includes(entry.status)
+        ? `<div class="acct-row-actions">
+      <button type="button" class="acct-refresh" data-commerce-action="preview">Preview posting</button>
+      ${entry.status === 'waiting_for_review' && entry.proposal ? `<button type="button" class="acct-primary" data-commerce-action="post" data-proposal-hash="${escapeAttr(entry.proposal.hash)}">Approve and post</button>` : ''}
+    </div>`
+        : ''
+    }</details>`;
+}
 function renderAccountingIntegrations(pane) {
   renderAccountingIntegrationsBase(pane);
   if (accountingData.integrations) {
@@ -67,6 +253,10 @@ function renderAccountingIntegrations(pane) {
     renderAccountingFeeCoverageRepair(pane);
   }
   if (accountingData.tier !== 'advanced_operations' || !accountingData.integrations) return;
+  pane.insertAdjacentHTML(
+    'beforeend',
+    `<button type="button" class="acct-refresh" onclick="setAccountingView('commerce')">Open Commerce</button>`
+  );
   pane.insertAdjacentHTML(
     'beforeend',
     `<div class="acct-setup-grid"><section class="acct-card"><span class="acct-kicker">Commerce item mapping</span><h2>Configure an item</h2><form class="acct-phase-form" onsubmit="configureAccountingCommerceItem(event)"><label>Operational item ID<input name="operationalItemId" required></label><label>Name<input name="name" required></label><label>Revenue account<select name="defaultRevenueAccountId">${accountingData.accounts.map((a) => `<option value="${escapeAttr(a.id)}">${escapeHtml(a.accountNumber)} · ${escapeHtml(a.name)}</option>`).join('')}</select></label><label>Default fund<select name="defaultFundId">${accountingData.funds.map((f) => `<option value="${escapeAttr(f.id)}">${escapeHtml(f.code)} · ${escapeHtml(f.name)}</option>`).join('')}</select></label><button class="acct-primary">Save commerce item</button><span class="acct-form-status"></span></form></section><section class="acct-card"><span class="acct-kicker">Commerce backfill preview</span><h2>Review historical orders</h2><form class="acct-phase-form" onsubmit="previewAccountingCommerceBackfill(event)"><label>Start<input name="startDate" type="date" required></label><label>End<input name="endDate" type="date" required></label><button class="acct-primary">Preview backfill</button><span class="acct-form-status"></span></form><div id="accountingCommerceBackfillPreview"></div></section></div>`

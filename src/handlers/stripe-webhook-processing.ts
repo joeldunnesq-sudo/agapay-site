@@ -79,6 +79,7 @@ import {
 
 import {
   wireCommerceDisputeToAccounting,
+  wireCommerceChargeFeeToAccounting,
   wireCommerceOrderToAccounting,
   wireCommerceRefundsToAccounting,
   wireGivingDisputeToAccounting,
@@ -136,6 +137,11 @@ export async function processStripeWebhookEvent(env: StripeHandlerEnv, event: St
     const parishId = found?.registration?.parishId || object.metadata?.parish_id || '';
     if (parishId && stripeAccountId && object.id) {
       await upsertStripeChargeVolumeRecord(env, parishId, stripeAccountId, object);
+      const paymentIntentId = stripeObjectId(object.payment_intent);
+      if (event.type !== 'charge.refunded' && object.metadata?.commerce_module === 'events' && paymentIntentId)
+        await wireCommerceChargeFeeToAccounting(env, parishId, paymentIntentId, () =>
+          stripePaymentIntentFinancialUpdates(env, paymentIntentId, parishId)
+        );
     }
   }
   if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
@@ -180,9 +186,10 @@ export async function processStripeWebhookEvent(env: StripeHandlerEnv, event: St
     }
 
     if (isCommerceOrderCompletion(object)) {
+      if (object.payment_status === 'unpaid') return;
       const order = await completeCommerceOrderFromStripe(env, object, 'session');
       if (order?.id) {
-        await wireCommerceOrderToAccounting(env, order.id);
+        await wireCommerceOrderToAccounting(env, order.id, order.accountingFinancials);
         await sendCommerceReceiptIfNeeded(env, order.id);
       }
       return;

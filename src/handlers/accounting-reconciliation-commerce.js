@@ -10,6 +10,11 @@ import { parishReportingTimezone } from '../lib/fund-reporting.js';
 import { listStripePayoutsForPeriod, reconciliationPeriod } from './parish-reconciliation.js';
 import { listBankTransfers, recordBankTransfer } from '../accounting/ledger/service.js';
 import {
+  listCommercePostings,
+  processCommerceSourceEvent,
+  updateCommercePostingMapping,
+} from '../accounting/commerce/service.js';
+import {
   commitBankImport,
   commerceOverview,
   commerceReportCsv,
@@ -64,6 +69,9 @@ function capability(path, method) {
   if (path.startsWith('/integrations'))
     return path.includes('backfill') ? 'accounting.integrations.backfill' : 'accounting.integrations.view';
   if (path === '/commerce/items') return 'accounting.commerce.configure';
+  if (path === '/commerce/postings') return 'accounting.commerce.view';
+  if (path.startsWith('/commerce/postings/'))
+    return path.endsWith('/mapping') ? 'accounting.commerce.configure' : 'accounting.commerce.review';
   if (path === '/commerce/backfill-preview') return 'accounting.commerce.backfill';
   return 'accounting.commerce.reports.view';
 }
@@ -349,6 +357,51 @@ async function handleAccountingReconciliationCommerce(request, env, parishId) {
           endDate: url.searchParams.get('endDate') || today(),
         }),
       });
+    if (request.method === 'GET' && path === '/commerce/postings') {
+      const channel = url.searchParams.get('channel') || '';
+      const status = url.searchParams.get('status') || 'review';
+      const offset = Number(url.searchParams.get('offset') || 0);
+      if (
+        !['', 'bookstore', 'events'].includes(channel) ||
+        !['all', 'review', 'posted'].includes(status) ||
+        !Number.isSafeInteger(offset) ||
+        offset < 0
+      )
+        return reply({ error: 'Invalid Commerce filters.' }, 422);
+      return reply(
+        await listCommercePostings(ctx.db, { actor: ctx.actor, entitlementTier: tier, channel, status, offset })
+      );
+    }
+    const commercePosting = path.match(/^\/commerce\/postings\/([^/]+)\/(mapping|preview|post)$/);
+    if (request.method === 'POST' && commercePosting) {
+      const sourceEventId = decodeURIComponent(commercePosting[1]);
+      const options = { actor: ctx.actor, entitlementTier: tier, sourceEventId };
+      if (commercePosting[2] === 'mapping') {
+        const expectedVersion = Number(body.expectedVersion);
+        if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1)
+          return reply({ error: 'Reload the Commerce item before saving its mapping.' }, 422);
+        await updateCommercePostingMapping(ctx.db, {
+          ...options,
+          expectedVersion,
+          listingId: String(body.listingId || ''),
+          revenueAccountId: String(body.revenueAccountId || ''),
+          fundId: String(body.fundId || ''),
+        });
+        return reply({ ok: true });
+      }
+      const approve = commercePosting[2] === 'post';
+      const expectedProposalHash = approve ? String(body.proposalHash || '') : void 0;
+      if (approve && !/^[a-f0-9]{64}$/.test(expectedProposalHash || ''))
+        return reply({ error: 'Preview the current entry before posting.' }, 422);
+      const source = await processCommerceSourceEvent(ctx.db, {
+        ...options,
+        approve,
+        expectedProposalHash,
+        reviewOnly: !approve,
+      });
+      const ok = source?.status === 'posted' || (!approve && source?.status === 'waiting_for_review');
+      return reply({ ok, source, message: source?.exceptionMessage }, ok ? 200 : 409);
+    }
     if (request.method === 'POST' && path === '/commerce/items')
       return reply(
         {

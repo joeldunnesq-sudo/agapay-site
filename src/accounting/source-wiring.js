@@ -12,8 +12,10 @@ import {
   processCommerceSourceEvent,
   resolveCloudflareD1Adapter,
 } from './index.js';
-import { d1All, d1First } from '../lib/core.js';
+import { commerceOrderSource, wireCommerceFee } from './commerce/listing-fees.js';
+import { d1All, d1First, d1Run } from '../lib/core.js';
 import { recognizeGivingFeeCoverage } from './integrations/fee-coverage.js';
+import { allocateListingRefund, commerceListingFacts, listingRefundContext } from './commerce/listing-allocations.js';
 import { detectAccountingEnvironment } from './environment.js';
 const actor = (capability) => ({ id: 'agapay_operational_sync', type: 'system', capabilities: [capability] });
 const text = (value) => String(value || '').trim();
@@ -696,7 +698,7 @@ async function loadGivingCatalogFromAccounting(env, parishId, registration = {})
     feastCampaigns: Array.isArray(registration.feastCampaigns) ? registration.feastCampaigns : [],
   };
 }
-async function wireCommerceOrderToAccounting(env, orderId) {
+async function wireCommerceOrderToAccounting(env, orderId, financials) {
   if (!env?.AGAPAY_DB?.prepare || !orderId) return null;
   const order = await d1First(env, 'SELECT * FROM commerce_orders WHERE id=?', orderId);
   if (
@@ -706,6 +708,16 @@ async function wireCommerceOrderToAccounting(env, orderId) {
     return null;
   const db = await resolveOperationalAccountingDatabase(env, order.parish_id);
   if (!db) return null;
+  const prior = await commerceOrderSource(db, order.id);
+  if (prior && order.commerce_module === 'events') {
+    const result2 = await processCommerceSourceEvent(db, {
+      actor: actor('accounting.commerce.post'),
+      entitlementTier: 'parish',
+      sourceEventId: prior.id,
+    });
+    if (financials) await wireCommerceFee(db, order, prior, financials);
+    return result2;
+  }
   let items = await d1All(env, 'SELECT * FROM commerce_order_items WHERE order_id=? ORDER BY created_at,id', order.id);
   if (!items.length)
     items = [
@@ -764,25 +776,66 @@ async function wireCommerceOrderToAccounting(env, orderId) {
       taxableAmount: tax ? gross : 0,
       taxExemptAmount: tax ? 0 : gross,
       salesTaxAmount: tax,
-      feeAmount: cents(order.stripe_fee_cents),
-      netAmount: cents(order.parish_net_cents),
+      ...(commerceModule === 'events'
+        ? {}
+        : {
+            feeAmount: cents(order.stripe_fee_cents),
+            netAmount: cents(order.parish_net_cents),
+          }),
       settlementProfileId: text(order.settlement_profile_id),
-      items: items.map((item) => ({
-        operationalItemId: text(item.product_id) || text(item.variant_id) || text(item.id),
-        sku: text(item.sku),
-        name: text(item.item_name) || fallbackItemName,
-        quantity: cents(item.quantity) || 1,
-        grossAmount: cents(item.subtotal_cents),
-        taxAmount: item.accountingTaxCents,
-        unitCostSnapshot: item.cost_basis_cents == null ? null : cents(item.cost_basis_cents),
-      })),
+      items: await Promise.all(
+        items.map(async (item) => ({
+          operationalItemId: text(item.product_id) || text(item.variant_id) || text(item.id),
+          sku: text(item.sku),
+          name: text(item.item_name) || fallbackItemName,
+          quantity: cents(item.quantity) || 1,
+          grossAmount: cents(item.subtotal_cents),
+          taxAmount: item.accountingTaxCents,
+          unitCostSnapshot: item.cost_basis_cents == null ? null : cents(item.cost_basis_cents),
+          ...(commerceModule === 'events' ? await commerceListingFacts(env, order.parish_id, item) : {}),
+        }))
+      ),
     },
   });
-  return processCommerceSourceEvent(db, {
+  const result = await processCommerceSourceEvent(db, {
     actor: actor('accounting.commerce.post'),
     entitlementTier: 'parish',
     sourceEventId: source.id,
   });
+  if (commerceModule === 'events' && financials)
+    await wireCommerceFee(
+      db,
+      order,
+      { id: source.id, occurred_at: order.completed_at || order.updated_at },
+      financials
+    );
+  return result;
+}
+async function wireCommerceChargeFeeToAccounting(env, parishId, paymentIntentId, loadFinancials) {
+  const order = await d1First(
+    env,
+    `
+    SELECT * FROM commerce_orders WHERE parish_id=? AND stripe_payment_intent_id=? AND commerce_module='events'
+  `,
+    parishId,
+    paymentIntentId
+  );
+  if (!order) return;
+  const db = await resolveOperationalAccountingDatabase(env, parishId);
+  if (!db) return;
+  const sale = await commerceOrderSource(db, order.id);
+  if (!sale) return;
+  const financials = await loadFinancials();
+  if (financials.stripeFeeSource !== 'balance_transaction' || !financials.stripeBalanceTransactionId) return;
+  await d1Run(
+    env,
+    'UPDATE commerce_orders SET stripe_fee_cents=?,parish_net_cents=? WHERE id=? AND parish_id=?',
+    cents(financials.stripeFeeCents),
+    cents(financials.parishNetCents),
+    order.id,
+    parishId
+  );
+  await wireCommerceFee(db, order, sale, financials);
 }
 async function wireCommerceDisputeToAccounting(env, orderId, dispute = {}, phase = 'created') {
   if (!env?.AGAPAY_DB?.prepare || !orderId) return null;
@@ -831,29 +884,74 @@ async function wireCommerceRefundsToAccounting(env, orderId, charge = {}, stripe
   if (!db) return [];
   const total = cents(order.total_charged_cents) || cents(charge.amount);
   const refunds = await chargeRefunds(env, charge, stripeAccountId);
+  const isListing = order.commerce_module === 'events';
+  const original = isListing ? await commerceOrderSource(db, order.id) : null;
+  if (isListing && !original) throw new Error('The original meal or event sale is awaiting its accounting source.');
+  const listing = original ? await listingRefundContext(db, original.id, order.id) : null;
   const results = [];
-  for (const refund of refunds) {
-    if (!settledRefund(refund)) continue;
+  for (const refund of refunds
+    .filter(settledRefund)
+    .sort((a, b) => (a.created || 0) - (b.created || 0) || text(a.id).localeCompare(text(b.id)))) {
     const amount = cents(refund.amount);
     const refundId = text(refund.id);
-    const tax = total ? Math.min(cents(order.tax_cents), Math.round((amount * cents(order.tax_cents)) / total)) : 0;
+    const sourceEventId = `commerce:${order.id}:refund:${refundId}`;
+    const prior = listing?.prior.get(sourceEventId);
+    if (prior) {
+      if (prior.refund_amount !== amount) throw new Error('The Stripe refund amount differs from the recorded refund.');
+      results.push(
+        await processCommerceSourceEvent(db, {
+          actor: actor('accounting.commerce.post'),
+          entitlementTier: 'parish',
+          sourceEventId: prior.id,
+        })
+      );
+      continue;
+    }
+    const allocation = listing ? allocateListingRefund(amount, listing.remaining) : null;
+    const tax =
+      allocation?.tax ??
+      (total ? Math.min(cents(order.tax_cents), Math.round((amount * cents(order.tax_cents)) / total)) : 0);
     const source = await ingestCommerceSourceEvent(db, {
       actor: actor('accounting.commerce.post'),
       entitlementTier: 'parish',
       event: {
         sourceType: amount >= total ? 'commerce_sale_refunded' : 'commerce_sale_partially_refunded',
-        sourceEventId: `commerce:${order.id}:refund:${refundId}`,
+        sourceEventId,
+        refundId,
         orderId: order.id,
         orderNumber: text(order.order_number),
         occurredAt: refund.created
           ? new Date(refund.created * 1e3).toISOString()
-          : /* @__PURE__ */ new Date().toISOString(),
+          : order.completed_at || order.updated_at,
         currency: text(refund.currency || charge.currency) || 'USD',
         commerceChannel: text(order.commerce_module) || 'bookstore',
         tenderType: 'stripe',
         refundAmount: amount,
         salesTaxAmount: tax,
         settlementProfileId: text(order.settlement_profile_id),
+        ...(original && listing && allocation
+          ? {
+              originalSourceEventId: original.id,
+              items: listing.items.flatMap((item, index) => {
+                const part = allocation.parts[index];
+                return part.amount
+                  ? [
+                      {
+                        operationalItemId: item.operational_item_id,
+                        name: item.name_snapshot,
+                        quantity: item.quantity,
+                        refundAmount: part.amount,
+                        taxAmount: part.tax,
+                        isResalableReturn: false,
+                        listingKind: item.listing_kind,
+                        ministryId: item.ministry_id,
+                        ministryName: item.ministry_name,
+                      },
+                    ]
+                  : [];
+              }),
+            }
+          : {}),
       },
     });
     results.push(
@@ -872,6 +970,7 @@ export {
   resolveOperationalAccountingDatabase,
   synchronizeGivingCatalogIntoDatabase,
   synchronizeGivingCatalogWithAccounting,
+  wireCommerceChargeFeeToAccounting,
   wireCommerceDisputeToAccounting,
   wireCommerceOrderToAccounting,
   wireCommerceRefundsToAccounting,
