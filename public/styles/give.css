@@ -351,6 +351,12 @@ a { color: inherit; }
 .give-text-link { color: #efcf80; font-size: .82rem; font-weight: 800; text-underline-offset: 4px; }
 
 @media (max-width: 980px) {
+  /* Keep section positions stable during anchor navigation and render the interactive preview normally. */
+  html:not(:has(.give-page :target)) .give-page > section[id]:not(#koinonia) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 700px;
+  }
+
   .give-orthodox-grid { grid-template-columns: 1fr; }
   .give-app-features-grid { grid-template-columns: 1fr; }
   .give-app-feature { grid-template-columns: minmax(0,1fr) 155px; }
