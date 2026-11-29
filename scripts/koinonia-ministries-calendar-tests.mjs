@@ -263,7 +263,9 @@ assert.match(
 );
 assert.ok(includesJavaScriptFragment(donorHandler, 'normalizeKoinoniaCalendarUrl(sourceUrl)'));
 assert.ok(includesJavaScriptFragment(donorHandler, 'loadPublishedCommerceCalendarEvents'));
-assert.ok(includesJavaScriptFragment(donorHandler, '...parseKoinoniaCalendarIcs(text), ...commerceEvents'));
+assert.ok(
+  includesJavaScriptFragment(donorHandler, '...parseKoinoniaCalendarIcs(text, from, through), ...commerceEvents')
+);
 assert.match(donorHandler, /connected:\s*false,\s*internal:\s*true,\s*events:\s*commerceEvents/);
 assert.match(
   donorHandler,

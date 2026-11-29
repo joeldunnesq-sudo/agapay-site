@@ -4,9 +4,13 @@ import { chromium } from 'playwright';
 import { captureBrowserErrors } from './lib/browser-error-gate.mjs';
 
 const parish = {
-  id: 'test-parish',
-  name: 'Test Parish',
+  id: 'st-catherine-lubbock',
+  name: 'St. Catherine Orthodox Church',
   liturgicalCalendar: 'julian',
+  patronalFeast: 'st-catherine-the-great-martyr',
+  patronalFeastName: 'St. Catherine the Great Martyr',
+  patronalFeastDate: '11-24',
+  patronalFeastChurchDate: '11-24',
   communicationsEnabled: true,
   parishLifeLabel: 'Koinonia',
   parishLifeAvailable: true,
@@ -34,6 +38,7 @@ try {
   const context = await browser.newContext({
     viewport: { width: 412, height: 915 },
     isMobile: true,
+    timezoneId: 'America/Chicago',
     serviceWorkers: 'block',
   });
   let expireSession = false;
@@ -41,6 +46,7 @@ try {
   let blockedAccess = null;
   const blockedMemberRequests = [];
   let submittedReply;
+  let requestedMonth = false;
   // All traffic is fulfilled locally, including API and external resources.
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
@@ -61,8 +67,21 @@ try {
           return route.fulfill({ status: 403, json: blockedAccess });
         }
       } else if (url.pathname === '/api/donor/liturgical-day') payload = { today, date: '2026-09-11' };
-      else if (url.pathname === '/api/donor/parish-calendar')
-        payload = { connected: true, subscriptionUrl: 'https://calendar.example.test/parish.ics', events: [] };
+      else if (url.pathname === '/api/donor/parish-calendar') {
+        const month = url.searchParams.get('view') === 'month';
+        requestedMonth ||= month;
+        payload = {
+          connected: true,
+          subscriptionUrl: 'https://calendar.example.test/parish.ics',
+          events: month
+            ? [
+                { title: 'November Divine Liturgy', startsAt: '2026-11-15T15:00:00Z' },
+                { title: 'Readers Vespers', startsAt: '2026-12-06T00:00:00Z' },
+                { title: 'Patronal Feast Divine Liturgy', startsAt: '2026-12-07T15:00:00Z' },
+              ]
+            : [],
+        };
+      }
       return route.fulfill({ json: payload });
     }
     let filename = url.pathname;
@@ -77,13 +96,16 @@ try {
             ? 'text/css'
             : filename.endsWith('.html')
               ? 'text/html'
-              : 'application/octet-stream',
+              : filename.endsWith('.jpg')
+                ? 'image/jpeg'
+                : 'application/octet-stream',
       });
     } catch {
       return route.fulfill({ status: 404, body: '' });
     }
   });
   const page = await context.newPage();
+  await page.clock.setFixedTime(new Date('2026-11-29T12:00:00Z'));
   const errors = captureBrowserErrors(page);
   await page.addInitScript(
     ({ donor }) => {
@@ -202,6 +224,45 @@ try {
   await page.getByRole('link', { name: 'Full Calendar', exact: true }).click();
   await page.waitForURL('**/myagapay/calendar');
   await assertReadings();
+  const calendarHero = page.locator('.calendar-liturgical-hero');
+  assert.equal(
+    await calendarHero.evaluate((element) => getComputedStyle(element).backgroundImage),
+    heroColors.background
+  );
+  await calendarHero.getByRole('link', { name: 'Feast offering' }).waitFor();
+  await calendarHero.locator('.cal-readings-trigger').click();
+  await readingDialog.waitFor();
+  await page.getByRole('button', { name: 'Close Scripture readings' }).click();
+  await readingDialog.waitFor({ state: 'hidden' });
+  const agenda = page.locator('#parishCalendarEventList');
+  await agenda.getByText('November Divine Liturgy', { exact: true }).waitFor();
+  assert.equal(requestedMonth, true);
+  await page.locator('#parishCalendarNextMonth').click();
+  await agenda.getByText('Readers Vespers', { exact: true }).waitFor();
+  assert.equal(await agenda.getByText('Patronal Feast Divine Liturgy', { exact: true }).isVisible(), true);
+  await page.getByRole('button', { name: /^Monday, December 7,/ }).click();
+  assert.equal(await agenda.getByText('Readers Vespers', { exact: true }).isVisible(), false);
+  assert.equal(await agenda.getByText('Patronal Feast Divine Liturgy', { exact: true }).isVisible(), true);
+  await page.getByRole('button', { name: 'Show full month' }).click();
+  await agenda.getByText('Readers Vespers', { exact: true }).waitFor();
+  const festalYear = page.locator('#calendarFestalYear');
+  await festalYear.locator('summary').click();
+  const patronalFeast = festalYear.locator('.cal-feast-row.patronal');
+  assert.equal(await patronalFeast.locator('.cal-feast-date-day').textContent(), '7');
+  assert.equal(await patronalFeast.locator('.cal-feast-date-mon').textContent(), 'Dec');
+  assert.equal(await patronalFeast.locator('.cal-feast-church-date').textContent(), 'Nov 24 Julian');
+  assert.equal(
+    await page.evaluate(
+      () => window.parishPatronalFeastForYear({ patronalFeastDate: '12-07' }, 2026, 'julian', []).date
+    ),
+    '2026-12-07',
+    'A saved civil date must not be shifted again'
+  );
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  }
+  await page.setViewportSize({ width: 412, height: 915 });
   errors.assertClean();
 
   const fullTitle = 'Martyr Mamas of Caesarea; St John the Faster; St Eleazar';

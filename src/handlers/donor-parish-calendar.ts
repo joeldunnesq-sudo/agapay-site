@@ -29,6 +29,7 @@ interface IcsEvent {
   [key: string]: string | IcsParams | { value: string; params: IcsParams }[] | undefined;
 }
 import { json, unauthorized } from '../lib/core.js';
+import { calendarMidnight, parishCalendarDate, parishReportingTimezone } from '../lib/fund-report-period.js';
 import { fetchKoinoniaCalendarIcs, normalizeKoinoniaCalendarUrl } from '../lib/koinonia-calendar.js';
 import { loadPublishedCommerceCalendarEvents } from './parish-events.js';
 import { findRegistrationByParishId, requireDonor } from './parish.js';
@@ -373,7 +374,15 @@ export async function handleDonorParishCalendar(request: Request, env: Partial<E
   }
   try {
     const text = await fetchKoinoniaCalendarIcs(subscriptionUrl);
-    const events = [...parseKoinoniaCalendarIcs(text), ...commerceEvents]
+    const now = new Date();
+    let from = now;
+    if (new URL(request.url).searchParams.get('view') === 'month') {
+      const timezone = parishReportingTimezone(found?.registration);
+      const startOfMonth = `${parishCalendarDate(now, timezone).slice(0, 7)}-01`;
+      from = new Date(calendarMidnight(startOfMonth, timezone));
+    }
+    const through = new Date(now.getTime() + 180 * 86400000);
+    const events = [...parseKoinoniaCalendarIcs(text, from, through), ...commerceEvents]
       .sort((left, right) => String(left.startsAt || '').localeCompare(String(right.startsAt || '')))
       .slice(0, 240);
     return json(

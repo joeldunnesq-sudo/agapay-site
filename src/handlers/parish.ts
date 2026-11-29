@@ -443,6 +443,7 @@ export function parishFromRegistration(registration: CatalogRegistration | null 
       (registration as ParishRegistration).patronalFeastDate ||
       (registration as ParishRegistration).parishPatronalFeastDate ||
       '',
+    patronalFeastChurchDate: (registration as ParishRegistration).patronalFeastChurchDate || '',
     recurringGivingEnabled: (registration as ParishRegistration).recurringGivingEnabled ?? true,
     givingPlusEnabled: givingPlus,
     designatedFundsEnabled: starterDesignatedFund && publicFunds.some((fund) => !isGeneralGivingFund(fund)),

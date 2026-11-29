@@ -747,6 +747,19 @@ try {
     );
   }
   await scenario(
+    'a Bookstore request opens Commerce from the parish dashboard',
+    () => ({ parish, featureRequests: [{ featureId: 'bookstore', count: 1 }] }),
+    async ({ page, open }) => {
+      await open();
+      await ready(page);
+      const notice = page.locator('#parishFeatureRequestDialog');
+      await notice.getByText('One parishioner asked you to enable Bookstore checkout.').waitFor();
+      await notice.getByRole('button', { name: 'Open Commerce' }).click();
+      await notice.waitFor({ state: 'hidden' });
+      await page.locator('#tab-bookstore.active').waitFor();
+    }
+  );
+  await scenario(
     'typed Directory retains escaped household browsing, staff privacy labels and household access details',
     () => ({
       parish: {

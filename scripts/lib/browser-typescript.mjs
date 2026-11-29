@@ -237,7 +237,11 @@ export const browserTypeScriptEntries = Object.freeze([
     output: 'public/parish/features/accounting/payables.js',
   },
   { source: 'src/browser/myagapay/parish-life.ts', output: 'public/myagapay/parish-life.js' },
-  { source: 'src/browser/donor/controllers/calendar.ts', output: 'public/donor/controllers/calendar.js' },
+  {
+    source: 'src/browser/donor/controllers/calendar.ts',
+    output: 'public/donor/controllers/calendar.js',
+    classicSupportSources: ['src/browser/donor/controllers/calendar-agenda.ts'],
+  },
   { source: 'src/browser/donor/controllers/bookstore.ts', output: 'public/donor/controllers/bookstore.js' },
   { source: 'src/browser/donor/controllers/history.ts', output: 'public/donor/controllers/history.js' },
   {

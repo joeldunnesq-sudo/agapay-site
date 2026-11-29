@@ -1,4 +1,71 @@
 // Generated from src/browser/donor/controllers/calendar.ts by npm run build:browser. Do not edit.
+function donorParishCalendarEventCategory(event = {}) {
+  if (event.commerceKind === 'meal') return 'gold';
+  if (event.commerceKind === 'event') return 'blue';
+  const title = String(event.title || '').toLowerCase();
+  if (/liturgy|vespers|matins|orthros|paraklesis|akathist|vigil|service|confession/.test(title)) return 'gold';
+  if (/fellowship|youth|class|study|meeting|festival|community|choir|coffee|ministry/.test(title)) return 'blue';
+  return 'plum';
+}
+function donorParishCalendarEventsOn(dateKey) {
+  return donorParishCalendarView.events.filter((event) => donorParishCalendarEventDateKey(event) === dateKey);
+}
+function donorParishCalendarCelebrationsOn(dateKey) {
+  return donorParishCalendarView.celebrations.filter((item) => item.date === dateKey);
+}
+function donorParishCalendarCelebrationHtml(item = {}) {
+  const type = ['birthday', 'anniversary', 'nameday'].includes(item.type) ? item.type : 'nameday';
+  const detail =
+    type === 'anniversary' && item.years
+      ? `${item.years}${item.years === 1 ? ' year' : ' years'}`
+      : item.detail || item.typeLabel || 'Parish celebration';
+  return `<article class="cal-parish-celebration ${type}"><span class="cal-parish-celebration-icon" aria-hidden="true">${DONOR_CALENDAR_CELEBRATION_ICONS[type]}</span><span class="cal-parish-event-body"><em>${escapeHtml(item.typeLabel || 'Celebration')}</em><strong>${escapeHtml(item.label || 'Parish family')}</strong><small>${escapeHtml(detail)}</small></span></article>`;
+}
+function renderDonorParishCalendarAgenda(visibleDates) {
+  const target = document.getElementById('parishCalendarEventList');
+  if (!target) return;
+  const { selectedDate, viewMode, unavailable } = donorParishCalendarView;
+  const showMonth = document.getElementById('parishCalendarShowMonth');
+  if (showMonth) showMonth.hidden = viewMode !== 'month' || !selectedDate;
+  target.innerHTML = selectedDate
+    ? donorParishCalendarDayHtml(selectedDate, true)
+    : visibleDates.map((date) => donorParishCalendarDayHtml(date, false)).join('') ||
+      `<div class="cal-parish-calendar-empty">${unavailable ? 'We could not refresh events right now.' : 'No parish events or shared celebrations are scheduled for this month.'}</div>`;
+}
+function donorParishCalendarDayHtml(dateKey, includeEmpty) {
+  const date = /* @__PURE__ */ new Date(`${dateKey}T12:00:00`);
+  const events = donorParishCalendarEventsOn(dateKey);
+  const celebrations = donorParishCalendarCelebrationsOn(dateKey);
+  const heading = escapeHtml(date.toLocaleDateString(void 0, { weekday: 'long', month: 'long', day: 'numeric' }));
+  if (!events.length && !celebrations.length) {
+    return includeEmpty
+      ? `<div class="cal-parish-selected-head"><strong>${heading}</strong></div><div class="cal-parish-calendar-empty">${donorParishCalendarView.unavailable ? 'We could not refresh events right now.' : 'No parish events or shared celebrations are scheduled for this day.'}</div>`
+      : '';
+  }
+  const counts = [
+    events.length ? `${events.length} event${events.length === 1 ? '' : 's'}` : '',
+    celebrations.length ? `${celebrations.length} celebration${celebrations.length === 1 ? '' : 's'}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const eventHtml = events
+    .map((event) => {
+      const eventDate = donorParishCalendarEventDate(event);
+      const time = event.allDay
+        ? 'All day'
+        : eventDate.toLocaleTimeString(void 0, { hour: 'numeric', minute: '2-digit' });
+      const location = String(event.location || '').trim();
+      const description = String(event.description || '').trim();
+      const context = [event.typeLabel, event.hostName, event.availabilityLabel].filter(Boolean).join(' · ');
+      const href = String(event.href || '').trim();
+      const content = `<span class="cal-parish-event-marker" aria-hidden="true"></span><span class="cal-parish-event-body">${context ? `<em>${escapeHtml(context)}</em>` : ''}<strong>${escapeHtml(event.title || 'Parish event')}</strong><small>${escapeHtml(time)}${location ? ` · ${escapeHtml(location)}` : ''}</small>${description ? `<p>${escapeHtml(description)}</p>` : ''}</span>`;
+      return href
+        ? `<a class="cal-parish-event ${donorParishCalendarEventCategory(event)}" href="${escapeHtml(href)}">${content}</a>`
+        : `<article class="cal-parish-event ${donorParishCalendarEventCategory(event)}">${content}</article>`;
+    })
+    .join('');
+  return `<div class="cal-parish-selected-head"><strong>${heading}</strong><span>${counts}</span></div>${eventHtml}${celebrations.map(donorParishCalendarCelebrationHtml).join('')}`;
+}
 function calendarShortDateIso(value) {
   if (!value) return '--';
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) {
@@ -25,22 +92,21 @@ function parishPatronalFeastForYear(parish, year, calendar, feasts) {
   const selected = String(parish.patronalFeast || parish.parishPatronalFeast || parish.patronalFeastId || '').trim();
   const customName = String(parish.parishPatronalFeastName || parish.patronalFeastName || '').trim();
   const parishName = parish.name || parish.parishName || 'Your parish';
-  if (selected) {
-    const match = feasts.find((feast) => feast.id === selected || feast.name === selected);
-    if (match) return { ...match, rank: 'patronal', name: customName || match.name };
-  }
-  const customDate = annualIsoFromParishDate(parish.parishPatronalFeastDate || parish.patronalFeastDate, year);
-  if (!customDate) return null;
-  const [civilYear, civilMonth, civilDay] = customDate.split('-').map(Number);
+  const match = selected ? feasts.find((feast) => feast.id === selected || feast.name === selected) : void 0;
+  const churchDate = parish.patronalFeastChurchDate;
+  const civilDate = churchDate && window.AGAPAYLiturgicalCalendar?.churchFeastDateForYear(churchDate, year, calendar);
+  if (match && !civilDate) return { ...match, rank: 'patronal', name: customName || match.name };
+  const date = civilDate || annualIsoFromParishDate(parish.patronalFeastDate || parish.parishPatronalFeastDate, year);
+  if (!date) return null;
   return {
-    id: 'parish-patronal-feast',
-    name: customName || `${parishName} Patronal Feast`,
+    id: match?.id || 'parish-patronal-feast',
+    name: customName || match?.name || `${parishName} Patronal Feast`,
     type: 'parish',
     rank: 'patronal',
     calendar,
-    date: customDate,
+    date,
     displayDate: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(
-      new Date(civilYear, civilMonth - 1, civilDay)
+      /* @__PURE__ */ new Date(`${date}T12:00:00`)
     ),
   };
 }
@@ -357,7 +423,7 @@ function renderDonorTodayInChurch(parish, payload) {
     window.KoinoniaExperience?.compactFasting(chips, fastingRule);
   }
   const give = document.getElementById('todayGiveLink');
-  if (give && !window.KoinoniaExperience) give.href = giveHref;
+  if (give && !document.body.classList.contains('koinonia-landing-page')) give.href = giveHref;
   if (dedicatedSaintCard) {
     dedicatedSaintCard.dataset.date = date;
     dedicatedSaintCard.dataset.calendar = calendar;
@@ -568,13 +634,17 @@ function renderDonorCalendarFeasts(parish) {
     const match = /^\d{4}-(\d{2})-(\d{2})$/.exec(String(feast.date || ''));
     const monthIdx = match ? Number(match[1]) - 1 : 0;
     const day = match ? String(Number(match[2])) : '';
+    const churchDate =
+      feast.rank === 'patronal' && label === 'Julian' && feast.date
+        ? `<small class="cal-feast-church-date">${escapeHtml(calendarShortDateIso(churchCalendarDate(feast.date, calendar)))} Julian</small>`
+        : '';
     return `
       <div class="cal-feast-row ${meta.cls}${extraClass}">
         <div class="cal-feast-date">
           <div class="cal-feast-date-day">${escapeHtml(day)}</div>
           <div class="cal-feast-date-mon">${escapeHtml(MONTHS_SHORT[monthIdx] || '')}</div>
         </div>
-        <div class="cal-feast-name">${escapeHtml(feast.name)}</div>
+        <div class="cal-feast-name">${escapeHtml(feast.name)}${churchDate}</div>
         <span class="cal-feast-rank ${meta.cls}">${escapeHtml(meta.label)}</span>
       </div>`;
   };
@@ -588,9 +658,8 @@ function renderDonorCalendarFeasts(parish) {
   highlighted.forEach((feast) => {
     const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(String(feast.date || ''));
     const monthIdx = m ? Number(m[1]) - 1 : 0;
-    const day = m ? String(Number(m[2])) : '';
     if (!byMonth.has(monthIdx)) byMonth.set(monthIdx, []);
-    byMonth.get(monthIdx).push({ ...feast, _day: day, _mon: MONTHS_SHORT[monthIdx] });
+    byMonth.get(monthIdx).push(feast);
   });
   const sections = Array.from(byMonth.keys())
     .sort((a, b) => a - b)
@@ -745,14 +814,6 @@ function donorParishCalendarEventDateKey(event = {}) {
   if (event.allDay && /^\d{4}-\d{2}-\d{2}/.test(startsAt)) return startsAt.slice(0, 10);
   return donorParishCalendarDateKey(donorParishCalendarEventDate(event));
 }
-function donorParishCalendarEventCategory(event = {}) {
-  if (event.commerceKind === 'meal') return 'gold';
-  if (event.commerceKind === 'event') return 'blue';
-  const title = String(event.title || '').toLowerCase();
-  if (/liturgy|vespers|matins|orthros|paraklesis|akathist|vigil|service|confession/.test(title)) return 'gold';
-  if (/fellowship|youth|class|study|meeting|festival|community|choir|coffee|ministry/.test(title)) return 'blue';
-  return 'plum';
-}
 const DONOR_CALENDAR_CELEBRATION_ICONS = {
   birthday:
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v9H5zM4 11h16M12 11v9M7 7h10v4H7z"/><path d="M9 7c-1.4-1.2-.7-3 1-3 1.2 0 2 1.1 2 3M15 7c1.4-1.2.7-3-1-3-1.2 0-2 1.1-2 3"/></svg>',
@@ -769,60 +830,6 @@ let donorParishCalendarView = {
   selectedDate: '',
   unavailable: false,
 };
-function donorParishCalendarEventsOn(dateKey) {
-  return donorParishCalendarView.events.filter((event) => donorParishCalendarEventDateKey(event) === dateKey);
-}
-function donorParishCalendarCelebrationsOn(dateKey) {
-  return donorParishCalendarView.celebrations.filter((item) => item.date === dateKey);
-}
-function donorParishCalendarCelebrationHtml(item = {}) {
-  const type = ['birthday', 'anniversary', 'nameday'].includes(item.type) ? item.type : 'nameday';
-  const detail =
-    type === 'anniversary' && item.years
-      ? `${item.years}${item.years === 1 ? ' year' : ' years'}`
-      : item.detail || item.typeLabel || 'Parish celebration';
-  return `<article class="cal-parish-celebration ${type}"><span class="cal-parish-celebration-icon" aria-hidden="true">${DONOR_CALENDAR_CELEBRATION_ICONS[type]}</span><span class="cal-parish-event-body"><em>${escapeHtml(item.typeLabel || 'Celebration')}</em><strong>${escapeHtml(item.label || 'Parish family')}</strong><small>${escapeHtml(detail)}</small></span></article>`;
-}
-function renderDonorParishCalendarSelectedDate() {
-  const target = document.getElementById('parishCalendarEventList');
-  if (!target) return;
-  const dateKey = donorParishCalendarView.selectedDate;
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(dateKey) ? /* @__PURE__ */ new Date(`${dateKey}T12:00:00`) : null;
-  if (!date || Number.isNaN(date.getTime())) {
-    target.innerHTML = '';
-    return;
-  }
-  const events = donorParishCalendarEventsOn(dateKey);
-  const celebrations = donorParishCalendarCelebrationsOn(dateKey);
-  const heading = escapeHtml(date.toLocaleDateString(void 0, { weekday: 'long', month: 'long', day: 'numeric' }));
-  if (!events.length && !celebrations.length) {
-    target.innerHTML = `<div class="cal-parish-selected-head"><strong>${heading}</strong></div><div class="cal-parish-calendar-empty">${donorParishCalendarView.unavailable ? 'We could not refresh events right now.' : 'No parish events or shared celebrations are scheduled for this day.'}</div>`;
-    return;
-  }
-  const counts = [
-    events.length ? `${events.length} event${events.length === 1 ? '' : 's'}` : '',
-    celebrations.length ? `${celebrations.length} celebration${celebrations.length === 1 ? '' : 's'}` : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const eventHtml = events
-    .map((event) => {
-      const eventDate = donorParishCalendarEventDate(event);
-      const time = event.allDay
-        ? 'All day'
-        : eventDate.toLocaleTimeString(void 0, { hour: 'numeric', minute: '2-digit' });
-      const location = String(event.location || '').trim();
-      const description = String(event.description || '').trim();
-      const context = [event.typeLabel, event.hostName, event.availabilityLabel].filter(Boolean).join(' · ');
-      const href = String(event.href || '').trim();
-      const content = `<span class="cal-parish-event-marker" aria-hidden="true"></span><span class="cal-parish-event-body">${context ? `<em>${escapeHtml(context)}</em>` : ''}<strong>${escapeHtml(event.title || 'Parish event')}</strong><small>${escapeHtml(time)}${location ? ` · ${escapeHtml(location)}` : ''}</small>${description ? `<p>${escapeHtml(description)}</p>` : ''}</span>`;
-      return href
-        ? `<a class="cal-parish-event ${donorParishCalendarEventCategory(event)}" href="${escapeHtml(href)}">${content}</a>`
-        : `<article class="cal-parish-event ${donorParishCalendarEventCategory(event)}">${content}</article>`;
-    })
-    .join('');
-  target.innerHTML = `<div class="cal-parish-selected-head"><strong>${heading}</strong><span>${counts}</span></div>${eventHtml}${celebrations.map(donorParishCalendarCelebrationHtml).join('')}`;
-}
 function donorParishCalendarStartOfWeek(date) {
   const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   start.setDate(start.getDate() - start.getDay());
@@ -898,10 +905,10 @@ function renderDonorParishCalendarMonth() {
     );
   });
   grid.innerHTML = cells.join('');
-  renderDonorParishCalendarSelectedDate();
+  renderDonorParishCalendarAgenda(dates.map(donorParishCalendarDateKey));
 }
 function selectDonorParishCalendarDate(dateKey) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || ''))) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) && !(dateKey === '' && donorParishCalendarView.viewMode === 'month')) return;
   donorParishCalendarView.selectedDate = dateKey;
   renderDonorParishCalendarMonth();
 }
@@ -912,6 +919,7 @@ function setDonorParishCalendarView(viewMode) {
     : /* @__PURE__ */ new Date();
   donorParishCalendarView.viewMode = viewMode;
   donorParishCalendarView.periodDate = selected;
+  donorParishCalendarView.selectedDate = viewMode === 'month' ? '' : donorParishCalendarDateKey(selected);
   renderDonorParishCalendarMonth();
 }
 function changeDonorParishCalendarPeriod(offset) {
@@ -940,9 +948,11 @@ function changeDonorParishCalendarPeriod(offset) {
   const startKey = donorParishCalendarDateKey(periodStart);
   const endKey = donorParishCalendarDateKey(periodEnd);
   donorParishCalendarView.selectedDate =
-    donorParishCalendarView.events
-      .map(donorParishCalendarEventDateKey)
-      .find((key) => key >= startKey && key <= endKey) || startKey;
+    donorParishCalendarView.viewMode === 'month'
+      ? ''
+      : donorParishCalendarView.events
+          .map(donorParishCalendarEventDateKey)
+          .find((key) => key >= startKey && key <= endKey) || startKey;
   renderDonorParishCalendarMonth();
 }
 function renderDonorParishCalendar(payload = {}, parish = null, celebrationPayload = {}) {
@@ -1008,7 +1018,7 @@ function renderDonorParishCalendar(payload = {}, parish = null, celebrationPaylo
     ? payload.unavailable
       ? 'AGAPAY events and meals are available below. The connected external calendar could not be refreshed right now.'
       : hasSubscriptionControls
-        ? 'Upcoming parish events, including published meals and registrations. Subscribe once and external calendar changes stay in sync.'
+        ? 'Services and events from your parish calendar, including published meals and registrations.'
         : 'Events published by your parish for the selected week.'
     : events.length
       ? 'Events and meals published by your parish or its ministries. Select a listing to view details or register.'
@@ -1031,9 +1041,11 @@ function renderDonorParishCalendar(payload = {}, parish = null, celebrationPaylo
     viewMode: defaultView,
     periodDate: today,
     selectedDate:
-      [...events.map(donorParishCalendarEventDateKey), ...celebrations.map((item) => item.date)].find(
-        (key) => key >= periodStartKey && key <= periodEndKey
-      ) || donorParishCalendarDateKey(today),
+      defaultView === 'month'
+        ? ''
+        : [...events.map(donorParishCalendarEventDateKey), ...celebrations.map((item) => item.date)].find(
+            (key) => key >= periodStartKey && key <= periodEndKey
+          ) || donorParishCalendarDateKey(today),
     unavailable: Boolean(payload.unavailable),
   };
   renderDonorParishCalendarMonth();
@@ -1082,11 +1094,14 @@ async function loadDonorCalendarPage() {
     loadDonorLiturgicalDay(null);
     return;
   }
+  const calendarView = document.querySelector('#parishCalendarMonth')?.dataset.calendarDefaultView;
+  const parishCalendarPath =
+    calendarView === 'month' ? '/api/donor/parish-calendar?view=month' : '/api/donor/parish-calendar';
   try {
     const [data, sacramentPayload, parishCalendarPayload, celebrationPayload] = await Promise.all([
       donorApi('/api/donor/dashboard'),
       donorApi('/api/donor/sacraments').catch(() => ({ requests: [] })),
-      donorApi('/api/donor/parish-calendar').catch(() => ({ connected: false, events: [] })),
+      donorApi(parishCalendarPath).catch(() => ({ connected: false, events: [] })),
       donorApi(donorCalendarCelebrationRequestPath()).catch(() => ({ milestones: { items: [] } })),
     ]);
     setDonorProfile(data.donor);

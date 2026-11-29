@@ -1865,13 +1865,13 @@ export default [
     },
   },
   {
-    files: ['src/browser/donor/controllers/calendar.ts'],
+    files: ['src/browser/donor/controllers/calendar.ts', 'src/browser/donor/controllers/calendar-agenda.ts'],
     rules: {
       '@typescript-eslint/no-unused-vars': [
         'error',
         {
           varsIgnorePattern:
-            '^(calendarShortDateIso|annualIsoFromParishDate|parishPatronalFeastForYear|donorCalendarState|todayIsoLocal|longDateParts|churchCalendarDate|liturgicalRankLabel|isFastRule|toneOfWeekLabel|saintDisplayTitle|saintStoryModalHtml|koinoniaHeroTitle|liturgicalReadingRows|renderDonorTodayInChurch|loadDonorLiturgicalDay|showDonorSaintModal|closeDonorSaintModal|openDonorSaintOfDay|renderDonorCalendarFeasts|renderDonorCalendarPrompts|donorApprovedSacramentEvents|renderDonorPersonalCalendar|donorParishCalendarSubscriptionUrl|donorParishCalendarGoogleUrl|donorParishCalendarPlatform|donorParishCalendarEventDate|donorParishCalendarDateKey|donorParishCalendarEventDateKey|donorParishCalendarEventCategory|DONOR_CALENDAR_CELEBRATION_ICONS|donorParishCalendarView|donorParishCalendarEventsOn|donorParishCalendarCelebrationsOn|donorParishCalendarCelebrationHtml|renderDonorParishCalendarSelectedDate|donorParishCalendarStartOfWeek|renderDonorParishCalendarMonth|selectDonorParishCalendarDate|setDonorParishCalendarView|changeDonorParishCalendarPeriod|renderDonorParishCalendar|donorCalendarCelebrationRequestPath|copyDonorParishCalendarUrl|loadDonorCalendarPage)$',
+            '^(calendarShortDateIso|annualIsoFromParishDate|parishPatronalFeastForYear|donorCalendarState|todayIsoLocal|longDateParts|churchCalendarDate|liturgicalRankLabel|isFastRule|toneOfWeekLabel|saintDisplayTitle|saintStoryModalHtml|koinoniaHeroTitle|liturgicalReadingRows|renderDonorTodayInChurch|loadDonorLiturgicalDay|showDonorSaintModal|closeDonorSaintModal|openDonorSaintOfDay|renderDonorCalendarFeasts|renderDonorCalendarPrompts|donorApprovedSacramentEvents|renderDonorPersonalCalendar|donorParishCalendarSubscriptionUrl|donorParishCalendarGoogleUrl|donorParishCalendarPlatform|donorParishCalendarEventDate|donorParishCalendarDateKey|donorParishCalendarEventDateKey|donorParishCalendarEventCategory|DONOR_CALENDAR_CELEBRATION_ICONS|donorParishCalendarView|donorParishCalendarEventsOn|donorParishCalendarCelebrationsOn|donorParishCalendarCelebrationHtml|renderDonorParishCalendarAgenda|donorParishCalendarStartOfWeek|renderDonorParishCalendarMonth|selectDonorParishCalendarDate|setDonorParishCalendarView|changeDonorParishCalendarPeriod|renderDonorParishCalendar|donorCalendarCelebrationRequestPath|copyDonorParishCalendarUrl|loadDonorCalendarPage)$',
           argsIgnorePattern: '^(err|claim|registration|sync)$',
           caughtErrorsIgnorePattern: '^err$',
         },

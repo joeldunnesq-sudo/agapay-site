@@ -43,6 +43,7 @@ try {
   const guestCheckout = [];
   const catalogParishes = [];
   const isbnLookups = [];
+  const featureRequests = [];
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.hostname !== 'agapay.test') return route.fulfill({ status: 204, body: '' });
@@ -64,6 +65,13 @@ try {
       if (url.pathname === '/api/donor/bookstore/isbn-lookup') {
         isbnLookups.push([url.searchParams.get('isbn'), route.request().headers()['x-agapay-parish-id']]);
         payload = { found: true, product: product('b-book', 'Saint Nicholas Book', 'book', 1200) };
+      }
+      if (url.pathname === '/api/donor/bookstore/request-feature') {
+        featureRequests.push(route.request().postDataJSON());
+        if (featureRequests.length === 1) {
+          return route.fulfill({ status: 503, json: { error: 'Unable to send your request. Please try again.' } });
+        }
+        return route.fulfill({ status: 201, json: { ok: true, alreadySent: false } });
       }
       if (url.pathname === '/api/donor/bookstore') {
         if (route.request().method() === 'POST') {
@@ -258,23 +266,31 @@ try {
   await page.getByRole('button', { name: 'Change church bookstore' }).click();
   await page.getByRole('option', { name: /Holy Trinity/ }).click();
   const setup = page.locator('#bookstoreUnavailableNotice');
-  const setupHeading = setup.getByRole('heading', { name: /hasn’t set up Bookstore checkout yet/ });
-  await setupHeading.waitFor();
+  const unavailable = setup.getByText('Bookstore checkout isn’t enabled for this parish.', { exact: true });
+  const cart = page.locator('.app-header-actions').getByRole('button', { name: 'Open shopping cart' });
+  const search = page.getByRole('searchbox', { name: 'Search parish bookstore' });
+  const scan = page.getByRole('button', { name: 'Scan book barcode' });
+  const requestCheckout = page.getByRole('button', { name: 'Ask parish to enable Bookstore' });
+  await unavailable.waitFor();
   assert.equal(await hero.isVisible(), true);
   assert.equal(await page.locator('.bookstore-orders-card').isVisible(), false);
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.reload();
-    await setupHeading.waitFor();
+    await unavailable.waitFor();
     await hero.getByRole('heading', { name: 'Your prayer corner starts here.' }).waitFor();
     assert.equal(await hero.evaluate((section) => getComputedStyle(section).backgroundColor), 'rgb(232, 238, 241)');
     assert.equal(await exploreIcons.isVisible(), false);
     assert.equal(await page.locator('#bookstoreForm').isVisible(), false);
-    await setup.getByRole('img', { name: /Christ Pantocrator icon/ }).waitFor();
-    await page.waitForFunction(() => document.querySelector('.feature-availability-art img')?.naturalWidth > 0);
-    await setup.getByText('Ask your parish office to enable Bookstore checkout', { exact: false }).waitFor();
-    assert.equal(await setup.getByRole('button', { name: 'Request this feature for my parish' }).count(), 0);
-    assert.equal(await page.getByRole('button', { name: 'Open shopping cart' }).isVisible(), false);
+    assert.equal(await setup.locator('img, button').count(), 0);
+    assert.equal(await requestCheckout.isVisible(), true);
+    assert.ok(
+      (await requestCheckout.boundingBox()).y >= (await setup.boundingBox()).y + (await setup.boundingBox()).height
+    );
+    for (const control of [cart, search, scan]) {
+      assert.equal(await control.isVisible(), true);
+      assert.equal(await control.isDisabled(), true);
+    }
     assert.equal(await page.getByRole('button', { name: 'Change church bookstore' }).isVisible(), true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await page.waitForFunction(() => document.documentElement.dataset.myagapayPageReady === 'true');
@@ -301,12 +317,21 @@ try {
     assert.equal(guestCheckout.at(-1).itemsInHand, true);
     await guest.close();
   }
+  await requestCheckout.click();
+  await page.getByText('Unable to send your request. Please try again.', { exact: true }).waitFor();
+  assert.equal(await requestCheckout.isEnabled(), true);
+  await requestCheckout.click();
+  await page.getByText('Your parish will see your request in its dashboard.', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Request sent' }).isDisabled(), true);
+  assert.deepEqual(featureRequests, [{ parishId: 'parish-a' }, { parishId: 'parish-a' }]);
   bookstoreEnabled = true;
   await page.getByRole('button', { name: 'Change church bookstore' }).click();
   await page.getByRole('option', { name: /Saint Nicholas/ }).click();
   await catalog.getByText('Saint Nicholas Book', { exact: true }).waitFor();
   assert.equal(await exploreIcons.isVisible(), true);
   assert.equal(await setup.isVisible(), false);
+  assert.equal(await page.locator('#bookstoreFeatureRequest').isVisible(), false);
+  for (const control of [cart, search, scan]) assert.equal(await control.isEnabled(), true);
   assert.deepEqual(errors, []);
   console.log(
     'PASS - integrated bookstore sale display, details, saved items, sorting, search, checkout payload, sale removal, mobile cart and parish isolation'
