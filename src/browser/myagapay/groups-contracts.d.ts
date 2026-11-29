@@ -151,7 +151,6 @@ export interface GroupUiCommerceForm extends HTMLFormElement {
       | 'stockQuantity'
       | 'maxQuantityPerOrder'
       | 'description'
-      | 'status'
       | 'showOnCalendar',
       HTMLInputElement
     >;

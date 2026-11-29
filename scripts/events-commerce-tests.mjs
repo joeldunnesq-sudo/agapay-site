@@ -48,7 +48,21 @@ function statement(sql) {
     async run() { const r = sqlite.prepare(this.sql).run(...this.params); return { meta: { changes: Number(r.changes || 0) } }; }
   };
 }
-const db = { prepare: statement };
+const db = {
+  prepare: statement,
+  async batch(statements) {
+    sqlite.exec("BEGIN");
+    try {
+      const results = [];
+      for (const prepared of statements) results.push(await prepared.run());
+      sqlite.exec("COMMIT");
+      return results;
+    } catch (error) {
+      sqlite.exec("ROLLBACK");
+      throw error;
+    }
+  }
+};
 const env = { AGAPAY_DB: db };
 
 sqlite.exec(`
@@ -171,6 +185,7 @@ const ministryCreated = await createMinistryCommerceItem(
     priceCents: 1500,
     stockQuantity: 48,
     trackInventory: true,
+    status: "draft",
     eventDate: "2027-03-12"
   }) },
   env, "parish_1", "ministry_young_adults", "person_leader"
@@ -183,6 +198,36 @@ assert.deepEqual({ ...ministryCreatedRow }, {
   ministry_id: "ministry_young_adults",
   created_by_person_id: "person_leader"
 }, "Koinonia creation must persist type and ministry ownership");
+
+const updateMinistryListing = (body) =>
+  patchMinistryCommerceItem(
+    { json: async () => body },
+    env, "parish_1", "ministry_young_adults", ministryCreated.id
+  );
+const ministryListing = async () =>
+  (await listMinistryCommerceItems(env, "parish_1", "ministry_young_adults")).items[0];
+assert.equal((await ministryListing()).status, "draft");
+await assert.rejects(
+  updateMinistryListing({ status: "active", name: "Invalid update", priceCents: 0 }),
+  { status: 422 }
+);
+assert.equal((await ministryListing()).name, "Young Adults Lenten Supper");
+assert.equal((await ministryListing()).status, "draft", "invalid prices cannot partially publish a draft");
+await updateMinistryListing({ status: "active", priceCents: 1750, name: "Lenten Supper" });
+assert.equal((await ministryListing()).variantId, ministryCreated.variantId, "publishing preserves the listing QR");
+assert.equal((await ministryListing()).priceCents, 1750);
+
+sqlite.prepare("UPDATE commerce_product_variants SET stock_quantity=47 WHERE id=?").run(ministryCreated.variantId);
+await assert.rejects(
+  updateMinistryListing({ name: "Stale edit", stockQuantity: 50, expectedStockQuantity: 48, expectedTrackInventory: true }),
+  { status: 409 }
+);
+assert.equal((await ministryListing()).name, "Lenten Supper");
+assert.equal((await ministryListing()).stockQuantity, 47, "editing cannot restore a ticket already sold");
+await updateMinistryListing({ name: "Lenten Supper in the Hall", stockQuantity: 50, expectedStockQuantity: 47, expectedTrackInventory: true });
+assert.equal((await ministryListing()).stockQuantity, 50);
+assert.equal((await ministryListing()).status, "active");
+assert.equal((await ministryListing()).variantId, ministryCreated.variantId);
 
 await patchMinistryCommerceItem(
   { json: async () => ({ offeringKind: "event" }) },
