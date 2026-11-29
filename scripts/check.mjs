@@ -957,7 +957,7 @@ assert.ok(parishDashboardHtml.includes('points="3.8 12 7.2 12 9.2 8.3 12.3 15.8 
 assert.ok(parishDashboardHtml.includes('id="stewardshipConcentrationPane"'), "Stewardship Health tab should include a Donor Concentration Risk card");
 assert.ok(parishDashboardHtml.includes('id="stewardshipRecurringPane"'), "Stewardship Health tab should include a Recurring Giving Health card");
 const stewardshipHealthGridStart = parishDashboardHtml.indexOf('class="sw-suite-tool-grid sw-suite-tool-grid--health"');
-const stewardshipReportsStart = parishDashboardHtml.indexOf('<!-- Stewardship Reports');
+const stewardshipReportsStart = parishDashboardHtml.indexOf('data-sw-panel="reports"');
 assert.ok(
   stewardshipHealthGridStart >= 0
     && parishDashboardHtml.indexOf('id="stewardshipHealthScorePane"', stewardshipHealthGridStart) < stewardshipReportsStart

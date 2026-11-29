@@ -125,7 +125,7 @@ try {
   let summaryFails = false,
     commemorationFails = false;
   await scenario(
-    'overview, recurring health, commemorations, and QR fallback survive refresh failures',
+    'overview, recurring health, commemorations, and QR rendering survive refresh failures',
     async (page) => {
       await page.waitForFunction(() => document.getElementById('pdxKpiDonors').textContent === '2');
       assert.ok((await page.locator('#pdxHeroSub').textContent()).includes('Gross gifts $125.00'));
@@ -134,7 +134,7 @@ try {
       assert.equal(await page.locator('.pdx-commemoration-names').first().textContent(), 'Living <name>');
       assert.equal(await page.locator('#commemorationQueuePane img').count(), 0);
       assert.equal(await page.locator('#givingUrlHeroInput').inputValue(), `${origin}/give/synthetic-parish`);
-      assert.equal(await page.locator('#qrCodeHero').textContent(), 'QR unavailable');
+      await page.locator('#qrCodeHero svg[aria-label="AGAPAY giving QR code"]').waitFor();
       summaryFails = true;
       await page.evaluate(() => loadGivingSummary());
       await page.locator('#givingSummaryStatus').waitFor({ state: 'visible' });

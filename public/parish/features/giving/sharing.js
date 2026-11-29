@@ -70,7 +70,9 @@ async function renderQrCode() {
   inputs.forEach((inp) => {
     inp.value = url;
   });
-  if (!url || typeof qrcode === 'undefined') {
+  const qrcode = url ? await window.AgapayMfa?.loadQrEncoder().catch(() => null) : null;
+  if (url !== givingQrUrl()) return;
+  if (!qrcode) {
     targets.forEach((t) => {
       t.innerHTML = `<span class="pdx-qr-placeholder">${url ? 'QR unavailable' : 'QR pending'}</span>`;
     });
@@ -89,7 +91,7 @@ async function renderQrCode() {
     t.innerHTML = currentQrSvg;
   });
   const logoHref = await markDataUri();
-  if (logoHref) {
+  if (logoHref && url === givingQrUrl()) {
     currentQrSvg = brandQrSvg(rawSvg, logoHref);
     targets.forEach((t) => {
       t.innerHTML = currentQrSvg;

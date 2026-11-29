@@ -81,6 +81,7 @@ function switchTab(tab, recordHistory = true) {
   content?.classList.toggle('sacraments-tab-active', tab === 'sacraments');
   if (['accounting', 'reconcile'].includes(tab)) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   activeTab = tab;
+  if (tab === 'settings') void loadParishBackup();
   const titles = {
     giving: 'Giving Overview',
     reconcile: 'Monthly Reconciliation',
@@ -1806,12 +1807,38 @@ function selectParishSettings(section) {
   const selected = document.getElementById('settings-' + section);
   if (!selected) return;
   parishSettingsSection = section;
+  if (section === 'backup') void loadParishBackup();
   document.querySelectorAll('#settingsPane .settings-panel').forEach((panel) => {
     panel.hidden = panel !== selected;
   });
   document.querySelectorAll('[data-settings-section]').forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.settingsSection === section));
   });
+}
+async function loadParishBackup() {
+  const parish = currentParish;
+  const panel = document.getElementById('parishBackupCard');
+  if (activeTab !== 'settings' || parishSettingsSection !== 'backup' || !parish || !panel || panel.dataset.mounted)
+    return;
+  const registry = window.ParishFeatureRegistry;
+  if (!registry) return;
+  panel.textContent = 'Loading backup tools…';
+  try {
+    await Promise.all([registry.loadAssets('parish-recovery-assets'), registry.loadAssets('parish-backup-assets')]);
+    if (
+      !panel.isConnected ||
+      currentParish !== parish ||
+      panel.dataset.mounted ||
+      activeTab !== 'settings' ||
+      parishSettingsSection !== 'backup'
+    )
+      return;
+    window.ParishBackup.mount({ element: panel, parishId: parish.parishId, headers: authHeaders });
+    panel.dataset.mounted = 'true';
+  } catch {
+    panel.innerHTML =
+      '<p role="status">Backup tools could not load.</p><button type="button" class="btn btn-ghost" onclick="selectParishSettings(&quot;backup&quot;)">Try again</button>';
+  }
 }
 function renderDashboard(preserveSettings = false) {
   const editingSettings = window.ParishSettings?.state();
@@ -2002,11 +2029,6 @@ function renderDashboard(preserveSettings = false) {
         <p>Stripe onboarding links are single-use. If the link expires, return here and create a new one.</p>
       </div></section><section class="settings-panel" id="settings-backup" hidden aria-labelledby="settings-backup-title"><header class="settings-panel-heading"><h2 id="settings-backup-title">Backups</h2><p>Review backup status and download your parish data.</p></header><div id="parishBackupCard"></div></section><footer class="settings-save-bar"><span>Parish settings<small>Profile and giving preferences save automatically.</small></span><div class="btn-row"><button class="btn btn-ghost" onclick="loadDashboard()">Discard changes</button><button class="btn btn-ghost" onclick="logoutParish()">Log out</button></div></footer>`;
   selectParishSettings(parishSettingsSection);
-  window.ParishBackup?.mount({
-    element: document.getElementById('parishBackupCard'),
-    parishId: p.parishId,
-    headers: authHeaders,
-  });
   syncParishHouseholdPricing(
     'subscriptionTierUpgrade',
     'subscriptionHouseholdBandUpgrade',
@@ -2120,5 +2142,4 @@ function payload(includePassword = true) {
 const params = new URLSearchParams(window.location.search);
 const parishIdField = document.getElementById('parishId');
 if (params.get('parish') && parishIdField) parishIdField.value = params.get('parish');
-window.ParishFeatureRegistry?.get('giving')?.init();
 if (!initParishAccessInvitationPage()) initParishPasswordResetPage();

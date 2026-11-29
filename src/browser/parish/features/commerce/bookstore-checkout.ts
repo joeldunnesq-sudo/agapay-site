@@ -17,7 +17,9 @@ async function renderBookstoreGuestCheckout() {
   const target = document.getElementById('bookstoreGuestCheckoutQr');
   if (input) input.value = url;
   if (link) link.href = url || '#';
-  if (!target || !url || typeof qrcode === 'undefined') return;
+  if (!target || !url) return;
+  const qrcode = await window.AgapayMfa?.loadQrEncoder().catch(() => null);
+  if (!qrcode || !target.isConnected || url !== bookstoreGuestCheckoutUrl()) return;
   const qr = qrcode(0, 'H');
   qr.addData(url);
   qr.make();
@@ -28,7 +30,7 @@ async function renderBookstoreGuestCheckout() {
   bookstoreGuestCheckoutQrSvg = brandQrSvg(rawSvg, '');
   target.innerHTML = bookstoreGuestCheckoutQrSvg;
   const logoHref = await markDataUri();
-  if (logoHref) {
+  if (logoHref && url === bookstoreGuestCheckoutUrl()) {
     bookstoreGuestCheckoutQrSvg = brandQrSvg(rawSvg, logoHref);
     if (target.isConnected) target.innerHTML = bookstoreGuestCheckoutQrSvg;
   }

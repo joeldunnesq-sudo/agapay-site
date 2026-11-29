@@ -62,12 +62,15 @@ for (const file of featureFiles) {
 const registryIndex = dashboard.indexOf('/parish/feature-registry.js');
 const appIndex = dashboard.indexOf('/parish/app.js');
 assert.ok(registryIndex >= 0 && appIndex > registryIndex, 'feature registry must load before app.js');
+const tabTemplates = [...dashboard.matchAll(/<template data-parish-tab-styles="[^"]+">([\s\S]*?)<\/template>/g)];
 for (const file of featureFiles) {
   const featureIndex = dashboard.indexOf(`/parish/features/${file}`);
   assert.equal(dashboard.split(`/parish/features/${file}?`).length - 1, 1, `${file} must load exactly once`);
   assert.ok(
-    featureIndex > registryIndex && featureIndex < appIndex,
-    `${file} must load between the registry and app.js`
+    featureIndex < appIndex &&
+      (featureIndex > registryIndex ||
+        tabTemplates.some(([, assets]) => assets.includes('/parish/features/' + file + '?'))),
+    `${file} must follow the registry or be inside an inert tab template`
   );
   if (file.includes('/')) {
     const entryIndex = dashboard.indexOf(`/parish/features/${file.split('/')[0]}.js`);

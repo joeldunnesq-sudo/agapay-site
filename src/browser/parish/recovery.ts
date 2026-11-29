@@ -1,25 +1,5 @@
 (function () {
   'use strict';
-  const stylesheet = document.createElement('link');
-  stylesheet.rel = 'stylesheet';
-  stylesheet.href = '/parish/recovery.css?v=20260924recovery1';
-  document.head.append(stylesheet);
-  function mountToolbar() {
-    const toolbar = document.querySelector<HTMLElement>('.acct-suite-header-meta');
-    if (!toolbar || toolbar.querySelector<HTMLElement>('[data-recovery-toolbar]')) return;
-    {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'acct-refresh';
-      button.textContent = 'Backup & restore';
-      button.dataset.recoveryToolbar = 'true';
-      button.onclick = () =>
-        window.ParishRecovery!.openAccounting({ parishId: currentParish!.parishId, headers: authHeaders });
-      toolbar.prepend(button);
-    }
-  }
-  new MutationObserver(mountToolbar).observe(document.body, { childList: true, subtree: true });
-  mountToolbar();
   const mounts = new WeakMap<HTMLElement, () => void>();
   const labels = { parish: 'parish', accounting: 'accounting' };
   const date = (value: string) =>

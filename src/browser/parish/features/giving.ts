@@ -2,7 +2,7 @@
 
 /* global activeTab, currentParish, allGifts, loadGivingHistory, renderGiversPanel,
   renderGivingOptionsEditor, loadSettlementProfilesPanel, loadReconciliation, statusLabel,
-  loadGivingSummary, loadGivingOverviewInsights, loadWeeklyFunds, loadOutsideGiving, loadRecurringHealth, renderQrCode, loadCommemorations, initReconciliationMonths */
+  loadGivingSummary, loadGivingOverviewInsights, loadWeeklyFunds, loadOutsideGiving, loadRecurringHealth, renderQrCode, loadCommemorations */
 
 // Giving owns its tab workflows and delayed dashboard refresh work.
 // Authentication, settings saves, and shared catalog state remain in core.
@@ -60,7 +60,6 @@ function refreshGivingDashboard() {
 window.ParishFeatureRegistry.register('giving', {
   load: loadGivingTab,
   refresh: refreshGivingDashboard,
-  init: initReconciliationMonths,
   renderOverview: renderGivingOverviewStatus,
   renderOptions: renderGivingOptionsEditor,
 });

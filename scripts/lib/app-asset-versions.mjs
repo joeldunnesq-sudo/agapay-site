@@ -19,6 +19,7 @@ export const pageAssets = Object.freeze([
   '/parish/settings.css',
   '/parish/workspace-section-menus.css',
   '/parish/portability.css',
+  '/parish/recovery.css',
   '/parish/stewardship-sections.js',
   '/parish/directory.css',
   '/parish/koinonia.css',

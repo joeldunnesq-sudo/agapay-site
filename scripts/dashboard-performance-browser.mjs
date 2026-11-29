@@ -111,7 +111,7 @@ const profiles = [
 ];
 const measure = process.argv.includes('--measure');
 const sampleCount = measure ? 3 : 1;
-const startupBudget = { requests: 57, jsCssGzipBytes: 280_000, warmJsCssTransferBytes: 5_000 };
+const startupBudget = { requests: 57, jsCssGzipBytes: 280_000, warmJsCssTransferBytes: 5_000, imageBytes: 48_000 };
 const median = (values) => [...values].sort((left, right) => left - right)[Math.floor(values.length / 2)];
 const summarize = (rows) =>
   Object.fromEntries(Object.keys(rows[0]).map((key) => [key, median(rows.map((row) => row[key]))]));
@@ -160,19 +160,22 @@ try {
         async function openDashboard() {
           await page.goto(origin + '/parish/dashboard', { waitUntil: 'domcontentloaded' });
           await page.locator('body.dashboard-ready').waitFor();
+          await page.waitForLoadState('load');
           return page.evaluate(() => {
             const ready = performance.getEntriesByName('dashboard-ready')[0].startTime;
-            const assets = performance
-              .getEntriesByType('resource')
-              .filter(
-                (resource) =>
-                  resource.responseEnd <= ready &&
-                  resource.name.startsWith(location.origin + '/') &&
-                  /\.(js|css)(\?|$)/.test(resource.name)
-              );
+            const resources = performance.getEntriesByType('resource');
+            const assets = resources.filter(
+              (resource) =>
+                resource.responseEnd <= ready &&
+                resource.name.startsWith(location.origin + '/') &&
+                /\.(js|css)(\?|$)/.test(resource.name)
+            );
             return {
               readyMs: Math.round(ready),
               requests: assets.length,
+              imageBytes: resources
+                .filter((resource) => resource.initiatorType === 'img' && resource.startTime < ready)
+                .reduce((bytes, resource) => bytes + resource.encodedBodySize, 0),
               jsCssGzipBytes: assets.reduce((bytes, resource) => bytes + resource.encodedBodySize, 0),
               jsCssTransferBytes: assets.reduce((bytes, resource) => bytes + resource.transferSize, 0),
             };
@@ -205,6 +208,10 @@ try {
   console.log(JSON.stringify(results, null, 2));
   if (!measure) {
     for (const [profile, { cold, warm }] of Object.entries(results)) {
+      assert.ok(
+        cold.imageBytes > 0 && cold.imageBytes <= startupBudget.imageBytes,
+        profile + ' startup image bytes outside the budget'
+      );
       assert.ok(cold.requests <= startupBudget.requests, profile + ' startup asset count exceeded the budget');
       assert.ok(cold.jsCssGzipBytes <= startupBudget.jsCssGzipBytes, profile + ' initial JS/CSS exceeded the budget');
       assert.ok(
