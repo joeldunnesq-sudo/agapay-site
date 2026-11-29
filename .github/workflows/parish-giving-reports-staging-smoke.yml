@@ -12,7 +12,7 @@ jobs:
     environment: accounting-release-gates
     timeout-minutes: 10
     env:
-      EXPECTED_BUILD: fee96d612383cf26563b41381e5532da8c29e05a
+      EXPECTED_BUILD: 62ffd7131ec9a36db0cfecdf8969ef43f4fc70ba
     steps:
       - uses: actions/checkout@v7
         with:
