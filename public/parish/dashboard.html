@@ -414,7 +414,6 @@
           <p>Enter your parish ID and password, then load the dashboard to see your giving overview.</p>
         </div>
       </div>
-      <!-- Monthly reconciliation: included with every giving plan. -->
       <div class="tab-panel" id="tab-reconcile">
         <div id="reconcileWorkspace" aria-busy="false">
           <header class="sw-suite-hero fr-hero">
@@ -1051,7 +1050,7 @@ Generate Monthly Financial Report
 </div>
 <p class="sw-tool-card-desc">Agenda, clergy reports, treasurer notes, nominees, resolutions, and a print-ready PDF packet.</p>
 <div class="sw-tool-card-body" id="parishPlusMeetingsPane"><p class="sw-tool-loading">Loading…</p></div>
-</div>        <!-- Packet editor — full-width card, hidden until opened -->
+</div>
 <section class="section-card sw-suite-editor-card" id="stewardshipEditorCard" hidden>
 <div class="section-header">
 <div class="section-title">
@@ -1895,7 +1894,9 @@ Generate Monthly Financial Report
 <script src="/parish/backup.js?v=13e38cd89fa1572e"></script>
 <script src="/parish/feature-registry.js?v=1ad4ee7525e7653a"></script>
 <script src="/parish/features/staff-access.js?v=0464a9452ef9b876"></script>
-<script src="/parish/features/directory.js?v=59769bbfe0a1ca55"></script>
+<template data-parish-tab-styles="directory">
+<script src="/parish/features/directory.js?v=c341cd510002c14d"></script>
+</template>
 <script src="/parish/features/library.js?v=31728404e32e9131"></script>
 <template data-parish-tab-styles="sacraments">
 <script src="/parish/features/sacraments/pastoral-followup.js?v=1d6bd0e1345d3d18"></script>
@@ -1943,8 +1944,10 @@ Generate Monthly Financial Report
 <script src="/parish/features/this-week.js?v=7c7fe4e349ed30eb"></script>
 </template>
 <script src="/parish/features/onboarding.js?v=ba6dba826e1649c0"></script>
+<template data-parish-tab-styles="campaigns">
 <script src="/parish/features/campaigns/website-embed.js?v=0c8bcf3af3b84659"></script>
 <script src="/parish/features/campaigns.js?v=c3c1cf2e54ddd9c3"></script>
+</template>
 <script src="/parish/features/stewardship/fees.js?v=058dac8424764f45"></script>
 <script src="/parish/features/stewardship/nudges.js?v=9ec3fd68bbca5eef"></script>
 <template data-parish-tab-styles="stewardship">
@@ -1978,7 +1981,7 @@ Generate Monthly Financial Report
 <script src="/parish/dashboard-runtime.js?v=dda9aeb35445b993"></script>
 <script src="/parish/app-subscriptions-and-settlement.js?v=7f672ba8b58a6527"></script>
 <script src="/parish/settings-autosave.js?v=d92237959d86033f"></script>
-<script src="/parish/overview-tasks.js?v=02e91828674ffbc9"></script>
+<script src="/parish/overview-tasks.js?v=0516dcd5a00d5471"></script>
 <script src="/parish/app.js?v=ff4cd3c912241034"></script>
 <script src="/parish/givers-sections.js?v=f95de08b78577ff5"></script>
 </body>

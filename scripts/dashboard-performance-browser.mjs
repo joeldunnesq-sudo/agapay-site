@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
@@ -7,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright';
 import { parish } from './lib/parish-browser-fixture.mjs';
+import { serveParishStaticAsset } from '../src/lib/parish-static-assets.js';
 
 const publicRoot = fileURLToPath(new URL('../public/', import.meta.url));
 const assetCache = new Map();
@@ -57,7 +59,8 @@ const latency = new Map([
 // Serve the real deployable assets. This fixture keeps backend latency and test data repeatable.
 const server = createServer(async (request, response) => {
   try {
-    const { pathname, searchParams } = new URL(request.url, 'http://localhost');
+    const url = new URL(request.url, 'http://localhost');
+    const { pathname } = url;
     if (pathname.startsWith('/api/')) {
       await delay(latency.get(pathname) || 0);
       response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -75,15 +78,26 @@ const server = createServer(async (request, response) => {
         headers: {
           'Content-Type': mediaTypes[extension] || 'application/octet-stream',
           'Content-Length': body.length,
+          ETag: '"' + createHash('sha256').update(body).digest('hex') + '"',
           ...(compressed ? { 'Content-Encoding': 'gzip' } : {}),
         },
       });
     }
     const { body, headers } = assetCache.get(asset);
-    response.writeHead(200, {
+    const outgoing = {
       ...headers,
-      'Cache-Control': searchParams.has('v') ? 'public, max-age=31536000, immutable' : 'no-cache',
-    });
+      'Cache-Control': pathname.startsWith('/parish/') ? 'no-store' : 'public, max-age=0, must-revalidate',
+    };
+    const parishAsset = await serveParishStaticAsset(
+      new Request(url, { method: request.method, headers: request.headers }),
+      url,
+      { fetch: async () => new Response(null, { headers: outgoing }) }
+    );
+    if (parishAsset) outgoing['Cache-Control'] = parishAsset.headers.get('Cache-Control');
+    if (outgoing['Cache-Control'] !== 'no-store' && request.headers['if-none-match'] === headers.ETag) {
+      return response.writeHead(304, { ETag: headers.ETag, 'Cache-Control': outgoing['Cache-Control'] }).end();
+    }
+    response.writeHead(200, outgoing);
     response.end(body);
   } catch (error) {
     if (error.code !== 'ENOENT') console.error(error.message);
@@ -97,7 +111,7 @@ const profiles = [
 ];
 const measure = process.argv.includes('--measure');
 const sampleCount = measure ? 3 : 1;
-const startupBudget = { requests: 70, jsCssGzipBytes: 350_000, warmJsCssTransferBytes: 10_000 };
+const startupBudget = { requests: 57, jsCssGzipBytes: 280_000, warmJsCssTransferBytes: 5_000 };
 const median = (values) => [...values].sort((left, right) => left - right)[Math.floor(values.length / 2)];
 const summarize = (rows) =>
   Object.fromEntries(Object.keys(rows[0]).map((key) => [key, median(rows.map((row) => row[key]))]));
