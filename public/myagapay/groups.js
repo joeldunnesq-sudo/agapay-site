@@ -10,7 +10,9 @@ let ministryGroupsState = {
   signupTemplates: [],
   activeSignup: null,
 };
-let initialGroupId = new URLSearchParams(window.location.search).get('group') || '';
+const requestedGroupParams = new URLSearchParams(window.location.search);
+let initialGroupId = requestedGroupParams.get('group') || '';
+let initialGroupSignup = requestedGroupParams.get('signup') || '';
 let groupMediaRecorder = null;
 let groupRecordingStream = null;
 let groupRecordingStartedAt = 0;
@@ -493,17 +495,25 @@ function ministryCommerceQrUrl(parishId, variantId) {
 async function loadGroupSignupManager() {
   const target = document.getElementById('groupSignupsWorkspace');
   if (!target) return;
+  const ministryId = ministryGroupsState.activeGroupId;
   try {
     const [data, templateData] = await Promise.all([
       groupsFetch('/api/donor/koinonia/signups'),
-      groupsFetch(`/api/donor/koinonia/signups/templates/${encodeURIComponent(ministryGroupsState.activeGroupId)}`),
+      groupsFetch(`/api/donor/koinonia/signups/templates/${encodeURIComponent(ministryId)}`),
     ]);
-    if (!data) return;
+    if (!data || ministryGroupsState.activeGroupId !== ministryId) return;
     ministryGroupsState.signupSheets = (data.sheets || []).filter(
-      ({ ministryId }) => ministryId === ministryGroupsState.activeGroupId
+      ({ ministryId: ministryId2 }) => ministryId2 === ministryGroupsState.activeGroupId
     );
     ministryGroupsState.signupTemplates = templateData?.templates || [];
     renderGroupSignupManager();
+    if (initialGroupSignup) {
+      const sheetId = initialGroupSignup;
+      initialGroupSignup = '';
+      if (ministryGroupsState.signupSheets.some((sheet) => sheet.id === sheetId && sheet.canManage)) {
+        await openGroupSignup(sheetId);
+      } else groupStatus('This signup is unavailable in the selected ministry.');
+    }
   } catch (error) {
     target.innerHTML = `<div class="group-signups-empty"><strong>Unable to load signups</strong><p>${groupsEscape(error.message)}</p></div>`;
   }
@@ -697,6 +707,7 @@ function setGroupThreadMode(open) {
 }
 function syncGroupThreadUrl(groupId = '') {
   const url = new URL(window.location.href);
+  if (url.searchParams.get('group') !== groupId) url.searchParams.delete('signup');
   if (groupId) url.searchParams.set('group', groupId);
   else url.searchParams.delete('group');
   window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
@@ -928,7 +939,11 @@ async function loadGroups() {
     if (initialGroupId && ministryGroupsState.groups.some(({ id }) => id === initialGroupId)) {
       const requestedGroupId = initialGroupId;
       initialGroupId = '';
-      await openMinistryGroup(requestedGroupId);
+      await openMinistryGroup(requestedGroupId, Boolean(initialGroupSignup));
+    } else if (initialGroupSignup) {
+      initialGroupId = '';
+      initialGroupSignup = '';
+      groupStatus('Sign in with an account assigned to this ministry to manage its signup.');
     }
     if (
       ministryGroupsState.activeGroupId &&
@@ -945,7 +960,7 @@ async function loadGroups() {
     status.textContent = error.message || 'Unable to load your groups.';
   }
 }
-async function openMinistryGroup(groupId) {
+async function openMinistryGroup(groupId, openSignup = false) {
   const status = document.getElementById('groupsStatus');
   try {
     const data = await groupsFetch(`/api/donor/groups/${encodeURIComponent(groupId)}/messages`);
@@ -959,6 +974,7 @@ async function openMinistryGroup(groupId) {
     releaseGroupAttachmentUrls();
     ministryGroupsState.activeGroupId = groupId;
     ministryGroupsState.messages = data.messages || [];
+    if (openSignup) ministryGroupsState.activeTab = 'signups';
     setGroupThreadMode(true);
     syncGroupThreadUrl(groupId);
     renderGroupsList();

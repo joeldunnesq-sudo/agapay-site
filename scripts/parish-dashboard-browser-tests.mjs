@@ -286,12 +286,94 @@ try {
     async ({ page, open }) => {
       await open();
       await ready(page);
+      assert.ok(await page.locator('#tab-giving').isVisible());
+      assert.ok(await page.locator('#nav-home').isHidden());
       await page.locator('#sidebarPlanTools').click();
       await page.locator('#nav-communications').click();
       await page.locator('#communicationsPaywall').waitFor({ state: 'visible' });
       assert.equal(await page.getByRole('button', { name: 'This Week', exact: true }).count(), 0);
     }
   );
+
+  for (const width of [1440, 390]) {
+    let videoRequests = 0;
+    let announcementRequests = 0;
+    await scenario(
+      `staff home opens the permitted week and Parish Life retries only its failed feed at ${width}px`,
+      () => ({
+        parish: {
+          ...parish,
+          subscriptionTier: 'giving',
+          subscriptionTierLabel: 'Give +',
+          givingStatus: 'active',
+          onboarding: { enabled: true, state: 'LIVE', blockers: [] },
+          parishLifeAvailable: true,
+          communicationsEnabled: true,
+          entitlements: { modules: { communications: { included: true } } },
+        },
+      }),
+      async ({ page, open }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await open();
+        await ready(page);
+        await page.getByRole('heading', { name: 'Parish Home', exact: true }).waitFor();
+        await page.locator('#parishHomeWeekPreview').getByText('Divine Liturgy').waitFor();
+        await page.getByRole('button', { name: /Prayer requests to review/ }).waitFor();
+        assert.equal(await page.locator('#parishHomeWeek').isVisible(), true);
+        assert.equal(await page.locator('#parishHomeTasks details').getAttribute('open'), '');
+        if (width === 390) {
+          assert.ok(await page.locator('[data-section-shortcut="home"]').isVisible());
+          assert.ok(await page.locator('[data-section-shortcut="reconcile"]').isHidden());
+        }
+        await page.getByRole('button', { name: 'Open This Week', exact: true }).click();
+        await page.locator('#parishWeekPanel').getByText('Divine Liturgy').waitFor();
+        await page
+          .getByRole('navigation', { name: 'Parish Life workspace' })
+          .getByRole('button', { name: 'Overview', exact: true })
+          .click();
+        const announcement = page.locator('#koinoniaRecentContent').getByText('Coffee hour reminder', { exact: true });
+        await announcement.waitFor();
+        const retry = page.getByRole('button', { name: 'Retry video', exact: true });
+        await retry.click();
+        await retry.waitFor({ state: 'hidden' });
+        assert.equal(videoRequests, 2);
+        assert.equal(announcementRequests, 1);
+        assert.ok(await announcement.isVisible());
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      },
+      {
+        '/communications': () => {
+          announcementRequests++;
+          return { body: { announcements: [{ id: 'reminder', title: 'Coffee hour reminder', status: 'published' }] } };
+        },
+        '/communications/teaching': { body: { posts: [] } },
+        '/communications/video': () =>
+          ++videoRequests === 1 ? { status: 503, body: { error: 'Unavailable' } } : { body: { videos: [] } },
+        '/communications/blog': { body: {} },
+        '/prayer-requests': { body: { awaitingReview: 2 } },
+        '/this-week': {
+          body: {
+            today: '2026-11-27',
+            weekStart: '2026-11-23',
+            weekEnd: '2026-11-29',
+            timeZone: 'America/Chicago',
+            calendarState: 'connected',
+            signupsEnabled: false,
+            serving: [],
+            events: [
+              {
+                id: 'liturgy',
+                title: 'Divine Liturgy',
+                kind: 'calendar',
+                day: '2026-11-29',
+                startsAt: '2026-11-29T15:00:00Z',
+              },
+            ],
+          },
+        },
+      }
+    );
+  }
 
   await scenario(
     'parish week dashboard filters dates and navigates weeks on desktop and mobile',
@@ -322,9 +404,17 @@ try {
         await serving.getByRole('link', { name: 'Signup' }).getAttribute('href'),
         '/myagapay/signups?sheet=liturgy'
       );
+      assert.equal(
+        await serving.getByRole('link', { name: 'Manage signup' }).getAttribute('href'),
+        '/myagapay/groups?group=readers&signup=liturgy'
+      );
       await page.getByRole('button', { name: /Sunday, November 29/ }).click();
       assert.equal(await agenda.getByText('Choir rehearsal').count(), 0);
       assert.equal(await agenda.getByRole('heading', { name: 'Sunday agenda' }).isVisible(), true);
+      await page.reload();
+      await ready(page);
+      await agenda.getByRole('heading', { name: 'Sunday agenda' }).waitFor();
+      assert.match(page.url(), /day=2026-11-29/);
       await page.getByRole('button', { name: 'Full week' }).click();
       assert.equal(await agenda.getByText('Choir rehearsal').isVisible(), true);
       const previous = page.getByRole('button', { name: 'Previous week' });
@@ -347,6 +437,9 @@ try {
       assert.equal(await weekTab.getAttribute('aria-pressed'), 'true');
       assert.equal(await page.locator('.topbar').isVisible(), false);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+      const coverageBox = await serving.boundingBox();
+      const agendaBox = await agenda.boundingBox();
+      assert.ok(coverageBox && agendaBox && coverageBox.y < agendaBox.y, 'Coverage precedes the agenda on mobile');
       const bounds = await page.locator('#parishWeekPanel').boundingBox();
       assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 390);
     },
@@ -365,7 +458,7 @@ try {
           calendarState: 'connected',
           signupsEnabled: true,
         };
-        if (week) {
+        if (week && week !== '2026-11-23') {
           assert.equal(week, '2026-11-16');
           return { body: { ...body, weekStart: week, weekEnd: '2026-11-22', events: [], serving: [] } };
         }
@@ -405,6 +498,7 @@ try {
                 open: 1,
                 coverage: 1,
                 href: '/myagapay/signups?sheet=liturgy',
+                manageHref: '/myagapay/groups?group=readers&signup=liturgy',
               },
             ],
           },

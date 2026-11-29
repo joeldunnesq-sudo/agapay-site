@@ -264,12 +264,28 @@
 .parish-week-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.8fr) minmax(260px, 1fr);
+  grid-template-areas: "agenda serving";
   align-items: start;
   gap: 18px;
 }
 
 .parish-week-grid--agenda-only {
   grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "agenda";
+}
+
+.parish-week-agenda {
+  grid-area: agenda;
+}
+
+.parish-week-serving {
+  grid-area: serving;
+}
+
+.parish-week-serving-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .parish-week-agenda > header,
@@ -488,6 +504,15 @@
 @container (max-width: 660px) {
   .parish-week-grid {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "agenda" "serving";
+  }
+
+  .parish-week-grid--agenda-only {
+    grid-template-areas: "agenda";
+  }
+
+  .parish-week-grid--needs-attention {
+    grid-template-areas: "serving" "agenda";
   }
 }
 
@@ -501,17 +526,16 @@
   }
 
   #tab-communications:has(.ministries-hub:not([hidden])) .koinonia-studio-nav {
-    display: flex;
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     min-width: 0;
     max-width: 100%;
-    overflow-x: auto;
     margin-bottom: 18px;
   }
 
   #tab-communications:has(.ministries-hub:not([hidden])) .koinonia-studio-nav button {
     min-height: 42px;
-    white-space: nowrap;
+    white-space: normal;
   }
 
   .parish-week-navigation {

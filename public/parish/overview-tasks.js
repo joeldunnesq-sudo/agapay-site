@@ -1,6 +1,6 @@
 'use strict';
 
-/* global currentParish, moduleIncluded, authHeaders, isOverdue, escapeAttr, escapeHtml, setSacramentsDashboardTab, switchTab, activeTab, setParishPrayerFilter, setKoinoniaStudioView, setBookstoreOrderAttention, accountingReconciliationView:writable, openAccountingHomeTask, accountingOverviewBillFilter:writable, accountingPayablesView:writable */
+/* global currentParish, moduleIncluded, authHeaders, isOverdue, escapeAttr, escapeHtml, setSacramentsDashboardTab, switchTab, activeTab, setParishPrayerFilter, setKoinoniaStudioView, setBookstoreOrderAttention, accountingReconciliationView:writable, openAccountingHomeTask, accountingOverviewBillFilter:writable, accountingPayablesView:writable, isStarterTier */
 /* exported directoryAdminApi */
 
 function directoryAdminApi(path = '') {
@@ -11,6 +11,60 @@ function directoryAdminApi(path = '') {
 // Each summary uses the destination feature's existing access checks.
 let parishOverviewTasksRequest = 0;
 const parishTaskSnapshots = new Map();
+let parishAttentionLoaded = false;
+
+function syncParishStaffHome() {
+  const parish = currentParish;
+  const onboarding = parish?.onboarding;
+  const available = Boolean(
+    parish &&
+      !isStarterTier() &&
+      (onboarding?.state === 'LIVE' || (!onboarding?.enabled && parish.givingStatus === 'active')) &&
+      ['directory', 'sacraments', 'communications', 'accounting'].some((module) => moduleIncluded(module))
+  );
+  const nav = document.getElementById('nav-home');
+  if (nav) nav.hidden = !available;
+  document.querySelectorAll('[data-section-shortcut="home"], [data-nav-tab="home"]').forEach((item) => {
+    item.hidden = !available;
+  });
+  document.querySelector('.parish-mobile-bar')?.classList.toggle('has-staff-home', available);
+  return available;
+}
+
+function openParishMinistriesWeek() {
+  if (!currentParish?.parishLifeAvailable || !moduleIncluded('communications')) return;
+  const url = new URL(window.location.href);
+  url.searchParams.set('tab', 'communications');
+  url.searchParams.set('view', 'ministries');
+  url.searchParams.set('ministry', 'this-week');
+  url.searchParams.delete('week');
+  url.searchParams.delete('day');
+  window.history.pushState(null, '', url);
+  return switchTab('communications');
+}
+
+function refreshParishStaffHome() {
+  if (!syncParishStaffHome()) return;
+  const name = document.getElementById('parishHomeName');
+  if (name) name.textContent = currentParish.parishName || '';
+  refreshParishAttention();
+  const week = document.getElementById('parishHomeWeek');
+  if (!week) return;
+  week.hidden = !currentParish.parishLifeAvailable || !moduleIncluded('communications');
+  if (!week.hidden) {
+    const registry = window.ParishFeatureRegistry;
+    const parishId = currentParish.parishId;
+    registry
+      ?.loadAssets('parish-week-assets')
+      .then(() => {
+        if (currentParish?.parishId === parishId && activeTab === 'home') return registry.get('this-week')?.preview();
+      })
+      .catch(() => {
+        if (currentParish?.parishId !== parishId || activeTab !== 'home') return;
+        document.getElementById('parishHomeWeekPreview').textContent = 'The parish week is unavailable. Try again in This Week.';
+      });
+  }
+}
 
 function syncParishAttentionBanner() {
   const banner = document.getElementById('parishAttentionBanner');
@@ -36,6 +90,11 @@ function syncParishAttentionBanner() {
   const recovery = document.getElementById('parishAttentionRecovery');
   if (recovery) recovery.hidden = !stale;
   banner.hidden = !total && !stale;
+  const homeStatus = document.getElementById('parishHomeTaskStatus');
+  if (homeStatus) {
+    homeStatus.hidden = !banner.hidden;
+    homeStatus.textContent = parishAttentionLoaded ? 'No tasks need attention right now.' : 'Checking for tasks…';
+  }
 }
 
 async function refreshParishOverviewTasks() {
@@ -202,8 +261,22 @@ function refreshParishAttention() {
         </details>`
     );
   }
-  void refreshDirectoryReviewReminder();
-  void refreshParishOverviewTasks();
+  const banner = document.getElementById('parishAttentionBanner');
+  const mount = document.getElementById('parishHomeTasks');
+  const giving = document.getElementById('pdxHero');
+  if (banner && activeTab === 'home' && mount && banner.parentElement !== mount) {
+    mount.append(banner);
+    banner.open = true;
+  } else if (banner && activeTab === 'giving' && giving && banner.parentElement === mount) {
+    giving.before(banner);
+    banner.open = false;
+  }
+  const parishId = currentParish?.parishId;
+  void Promise.all([refreshDirectoryReviewReminder(), refreshParishOverviewTasks()]).then(() => {
+    if (currentParish?.parishId !== parishId) return;
+    parishAttentionLoaded = true;
+    syncParishAttentionBanner();
+  });
 }
 
 let directoryReminderRequest = 0;

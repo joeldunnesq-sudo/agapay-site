@@ -28,9 +28,9 @@ try {
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=Lora:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/parish/style.css?v=d1bd3ea6f42723f6" />
 <template data-parish-tab-styles="communications"><link rel="stylesheet" href="/parish/koinonia.css?v=12acbee43de500d0" /></template>
-  <link rel="stylesheet" href="/parish/redesign.css?v=3aead230a7033249" />
+  <link rel="stylesheet" href="/parish/redesign.css?v=b02ad8d5f4d1dd90" />
 <template data-parish-tab-styles="directory"><link rel="stylesheet" href="/parish/directory.css?v=d8c1c0c5a53aa9ad" /></template>
-  <template data-parish-tab-styles="communications"><link rel="stylesheet" href="/parish/this-week.css?v=4a93ce2f34e72562" /></template>
+  <template data-parish-tab-styles="communications"><link rel="stylesheet" href="/parish/this-week.css?v=a5400aa924a342e0" /></template>
   <template data-parish-tab-styles="library"><link rel="stylesheet" href="/parish/library.css?v=ce5ede486631d64c" />
     <script src="/parish/library.js?v=99cddac19e36c8d8"></script>
   </template>
@@ -95,6 +95,10 @@ try {
         <span class="sidebar-status-chip" id="sidebarStatusChip">active</span>
       </div>
       <nav class="sidebar-nav" aria-label="Parish dashboard sections">
+        <button type="button" class="sidebar-nav-item" id="nav-home" onclick="switchTab('home')" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></svg>
+          Parish Home
+        </button>
         <div class="sidebar-nav-tier-group" id="nav-tier-give" aria-label="Give tools">
           <span class="sidebar-nav-tier-label">Give</span>
         <button type="button" class="sidebar-nav-item active" onclick="switchTab('giving')" id="nav-giving" aria-current="page">
@@ -213,6 +217,27 @@ try {
     </div>
     <div id="dashboardPasswordNotice" hidden></div>
     <div class="detail-wrap">
+      <div class="tab-panel" id="tab-home">
+        <div class="parish-staff-home">
+          <header class="parish-staff-home-header">
+            <h1>Parish Home</h1>
+            <p id="parishHomeName"></p>
+          </header>
+          <div class="parish-staff-home-grid">
+            <section class="parish-staff-card" aria-label="Parish tasks">
+              <div id="parishHomeTasks"></div>
+              <p id="parishHomeTaskStatus" role="status">Checking for tasks…</p>
+            </section>
+            <section class="parish-staff-card" id="parishHomeWeek" aria-labelledby="parishHomeWeekTitle" hidden>
+              <header>
+                <h2 id="parishHomeWeekTitle">Coming up this week</h2>
+                <button class="pdx-link-btn" type="button" onclick="openParishMinistriesWeek()">Open This Week</button>
+              </header>
+              <div id="parishHomeWeekPreview"></div>
+            </section>
+          </div>
+        </div>
+      </div>
       <div class="tab-panel active" id="tab-giving">
         <div id="setupWizardPane"></div>
         <section class="pdx-hero" id="pdxHero">
@@ -1205,6 +1230,7 @@ Generate Monthly Financial Report
           </header>
           <div id="communicationsPaywall" class="communications-paywall" hidden><strong>Parish Life is included with Give + and Parish.</strong><p>Review your plan to use parish scheduling and publishing tools.</p><button class="btn btn-gold" type="button" onclick="switchTab('settings');selectParishSettings('billing')">Review plans</button></div>
           <div id="communicationsDisabledNotice" class="communications-paywall koinonia-studio-notice" hidden><strong>Parish publishing is off.</strong><p>The Parish Life calendar remains available, but parish announcements, audio, video, and connected writing are hidden. Your library is safe until you turn publishing on.</p></div>
+          <div id="parishLifeSourceIssues" class="communications-paywall koinonia-studio-notice" aria-live="polite" hidden></div>
           <div id="communicationsWorkspace" class="communications-workspace-stack">
 <nav class="koinonia-studio-nav" aria-label="Parish Life workspace">
 <button type="button" class="is-active" data-koinonia-view="overview" onclick="setKoinoniaStudioView('overview')"><span aria-hidden="true"><svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" focusable="false"><path d="M3 3h18v18H3zM3 9h18M9 9v12"/></svg></span>Overview</button>
@@ -1809,6 +1835,7 @@ Generate Monthly Financial Report
   </div>
 </div>
 <nav class="parish-mobile-bar" aria-label="Quick parish navigation">
+  <button type="button" data-section-shortcut="home" onclick="switchTab('home')" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></svg>Home</button>
   <button type="button" data-section-shortcut="giving" aria-label="Giving Overview" aria-current="page" onclick="switchTab('giving')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 16v-4m4 4V9m4 7V7"/></svg>Overview</button>
   <button type="button" data-section-shortcut="history" onclick="switchTab('history')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>History</button>
   <button type="button" data-section-shortcut="reconcile" onclick="switchTab('reconcile')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6zM9 8h6m-6 4h6m-6 4h3"/></svg>Reconcile</button>
@@ -1817,6 +1844,9 @@ Generate Monthly Financial Report
 <dialog id="parishSectionsDialog" class="parish-sections-dialog" aria-labelledby="parishSectionsTitle">
   <header><h2 id="parishSectionsTitle">Parish sections</h2><form method="dialog"><button type="submit" class="btn btn-ghost btn-sm">Close</button></form></header>
   <nav class="mobile-tabbar parish-section-list" aria-label="All parish dashboard sections">
+  <button class="mobile-tab-link" type="button" data-nav-tab="home" onclick="switchTab('home')" hidden>
+    <span>Parish Home</span>
+  </button>
   <button class="mobile-tab-link active" type="button" data-nav-tab="giving" onclick="switchTab('giving')">
     <span>Giving</span>
   </button>
@@ -1966,8 +1996,10 @@ Generate Monthly Financial Report
 <script src="/parish/features/koinonia/announcements.js?v=6edf0b7b02889713"></script>
 <script src="/parish/features/koinonia/prayers.js?v=48e96aafe0ed9fd3"></script>
 <script src="/parish/features/koinonia/media.js?v=239eeeeaeea363d1"></script>
-<script src="/parish/features/koinonia.js?v=5f5d31d4dc5ff792"></script>
-<script src="/parish/features/this-week.js?v=7c7fe4e349ed30eb"></script>
+<script src="/parish/features/koinonia.js?v=68c4af03fd92e1eb"></script>
+</template>
+<template id="parish-week-assets" data-parish-tab-styles="communications">
+<script src="/parish/features/this-week.js?v=0b7a9553f68cf872"></script>
 </template>
 <script src="/parish/features/onboarding.js?v=ba6dba826e1649c0"></script>
 <template data-parish-tab-styles="campaigns">
@@ -2001,11 +2033,11 @@ Generate Monthly Financial Report
 <script src="/parish/features/giving/insights.js?v=46975b9e8339c4e0"></script>
 <script src="/parish/features/giving.js?v=e0f048a24d1a2963"></script>
 <script src="/parish/diagnostics.js?v=dac605ace7b48aa8"></script>
-<script src="/parish/dashboard-runtime.js?v=955abff75a93c1e6"></script>
+<script src="/parish/dashboard-runtime.js?v=a590959898c4dcb3"></script>
 <script src="/parish/app-subscriptions-and-settlement.js?v=7f672ba8b58a6527"></script>
 <script src="/parish/settings-autosave.js?v=d92237959d86033f"></script>
-<script src="/parish/overview-tasks.js?v=16d3672330a27978"></script>
-<script src="/parish/app.js?v=cf80bfdcce1c74a6"></script>
+<script src="/parish/overview-tasks.js?v=5b6cbea862dac32a"></script>
+<script src="/parish/app.js?v=62295aa6ffda010b"></script>
 <script src="/parish/givers-sections.js?v=f95de08b78577ff5"></script>
 </body>
 </html>

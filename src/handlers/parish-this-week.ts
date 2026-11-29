@@ -44,6 +44,7 @@ interface MinistryEvent {
 interface ServingSlot {
   id: string;
   sheet_id: string;
+  ministry_id: string;
   ministry_name: string;
   title: string;
   label: string;
@@ -161,7 +162,7 @@ export async function handleParishThisWeek(request: Request, env: Partial<Env>, 
     signupsEnabled
       ? d1All<ServingSlot>(
           env,
-          `SELECT s.id,s.sheet_id,m.display_name AS ministry_name,h.title,h.status AS sheet_status,s.label,s.slot_date,s.needed_count,
+          `SELECT s.id,s.sheet_id,h.ministry_id,m.display_name AS ministry_name,h.title,h.status AS sheet_status,s.label,s.slot_date,s.needed_count,
             (SELECT COUNT(*) FROM koinonia_signup_entries e
               WHERE e.slot_id=s.id AND e.parish_id=s.parish_id AND e.status='confirmed') AS confirmed,
             (SELECT COUNT(*) FROM koinonia_signup_coverage_requests c
@@ -230,6 +231,7 @@ export async function handleParishThisWeek(request: Request, env: Partial<Env>, 
     open: s.sheet_status === 'open' ? Math.max(0, s.needed_count - s.confirmed) : 0,
     coverage: s.coverage,
     href: `/myagapay/signups?sheet=${encodeURIComponent(s.sheet_id)}`,
+    manageHref: `/myagapay/groups?${new URLSearchParams({ group: s.ministry_id, signup: s.sheet_id })}`,
   }));
 
   return json(
