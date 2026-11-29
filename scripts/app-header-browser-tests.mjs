@@ -492,9 +492,11 @@ try {
   await page.waitForURL('**/myagapay/bookstore');
   await page
     .locator('#bookstoreUnavailableNotice')
-    .getByRole('heading', { name: /hasn’t set up Bookstore checkout yet/ })
+    .getByText('Bookstore checkout isn’t enabled for this parish.', { exact: true })
     .waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Scan book barcode' }).isVisible(), false);
+  const bookstoreScanner = page.getByRole('button', { name: 'Scan book barcode' });
+  assert.equal(await bookstoreScanner.isVisible(), true);
+  assert.equal(await bookstoreScanner.isDisabled(), true);
   await fixedTabs.getByRole('link', { name: 'Directory' }).click();
   await page.waitForURL('**/myagapay/directory');
   await page.getByRole('heading', { name: 'Directory is unavailable' }).waitFor();

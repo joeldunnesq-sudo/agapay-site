@@ -87,6 +87,7 @@ interface AppHeaderParish {
   parishName?: string;
   parishPatronalFeastDate?: string;
   patronalFeastDate?: string;
+  patronalFeastChurchDate?: string;
   funds?: ParishGivingOption[];
 }
 interface AppHeaderDonorProfile {

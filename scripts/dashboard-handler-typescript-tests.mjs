@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import { transformSync } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import * as dashboard from '../src/handlers/parish-dashboard-handler.js';
+import { handleDonorBookstoreRequestFeature } from '../src/handlers/donor-bookstore.js';
+import { handleDonorParishCalendar } from '../src/handlers/donor-parish-calendar.js';
 import * as parishFacade from '../src/handlers/parish.js';
 import { issueParishDashboardSession, verifyParishDashboardPassword, parishIdIndexKey } from '../src/lib/core.js';
+import { issueDonorSession } from '../src/lib/donor-sessions.js';
 import { recordParishFeatureRequest } from '../src/lib/parish-feature-requests.js';
 import { memoryRateLimiter } from './lib/memory-rate-limiter.mjs';
 import { directoryImportFixture } from './directory-import-fixture.mjs';
@@ -314,9 +317,30 @@ try {
   }
 
   const interest = await fixture({ subscriptionTier: 'starter' });
+  const shopper = await issueDonorSession(interest.env, {
+    email: 'shopper@example.test',
+    emailVerifiedAt: new Date().toISOString(),
+    defaultParishId: 'a',
+  });
+  const requestBookstore = (parishId, token = shopper.token) =>
+    handleDonorBookstoreRequestFeature(
+      new Request('https://example.test/api/donor/bookstore/request-feature', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'X-AGAPAY-Donor-Email': shopper.donor.email },
+        body: JSON.stringify({ parishId }),
+      }),
+      interest.env
+    );
+  assert.equal((await requestBookstore('a', 'invalid')).status, 401);
+  assert.equal((await requestBookstore('b')).status, 409);
+  assert.equal((await requestBookstore('a')).status, 201);
+  assert.deepEqual(await (await requestBookstore('a')).json(), { ok: true, alreadySent: true });
   for (const featureId of ['ministry-service', 'pledge-tracker', 'giving-plus', 'unknown'])
     await recordParishFeatureRequest(interest.env, { parishId: 'a', featureId, donorEmail: 'person@example.test' });
-  assert.deepEqual((await (await interest.call()).json()).featureRequests.map((item) => item.featureId).sort(), [
+  const requests = (await (await interest.call()).json()).featureRequests;
+  assert.equal(requests.find((item) => item.featureId === 'bookstore')?.count, 1);
+  assert.deepEqual(requests.map((item) => item.featureId).sort(), [
+    'bookstore',
     'giving-plus',
     'ministry-service',
     'pledge-tracker',
@@ -332,10 +356,44 @@ try {
   assert.equal((await dismiss('POST', 'wrong', 'giving-plus')).status, 401);
   assert.equal((await dismiss('POST', interest.session.token, 'unknown')).status, 404);
   assert.equal((await dismiss('POST', interest.session.token, 'giving-plus')).status, 200);
+  assert.equal((await dismiss('POST', interest.session.token, 'bookstore')).status, 200);
   assert.equal(
-    (await (await interest.call()).json()).featureRequests.some((item) => item.featureId === 'giving-plus'),
+    (await (await interest.call()).json()).featureRequests.some((item) =>
+      ['giving-plus', 'bookstore'].includes(item.featureId)
+    ),
     false
   );
+  const calendarUrl = 'https://calendar.example.test/parish.ics';
+  await interest.env.AGAPAY_REGISTRATIONS.put(
+    'REG-A',
+    JSON.stringify({ ...(await interest.saved()), koinoniaCalendarUrl: calendarUrl, timezone: 'UTC' })
+  );
+  const firstDay = new Date().toISOString().slice(0, 7).replace('-', '') + '01';
+  const fixtureFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    assert.equal(url, calendarUrl);
+    return new Response(
+      `BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:${firstDay}T000000Z\nSUMMARY:Monthly Divine Liturgy\nEND:VEVENT\nEND:VCALENDAR`
+    );
+  };
+  try {
+    const calendar = async (query) =>
+      (
+        await handleDonorParishCalendar(
+          new Request('https://example.test/api/donor/parish-calendar' + query, {
+            headers: { authorization: `Bearer ${shopper.token}`, 'X-AGAPAY-Donor-Email': shopper.donor.email },
+          }),
+          interest.env
+        )
+      ).json();
+    assert.deepEqual((await calendar('')).events, []);
+    assert.deepEqual(
+      (await calendar('?view=month')).events.map(({ title }) => title),
+      ['Monthly Divine Liturgy']
+    );
+  } finally {
+    globalThis.fetch = fixtureFetch;
+  }
 
   assert.equal(
     dashboard.givingCatalogChanged(

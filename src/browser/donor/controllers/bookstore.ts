@@ -71,6 +71,7 @@ let bookstoreCatalogQuery = '';
 let bookstoreCatalogCategory = 'all';
 let bookstoreParishes: DonorBookstoreParish[] = [];
 let bookstoreLoadRevision = 0;
+const bookstoreFeatureRequests = new Map<string, 'sending' | 'sent'>();
 let bookstoreSwitchPending = false;
 
 async function loadBookstoreItemFieldsSchema() {
@@ -743,6 +744,8 @@ function renderBookstoreParishContext(parish: DonorBookstoreParish | null = null
   const display = document.getElementById('commemorationParishDisplay') as HTMLElement;
   const parishInput = document.getElementById('bookstoreParishId') as HTMLInputElement;
   if (display) display.textContent = parishName ? [parishName, place].filter(Boolean).join(' · ') : 'Choose a church';
+  const featureRequest = document.getElementById('bookstoreFeatureRequest');
+  if (featureRequest && parishInput?.value !== parishId) featureRequest.hidden = true;
   if (parishInput) parishInput.value = parishId;
   const bookstoreLabel = parishName ? `the ${parishName}` : 'your parish';
   setText(
@@ -832,6 +835,7 @@ async function selectBookstoreParish(parishId: string) {
   }
   closeBookstoreParishMenu();
   bookstoreSwitchPending = true;
+  renderBookstoreFeatureRequest();
   const revision = ++bookstoreLoadRevision;
   setDonorStatus(`Opening ${parish.name || 'the parish'} bookstore…`, 'info');
   try {
@@ -864,6 +868,7 @@ async function selectBookstoreParish(parishId: string) {
     setDonorStatus((err as Error).message || 'That bookstore could not be opened.', 'error');
   } finally {
     bookstoreSwitchPending = false;
+    renderBookstoreFeatureRequest();
   }
 }
 
@@ -936,13 +941,8 @@ async function loadDonorBookstorePage() {
   renderBookstoreParishContext(selectedParish);
 
   if (!parishId) {
-    setBookstoreAvailability(false);
+    setBookstoreAvailability(false, 'Choose a church to see whether its bookstore is available.');
     renderBookstoreProducts([]);
-    const notice = document.getElementById('bookstoreUnavailableNotice');
-    if (notice) {
-      notice.style.display = 'block';
-      notice.innerHTML = '<p class="notice">Choose a church to see whether its bookstore is available.</p>';
-    }
     if (list) list.innerHTML = '';
     return;
   }
@@ -971,41 +971,86 @@ async function loadDonorBookstorePage() {
   }
 }
 
-function setBookstoreAvailability(available: boolean) {
-  document.querySelectorAll<HTMLElement>('#bookstoreForm, .boutique-bag, #bookstoreExploreIcons').forEach((element) => {
-    element.hidden = !available;
-  });
+function setBookstoreAvailability(available: boolean, message = 'Bookstore checkout isn’t enabled for this parish.') {
+  document
+    .querySelectorAll<HTMLElement>('#bookstoreForm, #bookstoreExploreIcons, #bookstoreCheckoutHelp')
+    .forEach((element) => {
+      element.hidden = !available;
+    });
+  document
+    .querySelectorAll<HTMLButtonElement | HTMLInputElement>(
+      '.boutique-bag, .bookstore-app-scan, #bookstoreProductSearch'
+    )
+    .forEach((control) => {
+      control.disabled = !available;
+    });
+  const notice = document.getElementById('bookstoreUnavailableNotice');
+  if (notice) {
+    notice.hidden = available;
+    notice.textContent = available ? '' : message;
+  }
+  const requestButton = document.getElementById('bookstoreFeatureRequest');
+  if (requestButton) requestButton.hidden = available || !bookstoreFeatureRequestParishId();
+  renderBookstoreFeatureRequest();
   const view = document.body.dataset.bookstoreView;
   if (!available && (view === 'orders' || view === 'saved') && typeof setBookstoreView === 'function') {
     setBookstoreView('shop');
   }
 }
 
+function bookstoreFeatureRequestParishId() {
+  return document.querySelector<HTMLInputElement>('#bookstoreParishId')?.value || '';
+}
+
+function renderBookstoreFeatureRequest() {
+  const button = document.querySelector<HTMLButtonElement>('#bookstoreFeatureRequest');
+  if (!button) return;
+  const request = bookstoreFeatureRequests.get(bookstoreFeatureRequestParishId());
+  button.disabled = bookstoreSwitchPending || Boolean(request);
+  button.textContent =
+    request === 'sent' ? 'Request sent' : request === 'sending' ? 'Sending…' : 'Ask parish to enable Bookstore';
+}
+
+async function requestBookstoreFeature() {
+  const parishId = bookstoreFeatureRequestParishId();
+  if (!parishId || bookstoreSwitchPending || bookstoreFeatureRequests.has(parishId)) return;
+  bookstoreFeatureRequests.set(parishId, 'sending');
+  renderBookstoreFeatureRequest();
+  try {
+    const result = await donorApi<{ alreadySent?: boolean; alreadyEnabled?: boolean }>(
+      '/api/donor/bookstore/request-feature',
+      { method: 'POST', body: JSON.stringify({ parishId }) }
+    );
+    bookstoreFeatureRequests.set(parishId, 'sent');
+    if (bookstoreFeatureRequestParishId() !== parishId || bookstoreSwitchPending) return;
+    if (result.alreadyEnabled) {
+      setDonorStatus('Your parish already enabled Bookstore checkout.', 'info');
+      void loadDonorBookstorePage();
+    } else {
+      setDonorStatus(
+        result.alreadySent
+          ? 'Your parish has already received your Bookstore request.'
+          : 'Your parish will see your request in its dashboard.',
+        'success'
+      );
+    }
+  } catch (error) {
+    bookstoreFeatureRequests.delete(parishId);
+    if (bookstoreFeatureRequestParishId() === parishId && !bookstoreSwitchPending) {
+      setDonorStatus((error as Error).message || 'Unable to send your request. Please try again.', 'error');
+    }
+  } finally {
+    renderBookstoreFeatureRequest();
+  }
+}
+
 function renderBookstorePayload(payload: DonorPagePayload = {}) {
   const list = document.getElementById('bookstoreOrderList') as HTMLElement;
-  const unavailableNotice = document.getElementById('bookstoreUnavailableNotice') as HTMLElement;
   const available = payload.available !== false; // default to showing the form while first loading
   setBookstoreAvailability(available);
   bookstoreProducts = Array.isArray(payload.products) ? payload.products : [];
   renderBookstoreProducts(bookstoreProducts);
   renderBookstoreCart();
-  if (unavailableNotice) {
-    unavailableNotice.style.display = available ? 'none' : 'block';
-    unavailableNotice.innerHTML = available
-      ? ''
-      : `
-      <section class="feature-availability-card" aria-labelledby="bookstoreSetupTitle">
-        <div class="feature-availability-art">
-          <img src="/images/myagapay/sinai-pantocrator.webp" alt="Christ Pantocrator icon from Saint Catherine’s Monastery, Sinai" width="335" height="640" />
-        </div>
-        <div class="feature-availability-copy">
-          <h2 id="bookstoreSetupTitle">Your parish hasn’t set up Bookstore checkout yet</h2>
-          <p>Ask your parish office to enable Bookstore checkout so you can pay for items with your phone.</p>
-        </div>
-      </section>
-    `;
-  }
-
   const orders = Array.isArray(payload.orders) ? payload.orders : [];
   if (list) {
     list.innerHTML = orders.length

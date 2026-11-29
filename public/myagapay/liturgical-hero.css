@@ -48,8 +48,8 @@
   :is(.koinonia-landing-page, .koinonia-design-page).donor-mobile-page .refined-liturgical-hero .cal-today-title { font-size: 31px; }
 }
 
-/* Home uses the same artwork, photo crop, and controls as the app preview. */
-.koinonia-landing-page.donor-mobile-page .refined-liturgical-hero {
+/* Home and Calendar share the same artwork, crop, and controls. */
+:is(.koinonia-landing-page, .donor-calendar-page).donor-mobile-page .refined-liturgical-hero {
   border: 0;
   border-radius: 18px;
   background:
@@ -57,13 +57,13 @@
     url('/images/vision/parish-chandelier.jpg') right 43% / 60% auto no-repeat,
     #0e2635;
 }
-.koinonia-landing-page.donor-mobile-page .refined-liturgical-hero .cal-hero-inner { padding:24px clamp(17px,3vw,37px); }
-.koinonia-landing-page.donor-mobile-page .refined-liturgical-hero .cal-today-title { margin-bottom:8px; font-weight:600; }
-.koinonia-landing-page.donor-mobile-page .refined-liturgical-hero #todayChips { margin:12px 0; }
-.koinonia-landing-page.donor-mobile-page .refined-liturgical-hero #todayChips > :is(span,button) { min-height:26px; padding:4px 9px; white-space:normal; }
-.koinonia-landing-page.donor-mobile-page .refined-liturgical-hero .home-hero-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 0; }
-.koinonia-landing-page.donor-mobile-page .refined-liturgical-hero .home-hero-actions .cal-btn { min-height:44px; padding:8px 13px; border-radius:9px; box-shadow:none; }
-.koinonia-landing-page.donor-mobile-page .refined-liturgical-hero .home-hero-actions .home-give-button {
+:is(.koinonia-landing-page, .donor-calendar-page).donor-mobile-page .refined-liturgical-hero .cal-hero-inner { padding:24px clamp(17px,3vw,37px); }
+:is(.koinonia-landing-page, .donor-calendar-page).donor-mobile-page .refined-liturgical-hero .cal-today-title { margin-bottom:8px; font-weight:600; }
+:is(.koinonia-landing-page, .donor-calendar-page).donor-mobile-page .refined-liturgical-hero #todayChips { margin:12px 0; }
+:is(.koinonia-landing-page, .donor-calendar-page).donor-mobile-page .refined-liturgical-hero #todayChips > :is(span,button) { min-height:26px; padding:4px 9px; white-space:normal; }
+:is(.koinonia-landing-page, .donor-calendar-page).donor-mobile-page .refined-liturgical-hero .home-hero-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 0; }
+:is(.koinonia-landing-page, .donor-calendar-page).donor-mobile-page .refined-liturgical-hero .home-hero-actions .cal-btn { min-height:44px; padding:8px 13px; border-radius:9px; box-shadow:none; }
+:is(.koinonia-landing-page, .donor-calendar-page).donor-mobile-page .refined-liturgical-hero .home-hero-actions .home-give-button {
   width:100%;
   min-height:40px;
   justify-content:center;
@@ -77,7 +77,7 @@
   letter-spacing:0;
 }
 .home-give-button svg,.cal-readings-trigger svg { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round; }
-.koinonia-landing-page.donor-mobile-page .refined-liturgical-hero .home-give-button:hover { background:#f8e3b3; }
+:is(.koinonia-landing-page, .donor-calendar-page).donor-mobile-page .refined-liturgical-hero .home-give-button:hover { background:#f8e3b3; }
 .cal-readings-trigger {
   display:inline-flex;
   align-items:center;
@@ -123,7 +123,7 @@
 #todayReadingsBody h3 { color:#806532; font-size:14px; }
 #todayReadingsBody p { margin:5px 0 0; font-size:14px; line-height:1.6; }
 @media (max-width: 580px) {
-  .koinonia-landing-page.donor-mobile-page .refined-liturgical-hero {
+  :is(.koinonia-landing-page, .donor-calendar-page).donor-mobile-page .refined-liturgical-hero {
     background:
       linear-gradient(90deg, #0e2635eb, #0e2635c7 52%, #0e263571),
       linear-gradient(0deg, #0e2635 6%, #0e263583 30%, transparent 70%),
@@ -132,7 +132,7 @@
   }
 }
 
-.koinonia-landing-page.donor-mobile-page .refined-liturgical-hero .cal-date-heading-row {
+:is(.koinonia-landing-page, .donor-calendar-page).donor-mobile-page .refined-liturgical-hero .cal-date-heading-row {
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -140,15 +140,15 @@
   padding:0;
   margin-bottom:12px;
 }
-.koinonia-landing-page.donor-mobile-page .refined-liturgical-hero:has(.cal-date-badge:not([hidden])) :is(.cal-date-heading-row,.cal-today-title) { padding-right:0; }
-.koinonia-landing-page.donor-mobile-page .refined-liturgical-hero .cal-date-badge {
+:is(.koinonia-landing-page, .donor-calendar-page).donor-mobile-page .refined-liturgical-hero:has(.cal-date-badge:not([hidden])) :is(.cal-date-heading-row,.cal-today-title) { padding-right:0; }
+:is(.koinonia-landing-page, .donor-calendar-page).donor-mobile-page .refined-liturgical-hero .cal-date-badge {
   position:static;
   order:2;
   border:1px solid #d3dde2;
   border-radius:10px;
 }
-.koinonia-landing-page.donor-mobile-page .refined-liturgical-hero .cal-date-day { font-size:26px; }
-.koinonia-landing-page.donor-mobile-page .refined-liturgical-hero .cal-date-heading-copy { display:block; }
+:is(.koinonia-landing-page, .donor-calendar-page).donor-mobile-page .refined-liturgical-hero .cal-date-day { font-size:26px; }
+:is(.koinonia-landing-page, .donor-calendar-page).donor-mobile-page .refined-liturgical-hero .cal-date-heading-copy { display:block; }
 .home-hero-kicker {
   margin-bottom:4px;
   color:#f1d39d;
@@ -156,7 +156,9 @@
   letter-spacing:.09em;
   text-transform:uppercase;
 }
-.koinonia-landing-page.donor-mobile-page .refined-liturgical-hero .cal-hero-eyebrow {
+.donor-calendar-page .cal-feast-church-date { display:block; margin-top:4px; color:var(--cal-stone); font:500 11px/1.4 'DM Sans',sans-serif; }
+.donor-calendar-page #parishCalendarShowMonth { margin:0 0 10px; }
+:is(.koinonia-landing-page, .donor-calendar-page).donor-mobile-page .refined-liturgical-hero .cal-hero-eyebrow {
   color:#e5e4db;
   font-size:12px;
   text-transform:none;

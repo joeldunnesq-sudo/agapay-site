@@ -206,6 +206,7 @@ function closeParishSupportTicket() {
 function showParishFeatureRequestPopup(featureRequests: ParishAppFeatureRequest[] = []) {
   const request =
     featureRequests.find((item) => item?.featureId === 'directory') ||
+    featureRequests.find((item) => item?.featureId === 'bookstore') ||
     featureRequests.find((item) => item?.featureId === 'ministry-service') ||
     featureRequests.find((item) => item?.featureId === 'giving-plus') ||
     featureRequests.find((item) => item?.featureId === 'pledge-tracker');
@@ -221,20 +222,30 @@ function showParishFeatureRequestPopup(featureRequests: ParishAppFeatureRequest[
   const status = document.getElementById('parishFeatureRequestStatus');
   const givingPlus = request.featureId === 'giving-plus';
   const ministryService = request.featureId === 'ministry-service';
-  if (request.featureId === 'directory') {
-    if (heading) heading.textContent = 'Parishioners are requesting Parish Life access';
+  const bookstore = request.featureId === 'bookstore';
+  if (request.featureId === 'directory' || bookstore) {
+    const feature = bookstore ? 'Bookstore checkout' : 'the parish Directory';
+    if (heading) {
+      heading.textContent = bookstore
+        ? 'Parishioners are requesting Bookstore checkout'
+        : 'Parishioners are requesting Parish Life access';
+    }
     if (copy)
       copy.textContent =
         count === 1
-          ? 'One parishioner asked you to enable the parish Directory.'
-          : `${count} parishioners asked you to enable the parish Directory.`;
-    if (featureTitle) featureTitle.textContent = 'Parish Directory';
+          ? `One parishioner asked you to enable ${feature}.`
+          : `${count} parishioners asked you to enable ${feature}.`;
+    if (featureTitle) featureTitle.textContent = bookstore ? 'Parish Bookstore' : 'Parish Directory';
     if (featureDescription)
-      featureDescription.textContent =
-        'Turn on Directory in the Parish Directory tab so parishioners can request membership approval.';
+      featureDescription.textContent = bookstore
+        ? 'Open Commerce to set up Bookstore checkout in My AGAPAY.'
+        : 'Turn on Directory in the Parish Directory tab so parishioners can request membership approval.';
     if (action) {
-      action.textContent = 'Open Parish Directory';
-      action.setAttribute('onclick', "dismissParishFeatureRequest('directory')");
+      action.textContent = bookstore ? 'Open Commerce' : 'Open Parish Directory';
+      action.setAttribute(
+        'onclick',
+        bookstore ? "dismissParishFeatureRequest('bookstore')" : "dismissParishFeatureRequest('directory')"
+      );
     }
     if (status) status.textContent = 'Requests are counted privately.';
     if (typeof dialog.showModal === 'function') dialog.showModal();
@@ -276,16 +287,16 @@ function showParishFeatureRequestPopup(featureRequests: ParishAppFeatureRequest[
   else dialog.setAttribute('open', '');
 }
 
-async function dismissParishFeatureRequest(viewStewardship: boolean | 'directory' = false) {
+async function dismissParishFeatureRequest(viewStewardship: boolean | 'directory' | 'bookstore' = false) {
   const request = activeParishFeatureRequest;
   const dialog = document.getElementById('parishFeatureRequestDialog') as HTMLDialogElement | null;
   const status = document.getElementById('parishFeatureRequestStatus');
   if (!request || !currentParish?.parishId) return;
-  if (viewStewardship === 'directory') {
+  if (viewStewardship === 'directory' || viewStewardship === 'bookstore') {
     activeParishFeatureRequest = null;
     if (typeof dialog?.close === 'function') dialog.close();
     else dialog?.removeAttribute('open');
-    switchTab('directory');
+    switchTab(viewStewardship);
     return;
   }
   if (status) status.textContent = 'Saving…';

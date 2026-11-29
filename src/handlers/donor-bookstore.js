@@ -12,9 +12,11 @@ import {
   missingProductionStoreResponse,
   normalizeEmail,
   rateLimit,
+  rateLimitByKey,
   unauthorized,
 } from '../lib/core.js';
 import { bookstoreEnabledFor } from '../lib/entitlements.js';
+import { recordParishFeatureRequest } from '../lib/parish-feature-requests.js';
 import { resolveSettlementProfileId } from '../lib/settlement-profiles.js';
 import { stripeFormConnectedRequest } from '../lib/stripe-connect.js';
 import { donorName } from '../lib/stripe-fees.js';
@@ -326,9 +328,25 @@ async function handleDonorBookstoreIsbnLookup(request, env) {
 }
 async function handleDonorBookstoreRequestFeature(request, env) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, { status: 405 });
+  if (!hasProductionStore(env)) return missingProductionStoreResponse();
   const donor = await requireDonor(request, env);
   if (!donor?.email) return unauthorized();
-  return json({ ok: true, alreadySent: false });
+  const parishId = donor.defaultParishId;
+  if (!parishId) return json({ error: 'Choose a church before sending this request.' }, { status: 422 });
+  const selection = await request.json().catch(() => null);
+  if (selection?.parishId !== parishId) {
+    return json({ error: 'Your selected church changed. Reopen the Bookstore and try again.' }, { status: 409 });
+  }
+  const limited = await rateLimitByKey(request, env, 'donor-bookstore-feature-request', `${donor.email}:${parishId}`, {
+    limit: 3,
+    windowSeconds: 86400,
+  });
+  if (limited) return limited;
+  const found = await findRegistrationByParishId(env, parishId);
+  if (!found?.registration) return json({ error: 'Your selected parish could not be found.' }, { status: 404 });
+  if (bookstoreEnabledFor(found.registration)) return json({ ok: true, alreadyEnabled: true });
+  const result = await recordParishFeatureRequest(env, { parishId, featureId: 'bookstore', donorEmail: donor.email });
+  return json({ ok: true, alreadySent: result.duplicate }, { status: result.duplicate ? 200 : 201 });
 }
 async function normalizeBookstoreCartItems(env, parishId, items) {
   const normalized = [];

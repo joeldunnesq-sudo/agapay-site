@@ -293,6 +293,7 @@ function parishFromRegistration(registration) {
     patronalFeast: registration.patronalFeast || '',
     patronalFeastName: registration.patronalFeastName || registration.parishPatronalFeastName || '',
     patronalFeastDate: registration.patronalFeastDate || registration.parishPatronalFeastDate || '',
+    patronalFeastChurchDate: registration.patronalFeastChurchDate || '',
     recurringGivingEnabled: registration.recurringGivingEnabled ?? true,
     givingPlusEnabled: givingPlus,
     designatedFundsEnabled: starterDesignatedFund && publicFunds.some((fund) => !isGeneralGivingFund(fund)),

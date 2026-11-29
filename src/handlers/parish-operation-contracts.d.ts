@@ -28,11 +28,13 @@ export type ParishRegistration = CatalogRegistration & {
   logoUrl?: string;
   imageAlt?: string;
   liturgicalCalendar?: string;
+  timezone?: string;
   koinoniaCalendarUrl?: string;
   patronalFeast?: string;
   patronalFeastName?: string;
   parishPatronalFeastName?: string;
   patronalFeastDate?: string;
+  patronalFeastChurchDate?: string;
   parishPatronalFeastDate?: string;
   recurringGivingEnabled?: boolean;
   candlesEnabled?: boolean;

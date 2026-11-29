@@ -14,7 +14,7 @@
   <script src="/pwa-register.js?v=b41a4196ec973449" defer></script>
   <script src="/donor/session.js?v=c516cd6a6611e3be"></script>
   <script src="/myagapay-shell.js?v=cc175c8d4e172fad"></script>
-  <script src="/donor/controllers/calendar.js?v=926b8dcf09dabf64" defer></script>
+  <script src="/donor/controllers/calendar.js?v=aa2fe1c5c97a1023" defer></script>
   <script src="/donor/controllers/history.js?v=5634795bbdf2fb25" defer></script>
   <script src="/donor/controllers/sacraments.js?v=0fcb331d33fa2cd0" defer></script>
   <script src="/donor/app.js?v=e74635ff6bfc2af3" defer></script>
@@ -27,7 +27,8 @@
   <meta name="apple-mobile-web-app-title" content="My AGAPAY" />
   <link rel="stylesheet" href="/myagapay/koinonia-subpages.css?v=2770ac979c51f0f6" />
   <script src="/myagapay/church-year.js?v=8b851e00f9788bce" defer></script>
-  <link rel="stylesheet" href="/myagapay/liturgical-hero.css?v=1857c757b6cf4188" />
+  <script src="/myagapay/koinonia-experience.js?v=5139c2c2515fc11f" defer></script>
+  <link rel="stylesheet" href="/myagapay/liturgical-hero.css?v=7cc9d2227a426e5a" />
 <link rel="stylesheet" href="/myagapay/app-header.css?v=3b658ec5fa21df7c" />
 <script src="/myagapay/app-header.js?v=45b31b6c25b8daf1" defer></script>
 </head>
@@ -43,7 +44,7 @@
       <div class="sidebar-footer"><a class="sidebar-link" href="/myagapay/parish-life"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg> Back</a></div>
     </aside>
     <main class="content donor-mobile-content">
-      <div class="topbar"><div class="topbar-title">Liturgical Calendar</div><div class="topbar-actions"><span class="status-pill" id="calendarModePill">Parish calendar</span><a class="btn btn-gold btn-sm" id="todayGiveLink" href="/myagapay/giving/give">Feast offering</a></div></div>
+      <div class="topbar"><div class="topbar-title">Liturgical Calendar</div><div class="topbar-actions"><span class="status-pill" id="calendarModePill">Parish calendar</span></div></div>
       <div class="page cal-page">
         <div class="layout-main">
           <div>
@@ -58,6 +59,7 @@
                     <div class="cal-date-calendar" id="todayChurchDateCalendar">Julian</div>
                   </div>
                   <div class="cal-date-heading-copy">
+                    <div class="home-hero-kicker">Today in the Church</div>
                     <div class="cal-hero-eyebrow" id="todayCivilDateEyebrow">Today’s civil date</div>
                   </div>
                 </div>
@@ -66,7 +68,9 @@
                     <h1 class="cal-today-title" id="todayFeastTitle">Loading today in the Church…</h1>
                     <p class="cal-today-note" id="todayFeastNote">AGAPAY is preparing today's feast and fasting context.</p>
                     <div class="cal-chip-row" id="todayChips"></div>
-
+                    <div class="cal-hero-actions home-hero-actions">
+                      <a class="cal-btn cal-btn-gold home-give-button" id="todayGiveLink" href="/myagapay/giving/give"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M14.5 9h-3.75a1.5 1.5 0 0 0 0 3h2.5a1.5 1.5 0 0 1 0 3H9.5"/></svg><span>Feast offering</span></a>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -107,6 +111,7 @@
                 <div class="cal-parish-month-grid" id="parishCalendarMonthGrid" role="grid" aria-labelledby="parishCalendarMonthLabel"></div>
                 <div class="cal-parish-month-key"><span><i class="gold"></i>Service</span><span><i class="blue"></i>Parish life</span><span><i class="plum"></i>Other event</span><span><i class="celebration"></i>Celebrations</span></div>
               </div>
+              <button class="btn btn-ghost btn-sm" id="parishCalendarShowMonth" type="button" onclick="selectDonorParishCalendarDate('')" hidden>Show full month</button>
               <div class="cal-parish-event-list" id="parishCalendarEventList" aria-live="polite"></div>
               <details class="cal-parish-subscribe-help" id="parishCalendarSubscribeHelp" hidden>
                 <summary>How calendar subscription works</summary>
@@ -170,6 +175,12 @@
       <nav class="mobile-tabbar" aria-label="Donor navigation"></nav>
     </main>
   </div>
+  <dialog id="todayReadingsDialog" aria-labelledby="todayReadingsTitle">
+    <div class="donor-saint-modal-card">
+      <div class="donor-saint-modal-head"><h2 id="todayReadingsTitle">Today’s Scripture readings</h2><form method="dialog"><button class="donor-saint-close" type="submit" aria-label="Close Scripture readings">×</button></form></div>
+      <div class="donor-saint-modal-body" id="todayReadingsBody" role="region" aria-label="Readings" tabindex="0"></div>
+    </div>
+  </dialog>
   <div class="donor-saint-modal" id="donorSaintModal" hidden>
     <div class="donor-saint-modal-card" role="dialog" aria-modal="true" aria-labelledby="donorSaintModalTitle">
       <div class="donor-saint-modal-head">
