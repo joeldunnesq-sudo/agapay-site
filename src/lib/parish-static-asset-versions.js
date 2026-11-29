@@ -36,7 +36,7 @@ export const parishStaticAssetVersions = Object.freeze({
   '/parish/features/commerce/bookstore-counts.js': '660f430cd2593a6e',
   '/parish/features/commerce/bookstore-inventory.js': '2685b3ba6bbb82c6',
   '/parish/features/commerce/bookstore-sales.js': '71cf685bd9dc6eb9',
-  '/parish/features/commerce/offerings.js': '8aa08f521de7ddd6',
+  '/parish/features/commerce/offerings.js': 'efd1bd54155cddf4',
   '/parish/features/directory.js': '59769bbfe0a1ca55',
   '/parish/features/giving.js': 'cab6300b7bf4f682',
   '/parish/features/giving/commemorations.js': 'e3cd9e7d75da0d4e',

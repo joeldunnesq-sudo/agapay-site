@@ -85,7 +85,12 @@ export async function requireParishCommerceSuite(env: EventEnvironment, parishId
   return found.registration;
 }
 
-export async function listMinistryCommerceItems(env: EventEnvironment, parishId: string, ministryId: string) {
+export async function listMinistryCommerceItems(
+  env: EventEnvironment,
+  parishId: string,
+  ministryId: string,
+  includeUnpublished = true
+) {
   await requireParishCommerceSuite(env, parishId);
   const rows = await d1All<EventSqlRow>(
     env,
@@ -108,6 +113,7 @@ export async function listMinistryCommerceItems(env: EventEnvironment, parishId:
       GROUP BY i.variant_id
     ) sales ON sales.variant_id = v.id
     WHERE p.parish_id = ? AND p.commerce_module = 'events' AND p.ministry_id = ?
+      ${includeUnpublished ? '' : "AND p.status = 'active' AND v.status = 'active'"}
     ORDER BY p.event_date ASC, p.name COLLATE NOCASE
   `,
     parishId,

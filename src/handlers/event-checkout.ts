@@ -147,9 +147,9 @@ export async function normalizeEventCartItems(env: EventEnvironment, parishId: s
              v.id AS variant_id, v.unit_price_cents, v.tax_code, v.fulfillment_type AS variant_fulfillment_type,
              v.stock_quantity, v.track_inventory, v.max_quantity_per_order
       FROM commerce_product_variants v
-      JOIN commerce_products p ON p.id = v.product_id
+      JOIN commerce_products p ON p.id = v.product_id AND p.parish_id = v.parish_id
       WHERE p.parish_id = ? AND p.commerce_module = 'events'
-        AND p.status = 'active' AND v.status = 'active' AND v.id = ?
+        AND p.status = 'active' AND v.commerce_module = 'events' AND v.status = 'active' AND v.id = ?
       LIMIT 1
     `,
       parishId,
@@ -197,6 +197,7 @@ export async function handleDonorEvents(request: Request, env: EventEnvironment,
   if (limited) return limited;
 
   const isGuestCheckout = Boolean(publicParishId);
+  const guestVariantId = isGuestCheckout ? new URL(request.url).searchParams.get('item') || '' : '';
   const donor = isGuestCheckout ? null : await requireDonor(request, env);
   if (!isGuestCheckout && !donor?.email) return unauthorized();
 
@@ -216,7 +217,7 @@ export async function handleDonorEvents(request: Request, env: EventEnvironment,
               resolved.registration.parishName
           )
         : '',
-      items: resolved.available ? await loadDonorEventProducts(env, resolved.parishId, resolved) : [],
+      items: resolved.available ? await loadDonorEventProducts(env, resolved.parishId, resolved, guestVariantId) : [],
       orders: isGuestCheckout ? [] : await loadDonorEventOrders(env, resolved.parishId, normalizeEmail(donor!.email)),
     });
   }
@@ -242,6 +243,9 @@ export async function handleDonorEvents(request: Request, env: EventEnvironment,
   if (!d1(env)) return missingProductionStoreResponse();
 
   const submittedItems = Array.isArray(body.items) && body.items.length ? body.items : [body];
+  if (guestVariantId && (submittedItems.length !== 1 || submittedItems[0]?.variantId !== guestVariantId)) {
+    return json({ error: 'This checkout is for the listing in your payment link.' }, { status: 422 });
+  }
   let items;
   try {
     items = await normalizeEventCartItems(env, resolved.parishId, submittedItems);
@@ -314,13 +318,14 @@ export async function handleDonorEvents(request: Request, env: EventEnvironment,
     '';
   const sellerDisclosure = bookstoreSellerDisclosure(sellerDisplayName);
   const publicStorePath = `/${encodeURIComponent(resolved.parishId)}/events`;
+  const listingQuery = guestVariantId ? `&item=${encodeURIComponent(guestVariantId)}` : '';
   const form = new URLSearchParams({
     mode: 'payment',
     success_url: isGuestCheckout
-      ? `${appUrl}${publicStorePath}?order_success=1&session_id={CHECKOUT_SESSION_ID}`
+      ? `${appUrl}${publicStorePath}?order_success=1&session_id={CHECKOUT_SESSION_ID}${listingQuery}`
       : `${appUrl}/myagapay/events?order_success=1&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: isGuestCheckout
-      ? `${appUrl}${publicStorePath}?order_canceled=1`
+      ? `${appUrl}${publicStorePath}?order_canceled=1${listingQuery}`
       : `${appUrl}/myagapay/events?order_canceled=1`,
     customer: customer.body.id,
     'automatic_tax[enabled]': 'true',

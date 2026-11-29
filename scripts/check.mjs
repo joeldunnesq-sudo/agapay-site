@@ -595,7 +595,7 @@ assert.ok(
     && !givePricingHtml.includes("Bookstore</span><strong>$9/mo")
     && givePricingHtml.includes("Full Commerce</span><strong>$29/mo")
     && givePricingHtml.includes("Accounting Suite</span><strong>$129/mo")
-    && givePricingHtml.includes("Bookstore is in Give +; Full Commerce adds Events, Meals"),
+    && givePricingHtml.includes("Bookstore is included in Give +."),
   "subscription metadata should include Bookstore in Give + and make Accounting Suite include Full Commerce"
 );
 assert.ok(
@@ -809,7 +809,7 @@ assert.ok(givingOverview.includes("Custom-Built Orthodox Church Management Softw
 assert.ok(givingOverview.includes('"SoftwareApplication"') && givingOverview.includes('"@type": "FAQPage"'), "Giving overview should include software and FAQ structured data");
 assert.ok(givingOverview.includes('"@type": "WebSite"') && givingOverview.includes('"@type": "WebPage"'), "Giving overview should connect WebSite and WebPage structured data to the app");
 assert.ok(givingOverview.includes("The Orthodox Giving App <em>for all of parish life.</em>") && givingOverview.includes("One system, not six"), "Giving overview should present one connected Orthodox platform");
-for (const pillar of ["Giving &amp; Stewardship", "Parish Life", "Directory &amp; Households", "Sacraments &amp; Services", "Bookstore &amp; Church Commerce", "Accounting"]) {
+for (const pillar of ["Giving &amp; Stewardship", "Parish Life", "Directory &amp; Households", "Sacraments &amp; Services", "Parish Bookstore", "Accounting"]) {
   assert.ok(givingOverview.includes(pillar), `Giving overview should include the live ${pillar} pillar`);
 }
 assert.ok(givingOverview.includes("Stripe-hosted Checkout") && givingOverview.includes("parish's connected Stripe account") && givingOverview.includes("$0 AGAPAY donation fee"), "Giving overview should emphasize Stripe payment boundaries and no AGAPAY donation fee");

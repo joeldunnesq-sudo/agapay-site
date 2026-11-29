@@ -98,7 +98,7 @@ async function renderMinistryCommerceQr(parishId: string, variantId: string) {
   qr.addData(url);
   qr.make();
   const rawSvg = qr
-    .createSvgTag(4, 3)
+    .createSvgTag(4, 16)
     .replace(/<svg /, '<svg role="img" aria-label="Payment QR code" ')
     .replace(/fill="#000000"/g, 'fill="#061522"');
   ministryCommerceQrSvgByVariant[variantId] = ministryCommerceBrandQrSvg(rawSvg, '');
@@ -110,11 +110,18 @@ async function renderMinistryCommerceQr(parishId: string, variantId: string) {
   }
 }
 
-function renderMinistryCommerce(target: HTMLElement, items: GroupUiCommerceItem[], parishId: string) {
+function renderMinistryCommerce(
+  target: HTMLElement,
+  items: GroupUiCommerceItem[],
+  parishId: string,
+  canManage: boolean
+) {
   ministryGroupsState.commerceParishId = parishId;
   ministryGroupsState.commerceItems = items;
-  target.innerHTML = `<div class="group-signups-head"><div><span class="eyebrow">Feast days &amp; fundraisers</span><h3>Meals &amp; Events</h3><p>Price a dinner, festival plate, or fundraiser item. Each listing gets its own QR code you can print and post — guests can pay without installing the app.</p></div></div>
-    <details class="group-signup-create" id="ministryCommerceCreatePanel"><summary>+ Add an item</summary>
+  target.innerHTML = `<div class="group-signups-head"><div><h3>Meals &amp; Events</h3>${canManage ? '<p>Publish a listing to get a printable QR code. Guests can pay on the web.</p>' : ''}</div></div>
+    ${
+      canManage
+        ? `<details class="group-signup-create" id="ministryCommerceCreatePanel"><summary>+ Add an item</summary>
       <form id="ministryCommerceCreateForm" onsubmit="createMinistryCommerceItemUI(event)">
         <label>Listing type<select name="offeringKind" required><option value="event">Event</option><option value="meal">Meal</option></select></label>
         <label>Item name<input name="name" required maxlength="180" placeholder="Adult dinner plate" /></label>
@@ -123,23 +130,27 @@ function renderMinistryCommerce(target: HTMLElement, items: GroupUiCommerceItem[
         <label>Start time<input name="eventStartTime" type="time" /></label>
         <label>End time<input name="eventEndTime" type="time" /></label>
         <label>Location<input name="eventLocation" maxlength="200" placeholder="Parish Hall" /></label>
-        <label>Quantity available<input name="stockQuantity" type="number" min="0" step="1" placeholder="e.g. 60" /></label>
+        <label>Quantity available <small>(leave blank for unlimited)</small><input name="stockQuantity" type="number" min="0" step="1" placeholder="e.g. 60" /></label>
         <label>Limit per order <small>(optional)</small><input name="maxQuantityPerOrder" type="number" min="1" step="1" placeholder="e.g. 6" /></label>
         <label>Publication<select name="status"><option value="active">Publish now</option><option value="draft">Save as draft</option></select></label>
         <label class="is-wide">Description<textarea name="description" rows="2" maxlength="600" placeholder="Roast lamb, rice pilaf, salad, and bread"></textarea></label>
         <label class="is-wide ministry-commerce-calendar-check"><input name="showOnCalendar" type="checkbox" checked /><span>Show on the parish calendar when published</span></label>
         <p class="ministry-commerce-duplicate-note" id="ministryCommerceDuplicateNote" hidden>Duplicating <strong id="ministryCommerceDuplicateSource"></strong> — pick a new date before saving.</p>
-        <button class="btn btn-gold" type="submit">Create listing &amp; get QR code</button>
+        <button class="btn btn-gold" type="submit">Save listing</button>
       </form>
-    </details>
-    <div id="ministryCommerceNewQr"></div>
+    </details>`
+        : ''
+    }
     <div class="ministry-commerce-grid">${
       items.length
         ? items
             .map(
               (item) => `<article class="ministry-commerce-card">
       <div><span class="eyebrow">${item.offeringKind === 'meal' ? 'Meal' : 'Event'} · ${item.eventDate ? groupsEscape(item.eventDate) : 'No date set'}${item.eventStartTime ? ` · ${groupsEscape(item.eventStartTime)}` : ''}${item.eventLocation ? ` · ${groupsEscape(item.eventLocation)}` : ''}</span><h3>${groupsEscape(item.name)}</h3><p>${groupsEscape(item.description || '')}</p><p><strong>${ministryCommerceMoney(item.priceCents)}</strong>${item.trackInventory ? ` · ${Number(item.stockQuantity || 0)} available` : ''} · <em>${item.status === 'active' ? 'Published' : item.status === 'draft' ? 'Draft' : 'Archived'}</em> · ${item.showOnCalendar ? 'On parish calendar' : 'Calendar hidden'}</p></div>
-      <details class="ministry-commerce-qr-toggle" ontoggle="if(this.open) renderMinistryCommerceQr('${groupsEscape(parishId)}','${groupsEscape(item.variantId)}')">
+      ${
+        item.status === 'active' && item.variantId
+          ? canManage
+            ? `<details class="ministry-commerce-qr-toggle" ontoggle="if(this.open) renderMinistryCommerceQr('${groupsEscape(parishId)}','${groupsEscape(item.variantId)}')">
         <summary>Show payment QR code</summary>
         <div class="ministry-commerce-qr-panel">
           <div id="commerceQr-${groupsEscape(item.variantId)}" class="ministry-commerce-qr-image" aria-live="polite"></div>
@@ -149,16 +160,23 @@ function renderMinistryCommerce(target: HTMLElement, items: GroupUiCommerceItem[
             <button type="button" onclick="downloadMinistryCommerceQr('${groupsEscape(parishId)}','${groupsEscape(item.variantId)}','${groupsEscape(item.name)}','svg')">Download SVG</button>
           </div>
         </div>
-      </details>
-      <div class="ministry-commerce-card-actions">
+      </details>`
+            : `<a class="btn btn-gold" href="${groupsEscape(ministryCommerceQrUrl(parishId, item.variantId))}">Open checkout</a>`
+          : ''
+      }
+      ${
+        canManage
+          ? `<div class="ministry-commerce-card-actions">
         <button type="button" onclick="duplicateMinistryCommerceItem('${groupsEscape(item.id)}')">Duplicate for next year</button>
         <button type="button" onclick="toggleMinistryCommerceCalendar('${groupsEscape(item.id)}',${item.showOnCalendar ? 'false' : 'true'})">${item.showOnCalendar ? 'Hide from calendar' : 'Show on calendar'}</button>
         <button class="group-signup-delete" onclick="toggleMinistryCommerceItemStatus('${groupsEscape(item.id)}','${item.status === 'active' ? 'archived' : 'active'}')">${item.status === 'active' ? 'Archive' : 'Publish'}</button>
-      </div>
+      </div>`
+          : ''
+      }
     </article>`
             )
             .join('')
-        : '<div class="group-signups-empty"><strong>No listings yet</strong><p>Add your first dinner plate or fundraiser item above.</p></div>'
+        : '<div class="group-signups-empty"><strong>No listings yet</strong></div>'
     }</div>`;
 }
 
@@ -350,7 +368,7 @@ function duplicateMinistryCommerceItem(productId: string) {
   form.elements.eventStartTime.value = source.eventStartTime || '';
   form.elements.eventEndTime.value = source.eventEndTime || '';
   form.elements.eventLocation.value = source.eventLocation || '';
-  form.elements.stockQuantity.value = String(source.stockQuantity || '');
+  form.elements.stockQuantity.value = source.trackInventory ? String(source.stockQuantity ?? 0) : '';
   form.elements.maxQuantityPerOrder.value = String(source.maxQuantityPerOrder || '');
   form.elements.description.value = source.description || '';
   form.elements.status.value = 'draft';
@@ -370,6 +388,8 @@ async function createMinistryCommerceItemUI(event: SubmitEvent) {
   const form = event.currentTarget as GroupUiCommerceForm;
   const d = new FormData(form);
   const priceCents = Math.round(Number(d.get('priceCents') || 0) * 100);
+  const stockQuantity = String(d.get('stockQuantity') || '');
+  const groupId = ministryGroupsState.activeGroupId;
   const body = {
     offeringKind: d.get('offeringKind'),
     name: d.get('name'),
@@ -379,35 +399,33 @@ async function createMinistryCommerceItemUI(event: SubmitEvent) {
     eventStartTime: d.get('eventStartTime'),
     eventEndTime: d.get('eventEndTime'),
     eventLocation: d.get('eventLocation'),
-    stockQuantity: d.get('stockQuantity') ? Number(d.get('stockQuantity')) : 0,
+    stockQuantity: Number(stockQuantity),
+    trackInventory: stockQuantity !== '',
     maxQuantityPerOrder: d.get('maxQuantityPerOrder') ? Number(d.get('maxQuantityPerOrder')) : null,
     showOnCalendar: d.get('showOnCalendar') === 'on',
     status: d.get('status'),
   };
-  const result = await groupsFetch(
-    `/api/donor/groups/${encodeURIComponent(ministryGroupsState.activeGroupId)}/commerce`,
-    { method: 'POST', body: JSON.stringify(body) }
-  );
-  if (!result) return;
-  groupStatus(
-    body.status === 'draft'
-      ? `${body.name} was saved as a draft.`
-      : `${body.name} is live and appears on the parish calendar.`
-  );
-  form.reset();
-  form.elements.showOnCalendar.checked = true;
-  await loadActiveGroupWorkspace('commerce');
-  // Auto-open the new item's QR right away, so a leader creating a listing
-  // gets the printable code immediately without hunting for it in the list.
-  requestAnimationFrame(() => {
-    const qrTarget = document.getElementById(`commerceQr-${result.variantId}`);
-    const details = qrTarget?.closest('details');
-    if (details) {
+  const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+  if (button) button.disabled = true;
+  try {
+    const result = await groupsFetch(`/api/donor/groups/${encodeURIComponent(groupId)}/commerce`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+    if (!result || ministryGroupsState.activeGroupId !== groupId) return;
+    groupStatus(body.status === 'draft' ? `${body.name} was saved as a draft.` : `${body.name} was published.`);
+    form.reset();
+    await loadActiveGroupWorkspace('commerce');
+    const details = document.getElementById(`commerceQr-${result.variantId}`)?.closest('details');
+    if (details?.isConnected && !details.closest('[hidden]')) {
       details.open = true;
-      details.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      renderMinistryCommerceQr(result.parishId!, result.variantId!);
+      details.scrollIntoView({ block: 'nearest' });
     }
-  });
+  } catch (error) {
+    groupStatus((error as Error).message);
+  } finally {
+    if (button) button.disabled = false;
+  }
 }
 
 async function toggleMinistryCommerceItemStatus(productId: string, nextStatus: string) {
