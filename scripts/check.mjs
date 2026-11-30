@@ -663,12 +663,9 @@ assert.ok(
   "the giving box should use the concise gift label without redundant promotional copy"
 );
 assert.ok(
-  !giveEmbedHtml.includes('id="fundField"')
-    && !giveEmbedHtml.includes("Direct my gift")
-    && !giveEmbedLoader.includes("dataset.fund")
-    && giveEmbedJs.includes("giftType: 'stewardship'")
-    && giveEmbedJs.includes("fundId: ''"),
-  "embedded gifts should go directly to the General Fund without a donor-facing fund selector"
+  /<select[^>]+id="fundSelect"[^>]*>\s*<option value="">General Fund<\/option>/.test(giveEmbedHtml)
+    && !giveEmbedLoader.includes("dataset.fund"),
+  "the giving box should offer a donor-facing fund dropdown with General Fund as its default"
 );
 assert.ok(
   giveEmbedCss.includes("width: min(100%, 540px)")
