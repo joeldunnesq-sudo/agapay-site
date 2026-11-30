@@ -134,7 +134,7 @@ button.koinonia-shortcut { width: 100%; border: 0; background: transparent; colo
 .koinonia-access-request {
   display: grid;
   justify-items: start;
-  margin-top: 1rem;
+  margin-block: 1rem 1.5rem;
 }
 .koinonia-access-request p {
   margin: 0;
