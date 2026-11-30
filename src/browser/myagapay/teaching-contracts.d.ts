@@ -84,6 +84,7 @@ export interface TeachingPodcastState {
   playbackRate: number;
   currentEpisode: TeachingEpisode | null;
   queue: TeachingEpisode[];
+  queueStorageKey: string;
   saveTimer: number | null;
   switchingEpisode: boolean;
   playbackRequest: number;

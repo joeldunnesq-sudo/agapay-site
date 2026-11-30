@@ -11,6 +11,7 @@ declare const koinoniaPodcastIsSubscribed: TeachingBindings['koinoniaPodcastIsSu
 declare const TEACHING_FILTERS: TeachingBindings['TEACHING_FILTERS'];
 declare const teachingState: TeachingBindings['teachingState'];
 declare const teachingPostsForFilter: TeachingBindings['teachingPostsForFilter'];
+declare const PODCAST_QUEUE_LIMIT: TeachingBindings['PODCAST_QUEUE_LIMIT'];
 
 function podcastText(node: Document | Element, selector: string) {
   return node.querySelector(selector)?.textContent?.trim() || '';
@@ -236,11 +237,88 @@ function renderKoinoniaPodcastShow() {
   }</div>`;
 }
 
-function renderKoinoniaPodcastQueue() {
+function podcastQueueStorageKey() {
+  try {
+    const session = window.AGAPAYDonorSession?.session();
+    const email = session?.email.trim().toLowerCase();
+    return session?.token && email ? `agapay:podcast-queue:v1:${email}` : '';
+  } catch {
+    return '';
+  }
+}
+
+function isStoredPodcastEpisode(value: unknown): value is TeachingEpisode {
+  if (!value || typeof value !== 'object') return false;
+  const episode = value as Record<string, unknown>;
+  return (
+    typeof episode.episodeKey === 'string' &&
+    Boolean(episode.episodeKey) &&
+    typeof episode.title === 'string' &&
+    typeof episode.audioUrl === 'string' &&
+    Boolean(episode.audioUrl) &&
+    ['guid', 'show', 'date', 'duration', 'description', 'link', 'image', 'xmlUrl'].every(
+      (field) => episode[field] === undefined || typeof episode[field] === 'string'
+    ) &&
+    (episode.durationSeconds == null || Number.isFinite(episode.durationSeconds)) &&
+    (episode.trackProgress === undefined || typeof episode.trackProgress === 'boolean')
+  );
+}
+
+function restoreKoinoniaPodcastQueue(key = podcastQueueStorageKey()) {
+  const changedAccount = key !== koinoniaPodcastState.queueStorageKey;
+  koinoniaPodcastState.queueStorageKey = key;
+  if (changedAccount) koinoniaPodcastState.queue = [];
+
+  try {
+    if (key) {
+      const stored: unknown = JSON.parse(localStorage.getItem(key) || '[]');
+      const queue = Array.isArray(stored) ? stored.filter(isStoredPodcastEpisode) : [];
+      koinoniaPodcastState.queue = queue.slice(0, PODCAST_QUEUE_LIMIT);
+    }
+  } catch {
+    // Keep the current account's in-memory queue if storage is unavailable.
+  }
+  renderKoinoniaPodcastQueue();
+}
+
+function bindKoinoniaPodcastQueue() {
+  restoreKoinoniaPodcastQueue();
+  window.addEventListener('storage', (event) => {
+    if (event.storageArea !== localStorage) return;
+    const key = podcastQueueStorageKey();
+    if (event.key === null || event.key === key || key !== koinoniaPodcastState.queueStorageKey) {
+      restoreKoinoniaPodcastQueue(key);
+    }
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) restoreKoinoniaPodcastQueue();
+  });
+}
+
+function saveKoinoniaPodcastQueue() {
+  const key = podcastQueueStorageKey();
+  if (key !== koinoniaPodcastState.queueStorageKey) {
+    restoreKoinoniaPodcastQueue(key);
+    return false;
+  }
+  try {
+    if (key) localStorage.setItem(key, JSON.stringify(koinoniaPodcastState.queue));
+  } catch {
+    renderKoinoniaPodcastQueue(true);
+    return true;
+  }
+  renderKoinoniaPodcastQueue();
+  return true;
+}
+
+function renderKoinoniaPodcastQueue(saveFailed = false) {
   const count = document.getElementById('koinoniaPodcastQueueCount');
   const size = document.getElementById('koinoniaPodcastQueueSize');
   const status = document.getElementById('koinoniaPodcastQueueStatus');
   const items = koinoniaPodcastState.queue;
+  document.querySelectorAll<HTMLElement>('[data-podcast-queue-save-error]').forEach((notice) => {
+    notice.hidden = !saveFailed;
+  });
   document.querySelectorAll<HTMLElement>('[data-podcast-queue-action]').forEach((button) => {
     button.hidden = !items.length;
   });
@@ -489,7 +567,8 @@ export type TeachingPresentation = {
   renderKoinoniaPodcastResults: typeof renderKoinoniaPodcastResults;
   searchKoinoniaPodcasts: typeof searchKoinoniaPodcasts;
   renderKoinoniaPodcastShow: typeof renderKoinoniaPodcastShow;
-  renderKoinoniaPodcastQueue: typeof renderKoinoniaPodcastQueue;
+  bindKoinoniaPodcastQueue: typeof bindKoinoniaPodcastQueue;
+  saveKoinoniaPodcastQueue: typeof saveKoinoniaPodcastQueue;
   teachingEscape: typeof teachingEscape;
   teachingDate: typeof teachingDate;
   renderTeachingCategoryFilters: typeof renderTeachingCategoryFilters;
