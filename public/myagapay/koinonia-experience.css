@@ -72,6 +72,19 @@ button.koinonia-shortcut { width: 100%; border: 0; background: transparent; colo
 .koinonia-landing-page :is(.parish-life-audio-icon,.parish-life-continue-art) { width: 58px; height: 58px; flex: 0 0 58px; border-radius: 6px; overflow: hidden; background: #e8eef1; color: #9a7837; }
 .koinonia-landing-page :is(.parish-life-audio-icon,.parish-life-continue-art) img { width: 100%; height: 100%; object-fit: cover; }
 .koinonia-landing-page :is(.parish-life-recording-row,.parish-life-continue-card) { background: #fffdf8; border-color: #e1d9cb; border-radius: 8px; box-shadow: none; }
+.koinonia-landing-page .parish-life-resume-rows { display: grid; gap: 7px; }
+.koinonia-landing-page .parish-life-resume-overflow summary {
+  width: fit-content;
+  min-height: 44px;
+  padding: 12px 10px;
+  border-radius: 8px;
+  color: #18354b;
+  cursor: pointer;
+  font: 700 13px/20px 'DM Sans',sans-serif;
+}
+.koinonia-landing-page .parish-life-resume-overflow summary:hover { background: #ede8dc; }
+.parish-life-resume-overflow[open] .parish-life-resume-more,
+.parish-life-resume-overflow:not([open]) .parish-life-resume-fewer { display: none; }
 .koinonia-landing-page .parish-life-video-grid { display: grid; grid-template-columns: minmax(0,1fr); }
 .koinonia-landing-page .parish-life-video-card { background: #fffdf8; border: 1px solid #e1d9cb; border-radius: 8px; overflow: hidden; box-shadow: none; }
 .koinonia-landing-page .parish-life-video-thumb { aspect-ratio: 16/9; }

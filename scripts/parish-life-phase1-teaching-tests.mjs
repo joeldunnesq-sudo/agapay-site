@@ -444,8 +444,8 @@ assert.match(
 );
 assert.match(
   sources['public/myagapay/parish-life.js'],
-  /loadParishLifeContinueListening[\s\S]*\/api\/listen\/progress[\s\S]*data\.items\[0\][\s\S]*renderParishLifeContinueListening/,
-  "the landing page must surface only the account's most recently active podcast episode"
+  /function renderParishLifeContinueListening[\s\S]*rows\.slice\(0, 3\)[\s\S]*rows\.slice\(3\)[\s\S]*disclosure\.hidden = rows\.length <= 3/,
+  'the landing page must show three unfinished episodes first and disclose the rest when available'
 );
 assert.match(
   sources['public/myagapay/parish-life.js'],
@@ -485,7 +485,7 @@ assert.match(
   /openRequestedKoinoniaPodcastEpisode[\s\S]*parameters\.get\(['"]feed['"]\)[\s\S]*parameters\.get\(['"]episode['"]\)[\s\S]*playKoinoniaPodcast\(episode, parameters\.get\(['"]player['"]\) === ['"]full['"]\)/,
   'podcast landing links must open the selected episode in the shared player'
 );
-assert.match(sources['public/myagapay/parish-life.js'], /renderParishLifeContinueListening[\s\S]*?&player=full/);
+assert.match(sources['public/myagapay/parish-life.js'], /function parishLifeContinueListeningCard[\s\S]*?&player=full/);
 assert.doesNotMatch(
   sources['public/myagapay/teaching.js'],
   /<audio controls preload="metadata"/,
