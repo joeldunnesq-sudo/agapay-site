@@ -93,6 +93,7 @@ const mimeTypes = {
   ".jpeg": "image/jpeg",
   ".webp": "image/webp",
   ".webm": "video/webm",
+  ".mp4": "video/mp4",
   ".svg": "image/svg+xml; charset=utf-8",
   ".ico": "image/x-icon",
   ".pdf": "application/pdf",

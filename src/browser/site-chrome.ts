@@ -411,16 +411,18 @@
     removeLegacyMobileChrome();
 
     const activeKey = activeKeyFromPath();
-    const headerHtml = buildHeader(activeKey);
     const footerHtml = buildFooter();
-    const oldHeader = firstExistingHeader();
     const oldFooter = firstExistingFooter();
 
-    if (oldHeader) {
-      oldHeader.insertAdjacentHTML('beforebegin', headerHtml);
-      oldHeader.remove();
-    } else {
-      document.body.insertAdjacentHTML('afterbegin', headerHtml);
+    if (document.body.dataset.noSiteHeader !== 'true') {
+      const headerHtml = buildHeader(activeKey);
+      const oldHeader = firstExistingHeader();
+      if (oldHeader) {
+        oldHeader.insertAdjacentHTML('beforebegin', headerHtml);
+        oldHeader.remove();
+      } else {
+        document.body.insertAdjacentHTML('afterbegin', headerHtml);
+      }
     }
 
     if (oldFooter) {
