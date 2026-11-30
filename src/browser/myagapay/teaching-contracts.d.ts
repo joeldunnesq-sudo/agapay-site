@@ -86,11 +86,11 @@ export interface TeachingPodcastState {
   queue: TeachingEpisode[];
   saveTimer: number | null;
   switchingEpisode: boolean;
+  playbackRequest: number;
   subscriptions: TeachingSubscription[];
   subscriptionsLoaded: boolean;
   subscriptionsPromise: Promise<TeachingSubscription[]> | null;
   latestEpisodes: TeachingEpisode[];
-  libraryView: string;
   expanded: boolean;
   sleepTimer: number | null;
   sleepAtEnd: boolean;

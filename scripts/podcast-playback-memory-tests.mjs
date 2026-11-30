@@ -261,7 +261,7 @@ try {
   globalThis.fetch = originalFetch;
 }
 
-const [migration, subscriptionMigration, workerRoot, publicRoutes, teaching, teachingHtml, donorStyles] =
+const [migration, subscriptionMigration, workerRoot, publicRoutes, teaching, teachingHtml, donorStyles, podcastStyles] =
   await Promise.all([
     readFile(new URL('../migrations/0078_donor_podcast_progress.sql', import.meta.url), 'utf8'),
     readFile(new URL('../migrations/0080_donor_podcast_subscriptions.sql', import.meta.url), 'utf8'),
@@ -270,6 +270,7 @@ const [migration, subscriptionMigration, workerRoot, publicRoutes, teaching, tea
     Promise.resolve(readBrowserContractSourceSync('public/myagapay/teaching.js')),
     readFile(new URL('../public/myagapay/teaching.html', import.meta.url), 'utf8'),
     readFile(new URL('../public/donor/style.css', import.meta.url), 'utf8'),
+    readFile(new URL('../public/myagapay/podcasts.css', import.meta.url), 'utf8'),
   ]);
 const worker = `${workerRoot}\n${publicRoutes}`;
 
@@ -374,13 +375,13 @@ assert.match(
   'the mini player must consume its own bottom row instead of covering page controls'
 );
 assert.match(
-  donorStyles,
-  /\.koinonia-podcast-mini-player \.koinonia-podcast-player-shell \{[^}]*grid-template-areas:"now expand" "timeline timeline" "transport transport"/,
-  'the mini player must stack track, progress, and transport instead of squeezing controls beside the timeline'
+  podcastStyles,
+  /\.koinonia-podcast-mini-player \.koinonia-podcast-player-shell \{[^}]*grid-template-areas: 'now transport' 'timeline timeline'/,
+  'the mini player must keep playback controls beside the episode and the timeline on its own row'
 );
 assert.match(
-  donorStyles,
-  /\.koinonia-podcast-mini-player \.koinonia-podcast-player-controls > button\.is-primary \{[^}]*width:46px;[^}]*height:46px;/,
+  podcastStyles,
+  /\.koinonia-podcast-mini-player \.koinonia-podcast-player-controls > button\.is-primary \{[^}]*width: 44px;[^}]*height: 44px;/,
   'the redesigned primary play control must remain a comfortable touch target'
 );
 assert.match(
@@ -390,8 +391,8 @@ assert.match(
 );
 assert.match(
   teaching,
-  /progress\.style\.setProperty\("--podcast-progress", `\$\{progressPercent\}%`\)/,
-  "the mini player's custom progress track must visibly fill as playback advances"
+  /slider\.style\.setProperty\("--podcast-progress", `\$\{percent\}%`\)/,
+  'both player timelines must visibly fill as playback advances'
 );
 assert.match(
   donorStyles,
@@ -419,9 +420,9 @@ assert.match(
   'expanded playback must use the Listen-style full-screen surface'
 );
 assert.match(
-  donorStyles,
-  /#koinoniaPodcastQueueList \{[^}]*overflow:auto/,
-  'only a long Up Next queue should scroll inside the fitted player'
+  teachingHtml,
+  /<dialog class="podcast-queue-dialog" id="koinoniaPodcastQueueDrawer"/,
+  'Up Next must open independently of the current player state'
 );
 assert.match(
   donorStyles,
