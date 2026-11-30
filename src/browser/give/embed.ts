@@ -1,5 +1,13 @@
 import type {} from '../native-contracts.js';
 type EmbedFrequency = 'once' | 'monthly' | 'quarterly' | 'yearly';
+interface EmbedFund {
+  id?: string;
+  code?: string;
+  reportCode?: string;
+  name: string;
+  enabled?: boolean;
+  active?: boolean;
+}
 interface EmbedOrganization {
   jurisdictionLabel?: string;
   city?: string;
@@ -9,7 +17,8 @@ interface EmbedOrganization {
   communityType?: string;
   type?: string;
   tributeGivingEnabled?: boolean;
-  funds?: { id: string; name: string }[];
+  designatedFundsEnabled?: boolean;
+  funds?: EmbedFund[];
 }
 interface EmbedCheckoutResponse {
   parish?: EmbedOrganization;
@@ -26,6 +35,7 @@ interface EmbedElementMap {
   summaryAmount: HTMLElement;
   summaryFrequency: HTMLElement;
   summaryFund: HTMLElement;
+  fundSelect: HTMLSelectElement;
   frequencyNote: HTMLElement;
   customAmount: HTMLInputElement;
   noteField: HTMLElement;
@@ -48,7 +58,7 @@ interface EmbedElementMap {
   donorForm: HTMLFormElement;
   checkoutButton: HTMLButtonElement;
   completionCopy: HTMLElement;
-  continueButton: HTMLElement;
+  continueButton: HTMLButtonElement;
   backButton: HTMLElement;
 }
 (function () {
@@ -251,7 +261,7 @@ interface EmbedElementMap {
     el('continueAmount').textContent = amount;
     el('summaryAmount').textContent = amount;
     el('summaryFrequency').textContent = frequencyLabel();
-    el('summaryFund').textContent = 'General Fund';
+    el('summaryFund').textContent = el('fundSelect').selectedOptions[0]?.text || 'General Fund';
   }
 
   function chooseFrequency(frequency: string | undefined) {
@@ -322,6 +332,25 @@ interface EmbedElementMap {
     return cleanText(organization.communityType || organization.type) || 'Community Organization';
   }
 
+  function renderFunds(organization: EmbedOrganization) {
+    const select = el('fundSelect');
+    const general = new Option('General Fund', '', true, true);
+    select.replaceChildren(general);
+    const generalKeys = ['general', 'stewardship', 'general operating fund', 'general stewardship'];
+    const candleKeys = ['candle', 'candles', 'candles / vigil lights', 'candle fund'];
+    const funds = Array.isArray(organization.funds) ? organization.funds : [];
+    for (const fund of funds) {
+      if (!fund?.name || fund.enabled === false || fund.active === false) continue;
+      const keys = [fund.id, fund.code, fund.reportCode, fund.name].map((value) => cleanText(value).toLowerCase());
+      if (keys.some((key) => generalKeys.includes(key))) {
+        general.text = fund.name;
+      } else if (organization.designatedFundsEnabled && !keys.some((key) => candleKeys.includes(key))) {
+        select.add(new Option(fund.name, fund.id || fund.code || fund.name));
+      }
+    }
+    select.disabled = false;
+  }
+
   function renderOrganization(organization: EmbedOrganization) {
     state.organization = organization;
     state.organizationId = organization.id || state.organizationId;
@@ -334,6 +363,8 @@ interface EmbedElementMap {
       el('addTribute').checked = false;
       el('tributeFields').hidden = true;
     }
+    renderFunds(organization);
+    el('continueButton').disabled = false;
     updateGiftSummary();
     el('giveAgainLink').href = `/give/embed/${encodeURIComponent(state.organizationId)}`;
     notifyHeight();
@@ -391,6 +422,7 @@ interface EmbedElementMap {
   }
 
   function checkoutPayload() {
+    const fund = el('fundSelect');
     const tributeName = cleanText(el('tributeName').value);
     const tribute =
       el('addTribute').checked && tributeName
@@ -398,11 +430,11 @@ interface EmbedElementMap {
         : '';
     return {
       parishId: state.organizationId,
-      giftType: 'stewardship',
+      giftType: fund.value ? 'fund' : 'stewardship',
       amount: state.amount,
       frequency: state.frequency,
-      fund: '',
-      fundId: '',
+      fund: fund.value ? fund.selectedOptions[0]?.text || '' : '',
+      fundId: fund.value,
       firstName: cleanText(el('firstName').value),
       lastName: cleanText(el('lastName').value),
       email: cleanText(el('email').value),
@@ -504,6 +536,7 @@ interface EmbedElementMap {
     el('customAmount').addEventListener('input', (event) =>
       chooseAmount((event.target as HTMLInputElement).value, null)
     );
+    el('fundSelect').addEventListener('change', updateGiftSummary);
     el('addNote').addEventListener('change', revealOptionalFields);
     el('addTribute').addEventListener('change', revealOptionalFields);
     el('continueButton').addEventListener('click', () => {
