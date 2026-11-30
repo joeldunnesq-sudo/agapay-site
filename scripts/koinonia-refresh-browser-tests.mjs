@@ -36,6 +36,17 @@ try {
         });
       if (url.pathname === '/api/donor/teaching' && blocked)
         return route.fulfill({ status: 403, json: { code: 'household_verification_required' } });
+      if (url.pathname === '/api/listen/progress')
+        payload = {
+          items: Array.from({ length: 5 }, (_, index) => ({
+            feedUrl: 'https://example.test/podcast.xml',
+            episodeKey: `saved-${index + 1}`,
+            showTitle: 'Orthodox podcast',
+            episodeTitle: `Saved episode ${index + 1}`,
+            positionSeconds: 30,
+            durationSeconds: 90,
+          })),
+        };
       if (url.pathname === '/api/listen/subscriptions' && blocked)
         payload = { subscriptions: [{ feedUrl: 'https://example.test/podcast.xml' }] };
       if (url.pathname === '/api/listen/rss' && blocked)
@@ -118,6 +129,16 @@ try {
     { donor }
   );
   await page.goto('https://agapay.test/myagapay/parish-life');
+  const homeContinue = page.locator('#parishLifeContinueListeningSection');
+  const homeCards = homeContinue.locator('.parish-life-continue-card:visible');
+  const homeToggle = homeContinue.locator('summary');
+  await homeToggle.waitFor();
+  assert.equal(await homeCards.count(), 3);
+  await homeToggle.click();
+  assert.equal(await homeCards.count(), 5);
+  assert.match(await homeCards.last().getAttribute('href'), /&episode=saved-5&player=full$/);
+  await homeToggle.click();
+  assert.equal(await homeCards.count(), 3);
   await page.getByText('Latest homily', { exact: true }).waitFor();
   assert.equal(await page.locator('#parishLifeVideos a').count(), 1);
   assert.match(await page.locator('#todayFeastNote').textContent(), /1 Timothy 2:1–7/);
@@ -255,14 +276,21 @@ try {
     .waitFor();
   assert.equal(await readingButton.count(), 0);
   await page.getByRole('link', { name: 'Open Podcasts' }).click();
-  await page.getByRole('heading', { name: 'Listen', exact: true }).waitFor();
   await page.locator('#podcastAudioPane').getByText('A public episode').waitFor();
-  assert.equal(
-    await page
-      .locator('#parishAudioPane, .audio-library-mode-tabs')
-      .evaluateAll((items) => items.every((item) => item.hidden)),
-    true
-  );
+  assert.equal(await page.locator('#teachingHeading').textContent(), 'Audio Library');
+  const audioSwitcher = page.getByRole('navigation', { name: 'Choose audio library' });
+  const podcastContinue = page.locator('#koinoniaContinueList');
+  const podcastCards = podcastContinue.locator('.koinonia-continue-item:visible');
+  const podcastToggle = podcastContinue.locator('summary');
+  await podcastToggle.waitFor();
+  assert.equal(await podcastCards.count(), 3);
+  await podcastToggle.click();
+  assert.equal(await podcastCards.count(), 5);
+  await audioSwitcher.getByRole('button', { name: 'Parish Audio' }).click();
+  await page.getByText('Parish audio is currently unavailable for your account.').waitFor();
+  assert.equal(await page.locator('#podcastAudioPane').isVisible(), false);
+  await audioSwitcher.getByRole('button', { name: 'Podcasts' }).click();
+  await page.locator('#podcastAudioPane').getByText('A public episode').waitFor();
   await page.goBack();
   await page.getByRole('link', { name: 'All News' }).click();
   await page.locator('#newsArticleList').getByText('Story 0').waitFor();

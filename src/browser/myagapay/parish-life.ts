@@ -293,7 +293,11 @@ function parishLifeTierSectionsHtml(communicationsEnabled: boolean) {
       <div class="parish-life-section-head">${listenHeader}</div>
       <section class="parish-life-listen-resume" id="parishLifeContinueListeningSection" aria-labelledby="continueListeningHeading" hidden>
         <div class="parish-life-listen-subhead"><h3 id="continueListeningHeading">Continue listening</h3></div>
-        <div id="parishLifeContinueListening"></div>
+        <div class="parish-life-resume-rows" id="parishLifeContinueListening"></div>
+        <details class="parish-life-resume-overflow" hidden>
+          <summary><span class="parish-life-resume-more">Show more</span><span class="parish-life-resume-fewer">Show fewer</span></summary>
+          <div class="parish-life-resume-rows" id="parishLifeContinueListeningMore"></div>
+        </details>
       </section>
       <section class="parish-life-listen-latest" aria-labelledby="latestAudioHeading">
         <h4 class="koinonia-visually-hidden" id="latestAudioHeading">${communicationsEnabled ? 'Latest audio' : 'Latest podcast episodes'}</h4>
@@ -675,20 +679,12 @@ function parishLifePodcastTime(value: unknown) {
     : `${minutes}:${String(remainder).padStart(2, '0')}`;
 }
 
-function renderParishLifeContinueListening(item: ParishLifeItem | null = null) {
-  const section = document.getElementById('parishLifeContinueListeningSection') as HTMLElement;
-  const target = document.getElementById('parishLifeContinueListening') as HTMLElement;
-  if (!section || !target) return;
-  section.hidden = !item;
-  if (!item) {
-    target.innerHTML = '';
-    return;
-  }
+function parishLifeContinueListeningCard(item: ParishLifeItem) {
   const duration = Math.max(0, Number(item.durationSeconds) || 0);
   const position = Math.max(0, Number(item.positionSeconds) || 0);
   const percent = duration ? Math.min(100, Math.round((position / duration) * 100)) : 0;
   const href = `/myagapay/teaching?mode=podcasts&feed=${encodeURIComponent(item.feedUrl!)}&episode=${encodeURIComponent(item.episodeKey!)}&player=full`;
-  target.innerHTML = `<a class="parish-life-continue-card" href="${href}">
+  return `<a class="parish-life-continue-card" href="${href}">
     <span class="parish-life-continue-art" aria-hidden="true">${item.artwork ? `<img src="${parishLifeEscape(item.artwork)}" alt="" loading="lazy" decoding="async" />` : '♫'}</span>
     <span class="parish-life-continue-copy">
       <small>Podcast · ${parishLifeEscape(item.showTitle || 'Orthodox Podcast')}</small>
@@ -700,6 +696,20 @@ function renderParishLifeContinueListening(item: ParishLifeItem | null = null) {
   </a>`;
 }
 
+function renderParishLifeContinueListening(items: ParishLifeItem[] = []) {
+  const section = document.getElementById('parishLifeContinueListeningSection');
+  const target = document.getElementById('parishLifeContinueListening');
+  const extra = document.getElementById('parishLifeContinueListeningMore');
+  const disclosure = extra?.closest('details');
+  if (!section || !target || !extra || !disclosure) return;
+  const rows = items.map(parishLifeContinueListeningCard);
+  section.hidden = !rows.length;
+  target.innerHTML = rows.slice(0, 3).join('');
+  extra.innerHTML = rows.slice(3).join('');
+  disclosure.hidden = rows.length <= 3;
+  if (disclosure.hidden) disclosure.open = false;
+}
+
 async function loadParishLifeContinueListening(headers: Record<string, string>) {
   try {
     const [response, subscriptionsResponse] = await Promise.all([
@@ -709,17 +719,21 @@ async function loadParishLifeContinueListening(headers: Record<string, string>) 
     if (window.MyAgapayShell?.handleUnauthorized(response)) return;
     const data = await (response.json().catch(() => ({})) as Promise<ParishLifePayload>);
     if (!response.ok) throw new Error(data.error || 'Unable to load podcast progress.');
-    const activeEpisode = Array.isArray(data.items) ? data.items[0] : null;
     const subscriptions = subscriptionsResponse?.ok
       ? (await (subscriptionsResponse.json().catch(() => ({})) as Promise<ParishLifePayload>)).subscriptions || []
       : [];
-    const subscription = activeEpisode ? subscriptions.find((item) => item.feedUrl === activeEpisode.feedUrl) : null;
+    const items = Array.isArray(data.items) ? data.items : [];
     renderParishLifeContinueListening(
-      activeEpisode ? { ...activeEpisode, artwork: subscription?.artwork || '' } : null
+      items
+        .filter((item) => item?.feedUrl && item.episodeKey)
+        .map((item) => ({
+          ...item,
+          artwork: subscriptions.find((subscription) => subscription.feedUrl === item.feedUrl)?.artwork || item.artwork,
+        }))
     );
   } catch {
     // Listening progress must not block the rest of the Koinonia landing page.
-    renderParishLifeContinueListening(null);
+    renderParishLifeContinueListening();
   }
 }
 

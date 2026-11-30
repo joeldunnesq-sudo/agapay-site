@@ -13,14 +13,14 @@
   <script src="/pwa-register.js?v=b41a4196ec973449" defer></script>
   <script src="/donor/session.js?v=c516cd6a6611e3be"></script>
   <script src="/myagapay-shell.js?v=61879b83e75545fc"></script>
-  <script src="/myagapay/teaching-presentation.js?v=f56d39fc0c59c12a" defer></script>
-  <script src="/myagapay/teaching.js?v=5d9f9bcd3bacd383" defer></script>
+  <script src="/myagapay/teaching-presentation.js?v=91092ec7e51482fc" defer></script>
+  <script src="/myagapay/teaching.js?v=a932cafb2721bfe0" defer></script>
   <link rel="manifest" href="/myagapay/manifest.webmanifest?v=e964b08b0ddac3d9" />
   <link rel="apple-touch-icon" sizes="180x180" href="/images/app/apple-touch-icon-blue.png" />
   <meta name="theme-color" content="#061522" />
   <link rel="stylesheet" href="/myagapay/koinonia-subpages.css?v=2770ac979c51f0f6" />
 <link rel="stylesheet" href="/myagapay/app-header.css?v=7fb89be7cb2a9890" />
-  <link rel="stylesheet" href="/myagapay/podcasts.css?v=2d5a17c02b3d7999" />
+  <link rel="stylesheet" href="/myagapay/podcasts.css?v=9da0ce618a05c324" />
 <script src="/myagapay/app-header.js?v=d50f6516502a6b07" defer></script>
 </head>
 <body class="koinonia-design-page donor-mobile-page donor-teaching-page koinonia-inner-page">
@@ -67,21 +67,35 @@
               </div>
               <img class="podcast-masthead-art" src="/images/myagapay/agapay-listen-logo.webp" alt="AGAPAY Listen" width="512" height="512" />
             </section>
-            <section class="koinonia-continue-listening" id="koinoniaContinueListening" aria-labelledby="koinoniaContinueHeading" hidden>
-              <header><h2 id="koinoniaContinueHeading">Continue Listening</h2></header>
-              <div id="koinoniaContinueList"></div>
-            </section>
           </div>
           <form class="koinonia-podcast-search" role="search" aria-label="Podcast directory" onsubmit="searchKoinoniaPodcasts(event)">
             <span aria-hidden="true"><svg class="koinonia-ui-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></span>
             <input id="koinoniaPodcastQuery" type="search" required aria-label="Search podcasts" placeholder="Shows, hosts, or topics" />
             <button type="submit">Search</button>
           </form>
-          <section class="koinonia-podcast-library-pane" data-podcast-library-pane="latest" aria-labelledby="koinoniaLatestEpisodesHeading">
-            <div class="koinonia-podcast-section-head"><h2 id="koinoniaLatestEpisodesHeading">Latest episodes</h2><button type="button" id="podcastRefresh" onclick="loadKoinoniaPodcastLatest(true)" hidden>Refresh</button></div>
-            <p class="section-note koinonia-podcast-status" id="koinoniaPodcastLatestStatus" role="status" aria-live="polite">Loading your subscriptions…</p>
-            <div class="koinonia-podcast-latest" id="koinoniaPodcastLatest"></div>
-          </section>
+          <div class="koinonia-podcast-library-pane" data-podcast-library-pane="latest">
+            <section class="koinonia-continue-listening" id="koinoniaContinueListening" aria-labelledby="koinoniaContinueHeading" hidden>
+              <header><h2 id="koinoniaContinueHeading">Continue Listening</h2></header>
+              <div id="koinoniaContinueList">
+                <div class="podcast-continue-grid" data-podcast-visible-rows></div>
+                <details class="podcast-list-overflow" hidden>
+                  <summary><span class="podcast-list-more">Show more</span><span class="podcast-list-fewer">Show fewer</span></summary>
+                  <div class="podcast-continue-grid" data-podcast-extra-rows></div>
+                </details>
+              </div>
+            </section>
+            <section class="koinonia-podcast-library-pane" aria-labelledby="koinoniaLatestEpisodesHeading">
+              <div class="koinonia-podcast-section-head"><h2 id="koinoniaLatestEpisodesHeading">Latest episodes</h2><button type="button" id="podcastRefresh" onclick="loadKoinoniaPodcastLatest(true)" hidden>Refresh</button></div>
+              <p class="section-note koinonia-podcast-status" id="koinoniaPodcastLatestStatus" role="status" aria-live="polite">Loading your subscriptions…</p>
+              <div id="koinoniaPodcastLatest">
+                <div class="koinonia-podcast-latest" data-podcast-visible-rows></div>
+                <details class="podcast-list-overflow" hidden>
+                  <summary><span class="podcast-list-more">Show more</span><span class="podcast-list-fewer">Show fewer</span></summary>
+                  <div class="koinonia-podcast-latest" data-podcast-extra-rows></div>
+                </details>
+              </div>
+            </section>
+          </div>
           <section class="koinonia-podcast-library-pane" data-podcast-library-pane="subscriptions" hidden>
             <div class="koinonia-podcast-section-head"><h2>Shows you follow</h2><button type="button" onclick="setKoinoniaPodcastLibraryView('discover')">Find a podcast</button></div>
             <div class="koinonia-podcast-subscriptions" id="koinoniaPodcastSubscriptions"></div>

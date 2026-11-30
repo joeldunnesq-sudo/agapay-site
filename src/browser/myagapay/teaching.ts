@@ -1079,11 +1079,8 @@ async function loadTeaching() {
     if (window.MyAgapayShell?.handleUnauthorized(response)) return;
     const data = (await response.json().catch(() => ({}))) as TeachingApiPayload;
     if (response.status === 403 || data.code === 'home_parish_required' || data.available === false) {
-      const modeTabs = document.querySelector<HTMLElement>('.audio-library-mode-tabs');
-      if (modeTabs) modeTabs.hidden = true;
-      const heading = document.getElementById('teachingHeading');
-      if (heading) heading.textContent = 'Listen';
-      heading?.nextElementSibling?.replaceChildren('Discover and follow Orthodox podcasts');
+      status!.hidden = false;
+      status!.textContent = data.error || 'Parish audio is currently unavailable for your account.';
       if (document.getElementById('podcastAudioPane')?.hidden) setAudioLibraryMode('podcasts');
       return;
     }
