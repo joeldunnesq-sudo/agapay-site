@@ -2104,7 +2104,7 @@ export default [
         'error',
         {
           varsIgnorePattern:
-            '^(parseKoinoniaPodcastFeed|renderKoinoniaContinueListening|renderKoinoniaPodcastDownloads|renderKoinoniaPodcastSubscriptions|renderKoinoniaPodcastLatest|renderKoinoniaPodcastResults|searchKoinoniaPodcasts|renderKoinoniaPodcastShow|renderKoinoniaPodcastQueue|renderTeaching|encodePodcastDownloadHeader|downloadedKoinoniaEpisode)$',
+            '^(parseKoinoniaPodcastFeed|renderKoinoniaContinueListening|renderKoinoniaPodcastDownloads|renderKoinoniaPodcastSubscriptions|renderKoinoniaPodcastLatest|renderKoinoniaPodcastResults|searchKoinoniaPodcasts|renderKoinoniaPodcastShow|renderKoinoniaPodcastQueue|renderTeaching|encodePodcastDownloadHeader|downloadedKoinoniaEpisode|toggleKoinoniaPodcastPlayerExpanded|updateKoinoniaPodcastPlayer|setKoinoniaPlaybackNotice|previewKoinoniaPodcastSeek|renderKoinoniaNowPlaying)$',
         },
       ],
     },
@@ -2116,7 +2116,7 @@ export default [
         'error',
         {
           varsIgnorePattern:
-            '^(loadKoinoniaPodcastDownloads|koinoniaPodcastIsSubscribed|teachingPostsForFilter|setTeachingCategoryFilter)$',
+            '^(koinoniaIcon|loadKoinoniaPodcastDownloads|koinoniaPodcastIsSubscribed|teachingPostsForFilter|setTeachingCategoryFilter)$',
         },
       ],
     },
