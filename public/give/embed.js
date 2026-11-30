@@ -184,7 +184,7 @@
     el('continueAmount').textContent = amount;
     el('summaryAmount').textContent = amount;
     el('summaryFrequency').textContent = frequencyLabel();
-    el('summaryFund').textContent = 'General Fund';
+    el('summaryFund').textContent = el('fundSelect').selectedOptions[0]?.text || 'General Fund';
   }
   function chooseFrequency(frequency) {
     const supported = ['once', 'monthly', 'quarterly', 'yearly'];
@@ -248,6 +248,24 @@
     if (value.includes('parish') || value.includes('church')) return 'Parish';
     return cleanText(organization.communityType || organization.type) || 'Community Organization';
   }
+  function renderFunds(organization) {
+    const select = el('fundSelect');
+    const general = new Option('General Fund', '', true, true);
+    select.replaceChildren(general);
+    const generalKeys = ['general', 'stewardship', 'general operating fund', 'general stewardship'];
+    const candleKeys = ['candle', 'candles', 'candles / vigil lights', 'candle fund'];
+    const funds = Array.isArray(organization.funds) ? organization.funds : [];
+    for (const fund of funds) {
+      if (!fund?.name || fund.enabled === false || fund.active === false) continue;
+      const keys = [fund.id, fund.code, fund.reportCode, fund.name].map((value) => cleanText(value).toLowerCase());
+      if (keys.some((key) => generalKeys.includes(key))) {
+        general.text = fund.name;
+      } else if (organization.designatedFundsEnabled && !keys.some((key) => candleKeys.includes(key))) {
+        select.add(new Option(fund.name, fund.id || fund.code || fund.name));
+      }
+    }
+    select.disabled = false;
+  }
   function renderOrganization(organization) {
     state.organization = organization;
     state.organizationId = organization.id || state.organizationId;
@@ -260,6 +278,8 @@
       el('addTribute').checked = false;
       el('tributeFields').hidden = true;
     }
+    renderFunds(organization);
+    el('continueButton').disabled = false;
     updateGiftSummary();
     el('giveAgainLink').href = `/give/embed/${encodeURIComponent(state.organizationId)}`;
     notifyHeight();
@@ -312,6 +332,7 @@
     return true;
   }
   function checkoutPayload() {
+    const fund = el('fundSelect');
     const tributeName = cleanText(el('tributeName').value);
     const tribute =
       el('addTribute').checked && tributeName
@@ -319,11 +340,11 @@
         : '';
     return {
       parishId: state.organizationId,
-      giftType: 'stewardship',
+      giftType: fund.value ? 'fund' : 'stewardship',
       amount: state.amount,
       frequency: state.frequency,
-      fund: '',
-      fundId: '',
+      fund: fund.value ? fund.selectedOptions[0]?.text || '' : '',
+      fundId: fund.value,
       firstName: cleanText(el('firstName').value),
       lastName: cleanText(el('lastName').value),
       email: cleanText(el('email').value),
@@ -417,6 +438,7 @@
       button.addEventListener('click', () => chooseAmount(Number(button.dataset.amount), button));
     });
     el('customAmount').addEventListener('input', (event) => chooseAmount(event.target.value, null));
+    el('fundSelect').addEventListener('change', updateGiftSummary);
     el('addNote').addEventListener('change', revealOptionalFields);
     el('addTribute').addEventListener('change', revealOptionalFields);
     el('continueButton').addEventListener('click', () => {

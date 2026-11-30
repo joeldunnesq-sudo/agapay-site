@@ -112,7 +112,10 @@ async function withMockFetch(handler, run) {
     givingStatus: 'active',
     stripeAccountId: 'acct_connected_test',
     treasurerEmail: 'giver@example.com',
-    funds: [{ id: 'general', name: 'General Fund', description: 'General support.' }],
+    funds: [
+      { id: 'general', name: 'General Fund', description: 'General support.' },
+      { id: 'building', name: 'Building Fund' },
+    ],
   };
   await testEnv.AGAPAY_REGISTRATIONS.put(registration.reference, JSON.stringify(registration));
   await testEnv.AGAPAY_REGISTRATIONS.put('__agapay_index_parish_id__st-checkout', registration.reference);
@@ -141,13 +144,15 @@ async function withMockFetch(handler, run) {
     },
     async () => {
       for (const [index, frequency] of ['quarterly', 'yearly'].entries()) {
+        const fundId = frequency === 'yearly' ? 'building' : '';
         const checkout = await worker.fetch(
           request('/api/create-checkout-session', {
             method: 'POST',
             headers: { 'CF-Connecting-IP': `203.0.113.${30 + index}` },
             body: {
               parishId: 'st-checkout',
-              giftType: 'stewardship',
+              giftType: fundId ? 'fund' : 'stewardship',
+              fundId,
               amount: 50,
               frequency,
               firstName: 'Widget',
@@ -169,6 +174,7 @@ async function withMockFetch(handler, run) {
   assert.equal(recurringForms[0].get('line_items[0][price_data][recurring][interval]'), 'month');
   assert.equal(recurringForms[0].get('line_items[0][price_data][recurring][interval_count]'), '3');
   assert.equal(recurringForms[0].get('metadata[frequency]'), 'quarterly');
+  assert.equal(recurringForms[0].get('metadata[fund_id]'), 'general');
   assert.equal(
     recurringForms[0].get('success_url'),
     'https://agapay.test/give/embed/st-checkout?success=1&session_id={CHECKOUT_SESSION_ID}'
@@ -177,6 +183,9 @@ async function withMockFetch(handler, run) {
   assert.equal(recurringForms[1].get('line_items[0][price_data][recurring][interval]'), 'year');
   assert.equal(recurringForms[1].get('line_items[0][price_data][recurring][interval_count]'), null);
   assert.equal(recurringForms[1].get('metadata[frequency]'), 'yearly');
+  assert.equal(recurringForms[1].get('metadata[fund_id]'), 'building');
+  assert.equal(recurringForms[1].get('metadata[fund]'), 'Building Fund');
+  assert.equal(recurringForms[1].get('subscription_data[metadata][fund_id]'), 'building');
 
   const invalid = await worker.fetch(
     request('/api/create-checkout-session', {
@@ -197,4 +206,4 @@ async function withMockFetch(handler, run) {
   assert.equal((await invalid.json()).error, 'Choose a supported gift frequency.');
 }
 
-console.log('PASS - giving box frame policy, recurring checkout, and invalid frequency handling');
+console.log('PASS - giving box frame policy, recurring fund checkout, and invalid frequency handling');

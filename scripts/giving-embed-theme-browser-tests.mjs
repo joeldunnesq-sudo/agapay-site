@@ -10,6 +10,7 @@ page.on('pageerror', (error) => errors.push(error.message));
 const files = new Map([
   ['/giving-box.js', ['public/giving-box.js', 'text/javascript']],
   ['/give/embed/test', ['public/give/embed.html', 'text/html']],
+  ['/give/embed/general-only', ['public/give/embed.html', 'text/html']],
   ['/give/embed.css', ['public/give/embed.css', 'text/css']],
   ['/give/embed.js', ['public/give/embed.js', 'text/javascript']],
 ]);
@@ -23,14 +24,37 @@ await context.route('**/*', async (route) => {
         --agapay-giving-surface: #283038; --agapay-giving-text: #eeeeee;
         --agapay-giving-font: Arial, sans-serif; --agapay-giving-heading-font: Georgia, serif;
         --agapay-giving-accent: #aabbcc; }
-      </style><div class="custom" data-agapay-giving="test" data-preview="parish" data-loading="eager"></div>
-      <div data-agapay-giving="test" data-preview="parish" data-loading="eager"></div>
+      </style><div class="custom" data-agapay-giving="test" data-loading="eager"></div>
+      <div data-agapay-giving="general-only" data-loading="eager"></div>
       <script src="https://localhost/giving-box.js"></script>`,
     });
   }
   if (url.hostname === 'localhost' && files.has(url.pathname)) {
     const [path, contentType] = files.get(url.pathname);
     return route.fulfill({ contentType, body: await readFile(new URL(`../${path}`, import.meta.url)) });
+  }
+  if (url.hostname === 'localhost' && url.pathname === '/api/parishes') {
+    const id = url.searchParams.get('id');
+    return route.fulfill({
+      json: {
+        parish: {
+          id,
+          name: 'Test Parish',
+          designatedFundsEnabled: id === 'test',
+          funds: [
+            { id: 'benevolence', name: 'Benevolence Fund' },
+            { id: 'general', name: 'General Operating Fund' },
+            { code: 'building', name: 'Building Fund' },
+            { id: 'vigil', reportCode: 'candle', name: 'Vigil Lights' },
+            { id: 'inactive', name: 'Inactive Fund', active: false },
+            { id: 'disabled', name: 'Disabled Fund', enabled: false },
+          ],
+        },
+      },
+    });
+  }
+  if (url.hostname === 'localhost' && url.pathname === '/api/create-checkout-session') {
+    return route.fulfill({ json: { message: 'Checkout intercepted by test.' } });
   }
   return route.fulfill({ status: 200, contentType: 'text/plain', body: '' });
 });
@@ -39,8 +63,8 @@ try {
   await page.goto('https://website.test');
   const custom = page.frameLocator('iframe').nth(0);
   const defaults = page.frameLocator('iframe').nth(1);
-  await custom.locator('#continueButton').waitFor();
-  await defaults.locator('#continueButton').waitFor();
+  await custom.locator('#continueButton:enabled').waitFor();
+  await defaults.locator('#continueButton:enabled').waitFor();
   // Theme messages and CSS transitions complete asynchronously, especially in CI.
   const assertCss = async (locator, property, expected) => {
     const deadline = Date.now() + 5000;
@@ -57,8 +81,18 @@ try {
   await assertCss(custom.locator('#continueButton'), 'backgroundColor', 'rgb(170, 187, 204)');
   await assertCss(custom.locator('#customAmount'), 'fontFamily', 'Arial, sans-serif');
   await assertCss(defaults.locator('[data-amount="50"]'), 'backgroundColor', 'rgb(7, 26, 42)');
+  const fund = custom.getByRole('combobox', { name: 'Fund', exact: true });
+  assert.deepEqual(await fund.locator('option').allTextContents(), [
+    'General Operating Fund',
+    'Benevolence Fund',
+    'Building Fund',
+  ]);
+  assert.deepEqual(await defaults.locator('#fundSelect option').allTextContents(), ['General Operating Fund']);
+  assert.equal(await fund.inputValue(), '');
+  await assertCss(fund, 'backgroundColor', 'rgb(40, 48, 56)');
   await custom.locator('#continueButton').click();
   await custom.locator('#firstName').waitFor();
+  assert.equal(await custom.locator('#summaryFund').textContent(), 'General Operating Fund');
   await assertCss(custom.locator('#firstName'), 'backgroundColor', 'rgb(40, 48, 56)');
   await assertCss(custom.locator('#detailsStepTitle'), 'fontFamily', 'Georgia, serif');
   await page.evaluate(() => {
@@ -81,7 +115,42 @@ try {
   await assertCss(custom.locator('#detailsStepTitle'), 'color', 'rgb(7, 26, 42)');
   assert.equal(await custom.locator('#donorForm').isVisible(), true);
 
+  for (const { width, fundId, fundName, frequency } of [
+    { width: 1280, fundId: 'building', fundName: 'Building Fund', frequency: 'monthly' },
+    { width: 375, fundId: 'benevolence', fundName: 'Benevolence Fund', frequency: 'once' },
+    { width: 375, fundId: '', fundName: 'General Operating Fund', frequency: 'once' },
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    await custom.locator('#backButton').click();
+    await fund.selectOption(fundId);
+    await custom.locator(`[data-frequency="${frequency}"]`).click();
+    await custom.locator('#continueButton').click();
+    assert.equal(await custom.locator('#summaryFund').textContent(), fundName);
+    await custom.locator('#backButton').click();
+    assert.equal(await fund.inputValue(), fundId);
+    assert.equal(
+      await fund.evaluate((node) => document.documentElement.scrollWidth <= window.innerWidth),
+      true,
+      'The embed must fit its iframe width'
+    );
+    await custom.locator('#continueButton').click();
+    await custom.locator('#firstName').fill('Test');
+    await custom.locator('#email').fill('giver@example.com');
+    const [request] = await Promise.all([
+      page.waitForRequest((candidate) => new URL(candidate.url()).pathname === '/api/create-checkout-session'),
+      custom.locator('#checkoutButton').click(),
+    ]);
+    const payload = request.postDataJSON();
+    assert.equal(payload.giftType, fundId ? 'fund' : 'stewardship');
+    assert.equal(payload.fundId, fundId);
+    assert.equal(payload.fund, fundId ? fundName : '');
+    assert.equal(payload.frequency, frequency);
+    assert.equal(payload.source, 'embed');
+    await custom.getByText('Checkout intercepted by test.').waitFor();
+  }
+
   // Exercise the actual dashboard dialog and copied snippet without backend fixtures.
+  await page.setViewportSize({ width: 1280, height: 900 });
   const dashboard = await readFile(new URL('../public/parish/dashboard.html', import.meta.url), 'utf8');
   assert.match(dashboard, /openGivingEmbedTheme\(\)/);
   await page.setContent('<main></main>');
@@ -127,7 +196,7 @@ try {
   assert.match(await page.locator('#givingThemeStatus').textContent(), /Use only the listed/);
   assert.deepEqual(errors, []);
   console.log(
-    'Giving embed theme browser tests passed: cross-origin CSS, isolated themes, form steps, refresh, validation, dashboard copy.'
+    'Giving embed browser tests passed: cross-origin themes, desktop and mobile fund checkout, validation, dashboard copy.'
   );
 } finally {
   await browser.close();
