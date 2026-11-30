@@ -2,6 +2,20 @@
   display: none;
 }
 
+.donor-teaching-page.is-podcast-library .teaching-page-shell {
+  row-gap: 8px;
+}
+
+.donor-teaching-page.is-podcast-library .audio-library-mode-tabs {
+  margin-bottom: 0;
+}
+
+@media (min-width: 901px) {
+  .donor-teaching-page.is-podcast-library .audio-library-mode-tabs {
+    margin-bottom: 8px;
+  }
+}
+
 .donor-teaching-page .audio-library-mode-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -76,67 +90,6 @@
 .audio-podcast-pane .koinonia-podcast-library-pane {
   gap: 16px;
   min-width: 0;
-}
-
-.podcast-masthead {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  align-items: center;
-  isolation: isolate;
-  min-height: 245px;
-  overflow: hidden;
-  border: 1px solid #1f3e52;
-  border-radius: 22px;
-  background: radial-gradient(ellipse at 78% 48%, #253f51, #10283a 60%);
-  box-shadow: 0 14px 32px #10283a20;
-}
-
-.podcast-masthead-art {
-  justify-self: center;
-  width: min(80%, 196px);
-  height: auto;
-  mix-blend-mode: lighten;
-}
-
-.podcast-masthead-copy {
-  padding: clamp(22px, 3vw, 35px) 0 clamp(22px, 3vw, 35px) clamp(22px, 4.8vw, 48px);
-}
-
-.audio-podcast-pane .podcast-masthead h2 {
-  margin: 0;
-  color: #fff7e9;
-  font: 600 clamp(44px, 6.5vw, 74px)/.95 var(--podcast-display);
-  letter-spacing: -.045em;
-}
-
-.podcast-masthead p {
-  max-width: 29ch;
-  margin: 12px 0 20px;
-  color: #dce5ec;
-  font-size: clamp(14px, 1.5vw, 16px);
-  line-height: 1.5;
-}
-
-.podcast-masthead button {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  border: 0;
-  border-radius: 999px;
-  padding: 0 16px;
-  background: #f4dfb0;
-  color: #172b3b;
-  font: 800 13px/1.15 'DM Sans', sans-serif;
-  cursor: pointer;
-}
-
-.podcast-masthead button:hover {
-  background: #fff2cf;
-}
-
-.podcast-masthead button:focus-visible {
-  outline-color: #fff2cf;
 }
 
 .audio-podcast-pane .koinonia-podcast-section-head {
@@ -586,29 +539,6 @@
   .audio-podcast-pane .koinonia-podcast-library-tabs button {
     padding-inline: 2px;
     font-size: 12px;
-  }
-
-  .podcast-masthead {
-    grid-template-columns: minmax(0, 1fr) clamp(96px, 31vw, 164px);
-    min-height: 212px;
-    border-radius: 17px;
-  }
-
-  .podcast-masthead-copy {
-    padding: 19px 0 19px 16px;
-  }
-
-  .podcast-masthead-art {
-    width: calc(100% - 14px);
-  }
-
-  .audio-podcast-pane .podcast-masthead h2 {
-    font-size: clamp(39px, 10.5vw, 56px);
-  }
-
-  .podcast-masthead p {
-    margin-block: 9px 13px;
-    line-height: 1.36;
   }
 
   .audio-podcast-pane .koinonia-podcast-results,
