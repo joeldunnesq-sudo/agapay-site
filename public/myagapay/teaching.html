@@ -13,8 +13,8 @@
   <script src="/pwa-register.js?v=b41a4196ec973449" defer></script>
   <script src="/donor/session.js?v=c516cd6a6611e3be"></script>
   <script src="/myagapay-shell.js?v=61879b83e75545fc"></script>
-  <script src="/myagapay/teaching-presentation.js?v=b2ed57d9ef1149a7" defer></script>
-  <script src="/myagapay/teaching.js?v=340616bc531763ea" defer></script>
+  <script src="/myagapay/teaching-presentation.js?v=f6399127e292532b" defer></script>
+  <script src="/myagapay/teaching.js?v=73af825acd171a17" defer></script>
   <link rel="manifest" href="/myagapay/manifest.webmanifest?v=e964b08b0ddac3d9" />
   <link rel="apple-touch-icon" sizes="180x180" href="/images/app/apple-touch-icon-blue.png" />
   <meta name="theme-color" content="#061522" />
@@ -115,6 +115,7 @@
                 <button type="button" onclick="clearKoinoniaPodcastQueue()" data-podcast-queue-action hidden>Clear</button>
               </div>
             </div>
+            <p data-podcast-queue-save-error role="status" hidden>Up Next couldn’t be saved on this device.</p>
             <div class="podcast-library-queue" data-podcast-queue-items><p class="feed-empty">Your queue is empty. Use the + button beside an episode to add it.</p></div>
           </section>
           <section class="koinonia-podcast-library-pane" data-podcast-library-pane="downloads" hidden>
@@ -196,6 +197,7 @@
       </dialog>
       <dialog class="podcast-queue-dialog" id="koinoniaPodcastQueueDrawer" aria-labelledby="koinoniaPodcastQueueHeading">
         <header><h2 id="koinoniaPodcastQueueHeading">Up Next</h2><button type="button" onclick="clearKoinoniaPodcastQueue()" data-podcast-queue-action hidden>Clear</button><button class="koinonia-drawer-close" type="button" onclick="toggleKoinoniaPodcastQueue(false)" aria-label="Close Up Next" autofocus>×</button></header>
+        <p data-podcast-queue-save-error role="status" hidden>Up Next couldn’t be saved on this device.</p>
         <div id="koinoniaPodcastQueueList" data-podcast-queue-items><span>Your queue is empty.</span></div>
       </dialog>
       <nav class="mobile-tabbar" aria-label="Donor navigation"></nav>

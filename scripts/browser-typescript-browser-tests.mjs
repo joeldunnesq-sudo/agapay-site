@@ -492,15 +492,19 @@ try {
     serviceWorkers: 'block',
   });
   try {
-    const teachingPage = await teachingContext.newPage(),
-      teachingErrors = [],
+    const teachingErrors = [],
       teachingApi = [];
+    teachingContext.on('page', (page) => page.on('pageerror', (error) => teachingErrors.push(error.message)));
     let position = 42,
       postRead = false,
       offlineMedia = false;
     const feedUrl = 'https://feed.test/show.xml';
-    teachingPage.on('pageerror', (error) => teachingErrors.push(error.message));
-    await teachingPage.addInitScript(() => {
+    await teachingContext.addInitScript((origin) => {
+      if (location.origin !== origin) return;
+      if (!localStorage.getItem('agapayDonorToken')) {
+        localStorage.setItem('agapayDonorToken', 'teaching-fixture');
+        localStorage.setItem('agapayDonorEmail', 'listener@example.test');
+      }
       window.teachingFixture = { played: [], unread: [] };
       window.MyAgapayShell = {
         authHeaders: (extra) => ({ ...extra, Authorization: 'Bearer teaching-fixture' }),
@@ -553,12 +557,12 @@ try {
       HTMLMediaElement.prototype.load = function () {
         queueMicrotask(() => this.dispatchEvent(new Event('loadedmetadata')));
       };
-    });
+    }, origin);
     await teachingContext.route('**/*', async (route) => {
       const request = route.request(),
         url = new URL(request.url());
       if (request.resourceType() === 'script') {
-        if (['/myagapay/teaching.js', '/myagapay/teaching-presentation.js'].includes(url.pathname))
+        if (['/donor/session.js', '/myagapay/teaching.js', '/myagapay/teaching-presentation.js'].includes(url.pathname))
           return route.continue();
         return route.fulfill({ contentType: 'text/javascript', body: '' });
       }
@@ -615,7 +619,7 @@ try {
       if (url.pathname === '/api/listen/rss')
         return route.fulfill({
           contentType: 'application/xml',
-          body: '<rss><channel><title>Fixture Podcast</title><item><guid>episode-one</guid><title>&lt;Episode&gt;</title><pubDate>2026-10-16</pubDate><duration>300</duration><description>Fixture description</description><enclosure url="https://media.test/one.mp3" /></item></channel></rss>',
+          body: '<rss><channel><title>Fixture Podcast</title><item><guid>episode-one</guid><title>&lt;Episode&gt;</title><pubDate>2026-10-16</pubDate><duration>300</duration><description>Fixture description</description><enclosure url="https://media.test/one.mp3" /></item><item><guid>episode-two</guid><title>Second episode</title><pubDate>2026-10-15</pubDate><enclosure url="https://media.test/two.mp3" /></item></channel></rss>',
         });
       if (url.pathname === '/api/listen/audio')
         return route.fulfill({ contentType: 'audio/mpeg', body: Buffer.from([1, 2, 3, 4]) });
@@ -623,6 +627,7 @@ try {
     });
     const resumeUrl =
       '/myagapay/teaching.html?mode=podcasts&feed=' + encodeURIComponent(feedUrl) + '&episode=episode-one';
+    let teachingPage = await teachingContext.newPage();
     await teachingPage.goto(origin + resumeUrl + '&player=full');
     await teachingPage.locator('#koinoniaPodcastPlayer.is-expanded').waitFor();
     await teachingPage.waitForFunction(() => navigator.mediaSession.metadata?.title === '<Episode>');
@@ -641,6 +646,12 @@ try {
     assert.equal(await teachingPage.locator('#koinoniaPodcastAudio').evaluate((audio) => audio.playbackRate), 1.25);
     await teachingPage.locator('[onclick="queueKoinoniaPodcastLatestEpisode(0)"]').click();
     assert.ok((await teachingPage.locator('#koinoniaPodcastQueueCount').innerText()).includes('1 Up Next'));
+    await teachingPage.locator('[onclick="queueKoinoniaPodcastLatestEpisode(1)"]').click();
+    await teachingPage.locator('[data-podcast-library-view="queue"]').click();
+    await teachingPage
+      .getByRole('group', { name: 'Queue actions for Second episode' })
+      .getByRole('button', { name: 'Play next' })
+      .click();
     await teachingPage.locator('#koinoniaPodcastAudio').evaluate((audio) => {
       audio.currentTime = 80;
     });
@@ -667,12 +678,23 @@ try {
     });
     assert.deepEqual(downloadedBytes, [1, 2, 3, 4]);
     await teachingPage.locator('#koinoniaPodcastAudio').evaluate((audio) => audio.pause());
-    await teachingPage.reload();
+    await teachingPage.close();
+    teachingPage = await teachingContext.newPage();
+    await teachingPage.goto(origin + '/myagapay/teaching.html?mode=podcasts');
     await teachingPage.waitForFunction(() =>
       document.querySelector('#koinoniaContinueList')?.textContent.includes('3:40 left')
     );
-    assert.ok((await teachingPage.locator('#koinoniaPodcastQueueList').innerText()).includes('Your queue is empty'));
-    await teachingPage.locator('[data-audio-library-mode="podcasts"]').click();
+    assert.deepEqual(await teachingPage.locator('#koinoniaPodcastQueueList strong').allTextContents(), [
+      'Second episode',
+      '<Episode>',
+    ]);
+    await teachingPage.locator('[data-podcast-library-view="queue"]').click();
+    await teachingPage
+      .getByRole('group', { name: 'Queue actions for Second episode' })
+      .getByRole('button', { name: 'Remove' })
+      .click();
+    await teachingPage.reload();
+    assert.deepEqual(await teachingPage.locator('#koinoniaPodcastQueueList strong').allTextContents(), ['<Episode>']);
     await teachingPage.locator('[data-podcast-library-view="downloads"]').click();
     await teachingPage.locator('[onclick="playDownloadedKoinoniaPodcast(0)"]').waitFor();
     offlineMedia = true;
@@ -687,7 +709,7 @@ try {
     );
     assert.deepEqual(teachingErrors, []);
     console.log(
-      'PASS - mobile Teaching read state, RSS playback resume/rate, progress saving, memory-only queue, exact cached media and network-blocked playback with a media adapter'
+      'PASS - mobile Teaching read state, RSS playback resume/rate, progress saving, saved Up Next order, exact cached media and network-blocked playback with a media adapter'
     );
   } finally {
     await teachingContext.close();
