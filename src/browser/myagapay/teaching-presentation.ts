@@ -79,24 +79,34 @@ function podcastCover(artwork: string | undefined) {
   }</span>`;
 }
 
+function renderPodcastEpisodeRows(target: HTMLElement, rows: string[], limit: number) {
+  const visibleRows = target.querySelector('[data-podcast-visible-rows]');
+  const extraRows = target.querySelector('[data-podcast-extra-rows]');
+  const disclosure = target.querySelector('details');
+  if (!visibleRows || !extraRows || !disclosure) return;
+  visibleRows.innerHTML = rows.slice(0, limit).join('');
+  extraRows.innerHTML = rows.slice(limit).join('');
+  disclosure.hidden = rows.length <= limit;
+  if (disclosure.hidden) disclosure.open = false;
+}
+
 function renderKoinoniaContinueListening() {
   const section = document.getElementById('koinoniaContinueListening');
   const list = document.getElementById('koinoniaContinueList');
   if (!section || !list) return;
   section.hidden = !koinoniaPodcastState.progressItems.length;
-  list.innerHTML = koinoniaPodcastState.progressItems
-    .map((item, index) => {
-      const duration = Number(item.durationSeconds) || 0;
-      const position = Math.max(0, Number(item.positionSeconds) || 0);
-      const percent = duration ? Math.min(100, Math.round((position / duration) * 100)) : 0;
-      const artwork = koinoniaPodcastState.subscriptions.find((show) => show.feedUrl === item.feedUrl)?.artwork;
-      return `<button type="button" class="koinonia-continue-item" onclick="resumeKoinoniaPodcastProgress(${index})">
+  const rows = koinoniaPodcastState.progressItems.map((item, index) => {
+    const duration = Number(item.durationSeconds) || 0;
+    const position = Math.max(0, Number(item.positionSeconds) || 0);
+    const percent = duration ? Math.min(100, Math.round((position / duration) * 100)) : 0;
+    const artwork = koinoniaPodcastState.subscriptions.find((show) => show.feedUrl === item.feedUrl)?.artwork;
+    return `<button type="button" class="koinonia-continue-item" onclick="resumeKoinoniaPodcastProgress(${index})">
       ${podcastCover(artwork)}
       <span class="podcast-resume-copy"><small>${teachingEscape(item.showTitle || 'Podcast')}</small><strong>${teachingEscape(item.episodeTitle || 'Untitled episode')}</strong><span class="koinonia-continue-progress" aria-hidden="true"><i style="width:${percent}%"></i></span><em>${duration > position ? `${podcastTime(duration - position)} left` : `${podcastTime(position)} listened`}</em></span>
       <span class="koinonia-continue-play" aria-label="Resume">${koinoniaIcon('play')}</span>
     </button>`;
-    })
-    .join('');
+  });
+  renderPodcastEpisodeRows(list, rows, 3);
 }
 
 async function renderKoinoniaPodcastDownloads() {
@@ -142,21 +152,25 @@ function renderKoinoniaPodcastLatest() {
   if (refresh) refresh.hidden = !koinoniaPodcastState.subscriptions.length;
   if (!koinoniaPodcastState.subscriptions.length) {
     status.textContent = '';
-    target.innerHTML =
-      '<div class="feed-empty"><strong>Your newest episodes will appear here</strong><p>Subscribe to a show to see its new episodes as they come out.</p></div>';
+    renderPodcastEpisodeRows(
+      target,
+      [
+        '<div class="feed-empty"><strong>Your newest episodes will appear here</strong><p>Subscribe to a show to see its new episodes as they come out.</p></div>',
+      ],
+      5
+    );
     return;
   }
   status.textContent = koinoniaPodcastState.latestEpisodes.length
     ? `${koinoniaPodcastState.latestEpisodes.length} recent episodes from ${koinoniaPodcastState.subscriptions.length} subscription${koinoniaPodcastState.subscriptions.length === 1 ? '' : 's'}`
     : 'No playable recent episodes were found.';
-  target.innerHTML = koinoniaPodcastState.latestEpisodes
-    .map(
-      (episode, index) => `<div class="koinonia-podcast-latest-row">
+  const rows = koinoniaPodcastState.latestEpisodes.map(
+    (episode, index) => `<div class="koinonia-podcast-latest-row">
     <button type="button" onclick="playKoinoniaPodcastLatestEpisode(${index})">${podcastCover(episode.image)}<span><small>${teachingEscape(episode.show)}</small><strong>${teachingEscape(episode.title)}</strong><em>${[teachingDate(episode.date), episode.duration].filter(Boolean).map(teachingEscape).join(' · ')}</em></span><b aria-hidden="true">${koinoniaIcon('play')}</b></button>
     <button type="button" class="podcast-queue-button" onclick="queueKoinoniaPodcastLatestEpisode(${index})" aria-label="Add ${teachingEscape(episode.title)} to Up Next" title="Add to Up Next"><span aria-hidden="true">+</span></button>
   </div>`
-    )
-    .join('');
+  );
+  renderPodcastEpisodeRows(target, rows, 5);
 }
 
 async function searchKoinoniaPodcasts(event: SubmitEvent) {
