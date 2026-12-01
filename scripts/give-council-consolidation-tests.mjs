@@ -7,6 +7,7 @@ import { readStewardshipHandlerSource } from './lib/stewardship-handler-source.m
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (file) => readFileSync(path.join(root, file), "utf8");
 const overview = read("public/give/index.html");
+const tithingGuide = read("public/tithing.html");
 const styles = read("public/styles/give.css");
 const server = read("server.mjs");
 const worker = read("src/worker.js");
@@ -106,6 +107,10 @@ for (const retiredFile of ["features", "how-it-works", "pricing", "security", "g
   assert.ok(!sitemap.includes(`https://agapay.app/give/${retiredFile}`), `${retiredFile} must not remain in the sitemap`);
 }
 assert.ok(sitemap.includes("<loc>https://agapay.app/give</loc>"), "the sitemap must retain the one canonical Give page");
+assert.ok(sitemap.includes("<loc>https://agapay.app/tithing</loc>"), "the sitemap must include the canonical tithing guide");
+assert.match(tithingGuide, /rel="canonical" href="https:\/\/agapay\.app\/tithing"/);
+assert.match(overview, /href="\/tithing">What is tithing\?/);
+assert.match(tithingGuide, /href="\/give">Explore the AGAPAY tithing app<\/a>/);
 assert.equal(existsSync(path.join(root, "public/downloads/agapay-parish-council-overview.pdf")), true, "the council proposal download must remain public");
 
 for (const screen of ["home", "community", "media"]) {
@@ -161,6 +166,9 @@ try {
     assert.equal(response.status, 200, `${pathName} must serve the consolidated overview`);
   }
   assert.equal((await fetch(`${origin}/give/request-demo`, { redirect: "manual" })).status, 200, "the demo workflow must remain a distinct route");
+  const guideResponse = await fetch(`${origin}/tithing`, { redirect: "manual" });
+  assert.equal(guideResponse.status, 200, "the clean tithing URL must serve the guide");
+  assert.match(await guideResponse.text(), /<h1 id="tithing-title">What is tithing\?<\/h1>/);
 } finally {
   await new Promise((resolve) => localServer.close(resolve));
 }
