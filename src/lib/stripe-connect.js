@@ -68,7 +68,7 @@ async function stripeGetConnectedRequest(env, path, stripeAccountId, signal) {
   const body = await response.json();
   return { ok: response.ok, status: response.status, body };
 }
-async function stripeFormConnectedRequest(env, path, form, stripeAccountId, method = 'POST') {
+async function stripeFormConnectedRequest(env, path, form, stripeAccountId, method = 'POST', idempotencyKey) {
   if (!env.STRIPE_SECRET_KEY) {
     return { ok: false, status: 500, body: { error: { message: 'STRIPE_SECRET_KEY is not configured' } } };
   }
@@ -77,6 +77,7 @@ async function stripeFormConnectedRequest(env, path, form, stripeAccountId, meth
     'Content-Type': 'application/x-www-form-urlencoded',
   };
   if (stripeAccountId) headers['Stripe-Account'] = stripeAccountId;
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
   const response = await fetch(`https://api.stripe.com${path}`, { method, headers, body: form });
   const body = await response.json();
   return { ok: response.ok, status: response.status, body };

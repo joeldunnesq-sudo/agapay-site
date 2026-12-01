@@ -1541,6 +1541,7 @@ body {
       }
 
       const submitBtn = document.getElementById('submitGiftBtn');
+      if (submitBtn.disabled) return;
       const originalText = submitBtn.textContent;
       submitBtn.disabled = true;
       submitBtn.textContent = 'Preparing secure checkout...';
@@ -1553,10 +1554,7 @@ body {
             [fund?.id, fund?.code, fund?.name].filter(Boolean).map(String).includes(String(festalDestinationId))
           )
           : null;
-        const response = await fetch('/api/create-checkout-session', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify({
+        const response = await fetch('/api/create-checkout-session', await givingCheckoutRequest('public-giving', {
             parishId: currentParish.id,
             giftType: selectedType,
             amount: selectedAmount,
@@ -1581,13 +1579,12 @@ body {
             coverFees: document.getElementById('feeCoverage').checked,
             firstName,
             lastName,
-            email,
-            ...(window.agapaySecurityPayload ? window.agapaySecurityPayload() : {})
-          })
-        });
+            email
+        }));
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.detail || result.error || 'Checkout failed');
         if (result.url) {
+          finishGivingCheckout('public-giving');
           window.location.href = result.url;
           return;
         }
@@ -1616,6 +1613,7 @@ body {
     initGivingPage();
   </script>
   <script src="/security.js?v=75eba12e9a4d5837" defer></script>
+  <script src="/give/checkout-attempt.js?v=dd1066adbb117849" defer></script>
 
 </body>
 </html>

@@ -7,7 +7,14 @@ import {
   normalizeGivingFrequency,
   stripeRecurringSchedule,
 } from '../payments/giving-checkout.js';
-import { json, normalizeEmail, rateLimit, verifyTurnstileIfConfigured } from '../lib/core.js';
+import { d1, json, normalizeEmail, rateLimit, verifyTurnstileIfConfigured } from '../lib/core.js';
+import {
+  checkoutAttemptKeyPattern,
+  checkoutAttemptLifetimeMs,
+  pinCheckoutCustomer,
+  reserveCheckoutAttempt,
+  saveCheckoutSession,
+} from '../payments/checkout-attempts.js';
 import '../lib/stewardship-funds.js';
 import '../lib/parish-onboarding.js';
 import '../lib/tax-exemption.js';
@@ -44,17 +51,22 @@ import {
 import { sendDonationReceiptIfNeeded } from './parish-checkout-shared.js';
 import './parish-registration-intake.js';
 import './parish-checkout.js';
+const checkoutCreated = { status: 201, headers: { 'Cache-Control': 'no-store' } };
 async function handleCheckout(request, env) {
   const limited = await rateLimit(request, env, 'checkout', { limit: 20, windowSeconds: 300 });
   if (limited) return limited;
   let body;
   try {
     body = await request.json();
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Expected a checkout object');
   } catch {
     return json({ error: 'Invalid JSON body' }, { status: 400 });
   }
   const turnstile = await verifyTurnstileIfConfigured(request, env, body.turnstileToken || body.cfTurnstileToken);
   if (turnstile) return turnstile;
+  const attemptId = request.headers.get('Idempotency-Key')?.toLowerCase();
+  if (attemptId !== void 0 && !checkoutAttemptKeyPattern.test(attemptId))
+    return json({ error: 'Invalid checkout attempt reference.' }, { status: 400 });
   const missing = requireFields(body, ['parishId', 'giftType', 'amount', 'firstName', 'email']);
   if (missing.length) return json({ error: 'Missing required fields', fields: missing }, { status: 422 });
   const amountCents = centsFromAmount(body.amount);
@@ -213,13 +225,6 @@ async function handleCheckout(request, env) {
     checkoutFinancials(amountCents, Boolean(body.coverFees), recurring, body.paymentMethod);
   const giftLabel = checkoutGiftType.replace(/-/g, ' ');
   const normalizedDonorName = donorName(body);
-  const customer = await findOrCreateDonorCustomer(env, parish, body);
-  if (!customer.ok) {
-    return json(
-      { error: 'Stripe customer setup failed', detail: customer.body.error?.message || 'Unknown Stripe error' },
-      { status: 502 }
-    );
-  }
   const checkoutMetadata = {
     public_anonymous: publicBoolean(body.publicAnonymous) ? 'true' : 'false',
     public_display_name: publicBoolean(body.publicAnonymous) ? 'Anonymous' : normalizedDonorName,
@@ -228,7 +233,6 @@ async function handleCheckout(request, env) {
     agapay_classification_version: '1',
     parish_id: parish.id,
     parish_name: parish.name || '',
-    stripe_customer_id: customer.body.id || '',
     donor_email: normalizedDonorEmail,
     donor_name: normalizedDonorName,
     donor_first_name: body.firstName || '',
@@ -257,7 +261,6 @@ async function handleCheckout(request, env) {
     mode: recurring ? 'subscription' : 'payment',
     success_url: successUrl,
     cancel_url: cancelUrl,
-    customer: customer.body.id,
     'line_items[0][quantity]': '1',
     'line_items[0][price_data][currency]': 'usd',
     'line_items[0][price_data][product_data][name]': `${parish.name} - ${giftLabel}`,
@@ -279,59 +282,106 @@ async function handleCheckout(request, env) {
       form.set('line_items[0][price_data][recurring][interval_count]', String(recurringSchedule.count));
     }
   }
+  const db = d1(env);
+  if (attemptId && !db)
+    return json({ error: 'Checkout is temporarily unavailable. Please try again.' }, { status: 503 });
+  const attempt =
+    db && attemptId ? await reserveCheckoutAttempt(db, attemptId, parish.id, parish.stripeAccountId, form) : null;
+  if (attemptId && !attempt)
+    return json({ error: 'This checkout attempt was already used with different gift details.' }, { status: 409 });
+  if (attempt && Date.now() - attempt.created_at >= checkoutAttemptLifetimeMs)
+    return json(
+      { error: 'This checkout attempt has expired. Reload the giving page to start a new attempt.' },
+      { status: 409 }
+    );
+  if (attempt?.checkout_session_id) {
+    const offering2 = await loadDonorOfferingByCheckout(env, attempt.checkout_session_id);
+    if (offering2?.checkoutUrl)
+      return json({ id: attempt.checkout_session_id, url: offering2.checkoutUrl, attemptId }, checkoutCreated);
+  }
+  let customerId = attempt?.customer_id || '';
+  if (!customerId) {
+    const customer = await findOrCreateDonorCustomer(
+      env,
+      parish,
+      body,
+      attemptId ? `giving-customer-${attemptId}` : void 0
+    );
+    const id = customer.body.id;
+    if (!customer.ok || !id) {
+      return json(
+        { error: 'Stripe customer setup failed', detail: customer.body.error?.message || 'Unknown Stripe error' },
+        { status: 502 }
+      );
+    }
+    customerId = db && attemptId ? await pinCheckoutCustomer(db, attemptId, id) : id;
+  }
+  form.set('customer', customerId);
+  form.set('metadata[stripe_customer_id]', customerId);
+  form.set(`${recurring ? 'subscription_data' : 'payment_intent_data'}[metadata][stripe_customer_id]`, customerId);
+  if (attemptId) form.set('client_reference_id', attemptId);
   const headers = {
     Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
     'Content-Type': 'application/x-www-form-urlencoded',
   };
   if (parish.stripeAccountId) headers['Stripe-Account'] = parish.stripeAccountId;
+  if (attemptId) headers['Idempotency-Key'] = `giving-checkout-${attemptId}`;
   const stripeResponse = await fetch('https://api.stripe.com/v1/checkout/sessions', {
     method: 'POST',
     headers,
     body: form,
   });
   const stripeBody = await stripeResponse.json();
-  if (!stripeResponse.ok) {
+  if (!stripeResponse.ok || !stripeBody.id || !stripeBody.url) {
     return json(
       { error: 'Stripe checkout session failed', detail: stripeBody.error?.message || 'Unknown Stripe error' },
       { status: 502 }
     );
   }
-  await storeDonorOffering(env, {
-    id: stripeBody.id,
-    recordType: recurring ? 'subscription_setup' : 'payment',
-    donorEmail: normalizedDonorEmail,
-    donorName: normalizedDonorName,
-    parishId: parish.id,
-    parishName: parish.name,
-    giftType: checkoutGiftType,
-    title: `${parish.name} - ${giftLabel}`,
-    fund: checkoutFund,
-    fundId: checkoutFundId,
-    campaign: checkoutCampaign,
-    campaignId: checkoutCampaignId,
-    campaignDescription: body.campaignDescription || '',
-    publicAnonymous: publicBoolean(body.publicAnonymous),
-    publicDisplayName: publicBoolean(body.publicAnonymous) ? 'Anonymous' : normalizedDonorName,
-    publicComment: publicComment(body.publicComment),
-    feastDescription: body.feastDescription || '',
-    inMemoriam: body.inMemoriam || '',
-    frequency: requestedFrequency,
-    amountCents,
-    chargeCents,
-    agapayFeeCents,
-    estimatedStripeFeeCents,
-    paymentMethod,
-    coverFees: Boolean(body.coverFees),
-    status: 'checkout_created',
-    paymentStatus: 'pending',
-    checkoutSessionId: stripeBody.id,
-    checkoutUrl: stripeBody.url || '',
-    stripeCustomerId: customer.body.id || '',
-    namesLiving: body.namesLiving || '',
-    namesDeparted: body.namesDeparted || '',
-    commemorationKind: checkoutGiftType === 'commemoration' ? commemorationKind : '',
-  });
-  return json({ id: stripeBody.id, url: stripeBody.url }, { status: 201 });
+  const offering = await storeDonorOffering(
+    env,
+    {
+      id: stripeBody.id,
+      recordType: recurring ? 'subscription_setup' : 'payment',
+      donorEmail: normalizedDonorEmail,
+      donorName: normalizedDonorName,
+      parishId: parish.id,
+      parishName: parish.name,
+      giftType: checkoutGiftType,
+      title: `${parish.name} - ${giftLabel}`,
+      fund: checkoutFund,
+      fundId: checkoutFundId,
+      campaign: checkoutCampaign,
+      campaignId: checkoutCampaignId,
+      campaignDescription: body.campaignDescription || '',
+      publicAnonymous: publicBoolean(body.publicAnonymous),
+      publicDisplayName: publicBoolean(body.publicAnonymous) ? 'Anonymous' : normalizedDonorName,
+      publicComment: publicComment(body.publicComment),
+      feastDescription: body.feastDescription || '',
+      inMemoriam: body.inMemoriam || '',
+      frequency: requestedFrequency,
+      amountCents,
+      chargeCents,
+      agapayFeeCents,
+      estimatedStripeFeeCents,
+      paymentMethod,
+      coverFees: Boolean(body.coverFees),
+      status: 'checkout_created',
+      paymentStatus: 'pending',
+      checkoutSessionId: stripeBody.id,
+      checkoutUrl: stripeBody.url || '',
+      stripeCustomerId: customerId,
+      namesLiving: body.namesLiving || '',
+      namesDeparted: body.namesDeparted || '',
+      commemorationKind: checkoutGiftType === 'commemoration' ? commemorationKind : '',
+    },
+    { insertOnly: Boolean(attemptId) }
+  );
+  if (db && attemptId) {
+    if (!offering) throw new Error('Unable to record giving checkout.');
+    await saveCheckoutSession(db, attemptId, stripeBody.id);
+  }
+  return json({ id: stripeBody.id, url: stripeBody.url, attemptId }, checkoutCreated);
 }
 async function handleCheckoutSessionStatus(request, env) {
   const limited = await rateLimit(request, env, 'checkout-status', { limit: 30, windowSeconds: 300 });

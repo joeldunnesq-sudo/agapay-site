@@ -9,6 +9,9 @@ import { sendDonorDonationReceiptEmail } from '../src/handlers/donor.js';
 import { sendDonationReceiptMessage } from '../src/payments/donation-receipts.js';
 import { initializeLedger, stripeClearingValidation } from '../src/accounting/index.js';
 import { findStripePayoutLedgerAlerts } from '../src/accounting/integrations/service.js';
+import { recordGiftPayoutLinks } from '../src/accounting/ledger/gift-payouts.js';
+import { traceAccountingGift } from '../src/accounting/ledger/gift-trace.js';
+import { wireStripePayoutToAccounting } from '../src/accounting/source-wiring.js';
 import worker from '../src/worker.js';
 import { handleCheckout } from '../src/handlers/parish-checkout.js';
 import { memoryRateLimiter } from './lib/memory-rate-limiter.mjs';
@@ -77,6 +80,8 @@ async function fixture(environment = 'production') {
   db.sqlite.exec(readFileSync('migrations/0125_donation_receipt_delivery.sql', 'utf8'));
   db.sqlite.exec(readFileSync('migrations/0002_stripe_event_status.sql', 'utf8'));
   db.sqlite.exec(readFileSync('migrations/0134_stripe_event_recovery.sql', 'utf8'));
+  db.sqlite.exec(readFileSync('migrations/0140_giving_checkout_attempts.sql', 'utf8'));
+  db.sqlite.exec(readFileSync('migrations/0141_giving_payout_gifts.sql', 'utf8'));
   db.sqlite.exec(readFileSync('migrations/0010_settlement_profiles.sql', 'utf8').split(/\r?\nALTER TABLE/)[0]);
   const ledger = database();
   for (const file of readdirSync('accounting-migrations')
@@ -764,6 +769,122 @@ try {
     assert.equal(response.status, 422, await response.text());
   }
   console.log('PASS - checkout rejects disabled recurring gifts, commemorations, and inactive or unknown campaigns');
+
+  const attemptKey = crypto.randomUUID();
+  const submit = (amount = 10, key = attemptKey) =>
+    handleCheckout(
+      new Request('https://agapay.test/api/create-checkout-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+        body: JSON.stringify({
+          parishId: 'parish-a',
+          giftType: 'general',
+          amount,
+          firstName: 'Test',
+          email: base.donorEmail,
+        }),
+      }),
+      env
+    );
+  const providerSessions = new Map();
+  const checkoutCalls = [];
+  let checkoutCustomerLookups = 0;
+  globalThis.fetch = async (url, options) => {
+    if (url.includes('/v1/customers?')) {
+      checkoutCustomerLookups++;
+      return Response.json({ data: [{ id: 'cus_retry' }] });
+    }
+    if (url.includes('/v1/payment_intents/')) return Response.json({ id: 'pi_retry_1' });
+    if (url === 'https://api.resend.com/emails') return Response.json({ id: 'email_retry_gift' });
+    assert.equal(url, 'https://api.stripe.com/v1/checkout/sessions');
+    assert.equal(options.headers['Stripe-Account'], 'acct_test');
+    const key = options.headers['Idempotency-Key'];
+    assert.ok(key.startsWith('giving-checkout-'));
+    const form = options.body.toString();
+    checkoutCalls.push({ key, form });
+    let session = providerSessions.get(key);
+    if (!session) {
+      const id = `cs_retry_${providerSessions.size + 1}`;
+      session = { id, url: `https://checkout.stripe.com/${id}` };
+      providerSessions.set(key, session);
+      if (providerSessions.size === 1) throw new Error('connection closed after Stripe created the session');
+    }
+    return Response.json(session);
+  };
+  await assert.rejects(submit(), /connection closed/);
+  assert.equal(providerSessions.size, 1);
+  assert.equal(await loadDonorOfferingById(env, 'cs_retry_1'), null);
+  const [firstRetry, concurrentRetry] = await Promise.all([submit(), submit()]);
+  for (const response of [firstRetry, concurrentRetry]) {
+    assert.equal(response.status, 201);
+    assert.deepEqual(await response.json(), {
+      ...providerSessions.get(`giving-checkout-${attemptKey}`),
+      attemptId: attemptKey,
+    });
+  }
+  assert.ok(checkoutCalls.every(({ key, form }) => key === checkoutCalls[0].key && form === checkoutCalls[0].form));
+  assert.equal(checkoutCustomerLookups, 1);
+  assert.equal(env.AGAPAY_DB.sqlite.prepare("SELECT COUNT(*) n FROM donor_offerings WHERE id='cs_retry_1'").get().n, 1);
+  assert.equal((await submit(25)).status, 409);
+  assert.equal(providerSessions.size, 1);
+  const paid = await paidBankGift(env, 'retry_1');
+  assert.equal((await submit()).status, 201);
+  assert.equal((await loadDonorOfferingById(env, paid.id)).paymentStatus, 'paid');
+  assert.equal((await submit(10, crypto.randomUUID())).status, 201);
+  assert.equal(providerSessions.size, 2);
+  env.AGAPAY_DB.sqlite.prepare('UPDATE giving_checkout_attempts SET created_at=0 WHERE id=?').run(attemptKey);
+  assert.equal((await submit()).status, 409);
+  assert.equal(providerSessions.size, 2);
+  console.log('PASS - ambiguous checkout and concurrent retries reuse one Stripe session and preserve the paid gift');
+
+  await recordGiftPayoutLinks(env.AGAPAY_DB, 'parish-a', '2026-12', [
+    { giftId: paid.id, payoutId: 'po_gift_trace', balanceTransactionId: 'txn_gift_trace', netCents: 975 },
+  ]);
+  const ledger = env.LEDGER_A.sqlite;
+  ledger.exec("UPDATE accounting_integration_settings SET default_bank_account_id='acct_1010'");
+  const payoutEntry = await wireStripePayoutToAccounting(env, 'parish-a', {
+    id: 'po_gift_trace',
+    amount: 975,
+    currency: 'USD',
+    occurredAt: invoice.created,
+  });
+  assert.equal(payoutEntry.status, 'posted');
+  ledger.exec(`
+    INSERT INTO accounting_bank_accounts (id,name,account_id,account_type)
+      VALUES ('trace_bank','Trace bank','acct_1010','checking');
+    INSERT INTO accounting_reconciliation_sessions
+      (id,bank_account_id,statement_start_date,statement_end_date,statement_beginning_balance,
+       statement_ending_balance,status,created_by_actor_type,created_by_actor_id)
+      VALUES ('trace_statement','trace_bank','2026-12-01','2026-12-31',0,975,'completed','platform_user','fixture');
+    INSERT INTO accounting_bank_transactions
+      (id,bank_account_id,source_type,posted_date,description,normalized_description,amount,
+       direction,match_status,matched_amount,unmatched_amount,duplicate_hash,raw_row_hash)
+      VALUES ('trace_transaction','trace_bank','csv','2026-12-10','Payout','payout',975,'credit','matched',975,0,'a','b');
+    INSERT INTO accounting_reconciliation_items
+      (id,reconciliation_session_id,bank_transaction_id,journal_entry_id,journal_line_id,match_group_id,matched_amount,match_type)
+      SELECT 'trace_match','trace_statement','trace_transaction',j.id,l.id,'trace_group',975,'stripe_payout'
+      FROM accounting_journal_entries j JOIN accounting_journal_lines l ON l.journal_entry_id=j.id
+      JOIN accounting_integration_source_events e ON e.journal_entry_id=j.id
+      WHERE e.payout_id='po_gift_trace' AND l.account_id='acct_1010';
+  `);
+  const trace = await traceAccountingGift(env.AGAPAY_DB, env.LEDGER_A, 'parish-a', paid.payment_intent, true);
+  assert.equal(trace.attemptId, attemptKey);
+  assert.equal(trace.gifts[0].id, paid.id);
+  assert.equal(trace.gifts[0].paymentStatus, 'paid');
+  assert.ok(
+    trace.gifts[0].ledgerEvents.some((item) => item.source_type === 'donation_succeeded' && item.journal_entry_id)
+  );
+  assert.equal(trace.gifts[0].payouts[0].payout_id, 'po_gift_trace');
+  assert.equal(trace.gifts[0].payouts[0].net_cents, 975);
+  assert.equal(trace.gifts[0].payouts[0].journals[0].bankMatches[0].status, 'completed');
+  assert.equal(Object.hasOwn(trace.gifts[0], 'donorEmail'), false);
+  assert.equal(await traceAccountingGift(env.AGAPAY_DB, env.LEDGER_A, 'parish-b', paid.payment_intent, true), null);
+  assert.equal(await traceAccountingGift(env.AGAPAY_DB, env.LEDGER_A, 'parish-b', attemptKey, true), null);
+  assert.equal(
+    (await traceAccountingGift(env.AGAPAY_DB, env.LEDGER_A, 'parish-a', paid.id, false)).gifts[0].payouts,
+    null
+  );
+  console.log('PASS - gift trace connects payment, journal, and verified payout and respects parish and staff scope');
 } finally {
   globalThis.fetch = originalFetch;
 }

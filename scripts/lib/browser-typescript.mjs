@@ -255,6 +255,7 @@ export const browserTypeScriptEntries = Object.freeze([
   { source: 'src/browser/parish/features/onboarding.ts', output: 'public/parish/features/onboarding.js' },
   { source: 'src/browser/admin/controllers/tax-exemptions.ts', output: 'public/admin/controllers/tax-exemptions.js' },
   { source: 'src/browser/myagapay/exchange.ts', output: 'public/myagapay/exchange.js' },
+  { source: 'src/browser/give/checkout-attempt.ts', output: 'public/give/checkout-attempt.js' },
   { source: 'src/browser/give/embed.ts', output: 'public/give/embed.js' },
   {
     source: 'src/browser/parish/features/accounting/workspace.ts',
@@ -265,7 +266,11 @@ export const browserTypeScriptEntries = Object.freeze([
     classicSupportSources: ['src/browser/parish/features/accounting/report-experience.ts'],
     output: 'public/parish/features/accounting/reports.js',
   },
-  { source: 'src/browser/parish/features/accounting/ledger.ts', output: 'public/parish/features/accounting/ledger.js' },
+  {
+    source: 'src/browser/parish/features/accounting/ledger.ts',
+    output: 'public/parish/features/accounting/ledger.js',
+    classicSupportSources: ['src/browser/parish/features/accounting/gift-trace.ts'],
+  },
   {
     source: 'src/browser/parish/features/accounting/banking.ts',
     output: 'public/parish/features/accounting/banking.js',

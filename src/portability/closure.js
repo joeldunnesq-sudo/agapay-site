@@ -22,6 +22,7 @@ const FINANCIAL_TABLES = new Set(
 FINANCIAL_TABLES.add('accounting_entities');
 FINANCIAL_TABLES.add('accounting_databases');
 FINANCIAL_TABLES.add('giving_funds');
+FINANCIAL_TABLES.add('giving_payout_gifts');
 FINANCIAL_TABLES.add('outside_gift_details');
 FINANCIAL_TABLES.add('agapay_service_invoices');
 FINANCIAL_TABLES.add('outside_gift_audit');

@@ -381,7 +381,7 @@ import type {} from '../../native-contracts.js';
     event.preventDefault();
     const status = el('campaignCheckoutStatus');
     const submit = el('giveBtn');
-    if (!activeCampaign || !activeParish) return;
+    if (!activeCampaign || !activeParish || submit.disabled) return;
 
     const amount = Number(el('campaignAmount')?.value || 0);
     const firstName = String(el('campaignFirstName')?.value || '').trim();
@@ -411,10 +411,10 @@ import type {} from '../../native-contracts.js';
     const checkoutWindow = window.AGAPAYCampaignEmbed ? window.open('about:blank', '_blank') : null;
     if (checkoutWindow) checkoutWindow.opener = null;
     try {
-      const response = await fetch('/api/create-checkout-session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
+      await window.agapayWaitForSecurity?.();
+      const response = await fetch(
+        '/api/create-checkout-session',
+        await givingCheckoutRequest('campaign', {
           parishId: activeParish.parishId || activeParish.id || '',
           giftType: 'campaign',
           amount,
@@ -432,9 +432,8 @@ import type {} from '../../native-contracts.js';
           returnPath: window.AGAPAYCampaignEmbed
             ? new URL(activeCanonicalUrl).pathname
             : window.location.pathname + window.location.search,
-          ...(window.agapaySecurityPayload ? window.agapaySecurityPayload() : {}),
-        }),
-      });
+        })
+      );
       const result = (await response.json().catch(() => ({}))) as {
         detail?: string;
         error?: string;
@@ -458,12 +457,14 @@ import type {} from '../../native-contracts.js';
           }
           return;
         }
+        finishGivingCheckout('campaign');
         window.location.href = result.url;
         return;
       }
       throw new Error(result.message || 'Stripe checkout did not return a link.');
     } catch (err) {
       if (checkoutWindow && !checkoutWindow.closed) checkoutWindow.close();
+      window.agapayResetSecurity?.();
       status.textContent = (err as Error).message || 'Checkout failed. Please try again.';
       status.className = 'campaign-checkout-status error';
     } finally {

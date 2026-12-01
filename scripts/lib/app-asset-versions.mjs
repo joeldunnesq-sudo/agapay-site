@@ -56,6 +56,7 @@ export const pageAssets = Object.freeze([
   '/parish/features/accounting/reports.js',
   '/parish/accounting-reports.css',
   '/give/embed.js',
+  '/give/checkout-attempt.js',
   '/myagapay/exchange.js',
   '/admin/controllers/tax-exemptions.js',
   '/parish/features/onboarding.js',
