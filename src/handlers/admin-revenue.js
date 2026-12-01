@@ -128,6 +128,26 @@ function emptyDonationFeeSummary(now = /* @__PURE__ */ new Date()) {
     note: 'AGAPAY no longer charges a donation fee; this reflects legacy application-fee revenue from before the change.',
   };
 }
+async function loadOrganicSignups(env, now) {
+  if (!d1(env)) return null;
+  const from = new Date(now.getTime() - 28 * 24 * 60 * 60 * 1e3).toISOString();
+  const rows = await d1All(
+    env,
+    `SELECT json_extract(data, '$.organicSignup.landingPage') AS landingPage,
+       COUNT(*) AS created,
+       SUM(CASE WHEN email_verified_at != '' THEN 1 ELSE 0 END) AS verified
+     FROM donors
+     WHERE json_extract(data, '$.organicSignup.createdAt') >= ?1
+       AND json_extract(data, '$.organicSignup.createdAt') < ?2
+     GROUP BY landingPage`,
+    from,
+    now.toISOString()
+  );
+  return ['/', '/give', '/tithing'].map((landingPage) => {
+    const row = rows.find((item) => item.landingPage === landingPage);
+    return { landingPage, created: Number(row?.created ?? 0), verified: Number(row?.verified ?? 0) };
+  });
+}
 async function handleAdminPlatformSummary(request, env) {
   const limited = await rateLimit(request, env, 'admin-auth', { limit: 60, windowSeconds: 300 });
   if (limited) return limited;
@@ -244,16 +264,23 @@ async function handleAdminPlatformSummary(request, env) {
   const ytdDonationsCents = monthly.reduce((sum, item) => sum + item.ytdDonationsCents, 0);
   const giftCount = monthly.reduce((sum, item) => sum + item.giftCount, 0);
   const subscriptionRevenue = buildSubscriptionRevenueSummary(revenueRegistrations);
-  const givingImpact = await loadAdminGivingImpact(env, now).catch((error) => {
-    console.error('Admin giving impact query failed', error);
-    return null;
-  });
+  const [givingImpact, organicSignups] = await Promise.all([
+    loadAdminGivingImpact(env, now).catch((error) => {
+      console.error('Admin giving impact query failed', error);
+      return null;
+    }),
+    loadOrganicSignups(env, now).catch((error) => {
+      console.error('Admin organic signups query failed', error);
+      return null;
+    }),
+  ]);
   return json({
     summary: {
       givingImpact,
       year,
       generatedAt: now.toISOString(),
       overviewMetrics: buildAdminOverviewMetrics(revenueRegistrations, now, totalRegistered),
+      organicSignups,
       totalRegistered,
       totalVerified,
       connectedStripeAccounts,

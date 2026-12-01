@@ -1,5 +1,5 @@
 // Generated from src/browser/attribution.ts by npm run build:browser. Do not edit.
-import { captureTouch, readUtms, sanitizeTouch } from './attribution-core.js';
+import { captureTouch, isOrganicSearch, readUtms, sanitizeTouch } from './attribution-core.js';
 const FIRST_KEY = 'agapay.attribution.first.v1';
 const VISIT_KEY = 'agapay.attribution.visit.v1';
 const RETENTION = 90 * 24 * 60 * 60 * 1e3;
@@ -62,6 +62,14 @@ function getAttribution() {
   }
 }
 window.getAgapayAttribution = getAttribution;
+function getSignupLanding() {
+  const current = visit?.touch;
+  const touch = current?.category === 'Direct' ? firstTouch : current;
+  if (!touch || !isOrganicSearch(touch.category)) return null;
+  const { page, rawReferrer, source, medium, timestamp } = touch;
+  return { page, rawReferrer: rawReferrer ? new URL(rawReferrer).origin : '', source, medium, timestamp };
+}
+window.getAgapaySignupLanding = getSignupLanding;
 try {
   initialize();
 } catch {}

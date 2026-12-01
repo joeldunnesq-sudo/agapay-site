@@ -51,6 +51,7 @@ async function submit(event) {
         postalCode: document.getElementById('postalCode')?.value.trim() || '',
         country: document.getElementById('country')?.value.trim() || 'US',
         termsAccepted,
+        signupLanding: window.getAgapaySignupLanding?.(),
         ...(window.agapaySecurityPayload ? window.agapaySecurityPayload() : {}),
       }),
     });

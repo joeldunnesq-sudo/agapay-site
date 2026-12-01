@@ -64,6 +64,7 @@ async function submit(event: Event) {
         postalCode: (document.getElementById('postalCode') as HTMLInputElement | null)?.value.trim() || '',
         country: (document.getElementById('country') as HTMLInputElement | null)?.value.trim() || 'US',
         termsAccepted,
+        signupLanding: window.getAgapaySignupLanding?.(),
         ...(window.agapaySecurityPayload ? window.agapaySecurityPayload() : {}),
       }),
     });

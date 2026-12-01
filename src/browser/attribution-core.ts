@@ -71,6 +71,9 @@ export function readUtms(url: string) {
     return {};
   }
 }
+export function isOrganicSearch(category: string) {
+  return category === 'Google / Organic' || category === 'Bing / Organic';
+}
 export function sanitizeTouch(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const touch: AttributionTouch = Object.fromEntries(
@@ -104,6 +107,7 @@ export function sanitizeAttribution(
   }
 }
 export function captureTouch(url: string, referrer: string, timestamp: string) {
+  if (!cleanUrl(url)) return null;
   let external = cleanUrl(referrer);
   try {
     if (new URL(url).origin === new URL(external).origin) external = '';
@@ -111,8 +115,11 @@ export function captureTouch(url: string, referrer: string, timestamp: string) {
     /* No referrer. */
   }
   const utms = readUtms(url);
+  const params = new URL(url).searchParams;
+  const paidSearch = ['gclid', 'gbraid', 'wbraid', 'msclkid'].some((key) => params.get(key));
   return sanitizeTouch({
     ...utms,
+    medium: paidSearch ? 'cpc' : utms.medium,
     source: utms.source || host(external),
     rawReferrer: external,
     referringUrl: referrer,

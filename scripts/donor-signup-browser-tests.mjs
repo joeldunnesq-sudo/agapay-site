@@ -7,16 +7,23 @@ try {
   const page = await browser.newPage({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
   let response = { status: 409, body: { error: 'A donor account already exists for this email. Please log in.' } };
   let requests = 0;
+  let lastSignup;
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.hostname !== 'signup.test') return route.abort();
     if (url.pathname === '/api/donor/signup') {
       requests++;
+      lastSignup = route.request().postDataJSON();
       return route.fulfill({ status: response.status, json: response.body });
     }
     if (url.pathname.startsWith('/api/'))
       return route.fulfill({ json: url.pathname.includes('security') ? { enabled: false } : { parishes: [] } });
-    const path = url.pathname === '/myagapay/signup' ? '/myagapay/signup.html' : url.pathname;
+    const pages = {
+      '/myagapay/signup': '/myagapay/signup.html',
+      '/tithing': '/tithing.html',
+      '/give': '/give/index.html',
+    };
+    const path = pages[url.pathname] || url.pathname;
     try {
       const body = await readFile(resolve('public', '.' + path));
       return route.fulfill({
@@ -29,7 +36,11 @@ try {
       return route.fulfill({ status: 404, body: '' });
     }
   });
-  await page.goto('https://signup.test/myagapay/signup');
+  await page.goto('https://signup.test/tithing', { referer: 'https://www.google.com/' });
+  await page.waitForFunction(() => Boolean(window.getAgapaySignupLanding?.()));
+  await page.locator('main a[href="/give"]').first().click();
+  await page.getByRole('link', { name: 'Create My AGAPAY account' }).first().click();
+  await page.waitForFunction(() => Boolean(window.getAgapaySignupLanding?.()));
   await page.locator('#signupSubmit').click();
   assert.match(await page.locator('#signupStatus').textContent(), /required fields/);
   for (const [id, value] of Object.entries({
@@ -47,6 +58,8 @@ try {
   await page.locator('#signupSubmit').click();
   await page.waitForFunction(() => document.getElementById('signupAccountActions').hidden === false);
   assert.equal(requests, 1);
+  assert.equal(lastSignup.signupLanding.page, 'https://signup.test/tithing');
+  assert.equal(lastSignup.signupLanding.rawReferrer, 'https://www.google.com');
   assert.match(await page.locator('#signupStatus').textContent(), /already exists/);
   assert.equal(await page.locator('#signupAccountActions').isVisible(), true);
   assert.equal(await page.locator('#signupSubmit').isEnabled(), true);
@@ -64,7 +77,13 @@ try {
   await page.locator('#signupSubmit').click();
   await page.waitForFunction(() => document.getElementById('signupStatus').textContent.includes('Account created'));
   assert.equal(await page.locator('#signupNextStep').isVisible(), true);
-  console.log('PASS - mobile signup validation, duplicate account, blocked challenge, and blocked storage feedback');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('https://signup.test/give?gclid=test-ad', { referer: 'https://www.google.com/' });
+  await page.waitForFunction(() => typeof window.getAgapaySignupLanding === 'function');
+  await page.getByRole('link', { name: 'Create My AGAPAY account' }).first().click();
+  await page.waitForFunction(() => typeof window.getAgapaySignupLanding === 'function');
+  assert.equal(await page.evaluate(() => window.getAgapaySignupLanding()), null);
+  console.log('PASS - signup feedback and preservation of organic attribution across marketing pages');
 } finally {
   await browser.close();
 }

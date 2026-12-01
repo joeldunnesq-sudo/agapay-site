@@ -3,7 +3,11 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { transformSync } from 'esbuild';
 import { contactTestStore } from './lib/contact-test-store.mjs';
+import { memoryRateLimiter } from './lib/memory-rate-limiter.mjs';
 import { handleContact } from '../src/handlers/contact.js';
+import { handleDonorSignup } from '../src/handlers/donor-authentication.js';
+import { handleDonorVerify } from '../src/handlers/donor-password-recovery.js';
+import { loadDonor } from '../src/lib/core.js';
 import * as attribution from '../public/attribution-core.js';
 import { attributionEmail } from '../src/lib/lead-attribution.js';
 import { sanitizePublicRegistrationInput } from '../src/lib/registration-intake.js';
@@ -164,6 +168,44 @@ try {
   globalThis.fetch = originalFetch;
 }
 db.close();
+
+const donorStore = new Map();
+const donorEnv = {
+  AGAPAY_TEST_MODE: '1',
+  AGAPAY_RATE_LIMITER: memoryRateLimiter(),
+  AGAPAY_REGISTRATIONS: {
+    get: async (key) => donorStore.get(key) ?? null,
+    put: async (key, value) => donorStore.set(key, value),
+  },
+};
+const email = 'organic-signup@example.test';
+const signup = await handleDonorSignup(
+  new Request(`${base}/api/donor/signup`, {
+    method: 'POST',
+    body: JSON.stringify({
+      email,
+      donorName: 'Synthetic Member',
+      password: 'synthetic-password',
+      termsAccepted: true,
+      signupLanding: {
+        page: `${base}/tithing/?utm_term=example`,
+        rawReferrer: 'https://www.google.com',
+        timestamp: new Date().toISOString(),
+      },
+    }),
+  }),
+  donorEnv
+);
+assert.equal(signup.status, 201);
+const signupBody = await signup.json();
+assert.equal(signupBody.donor.organicSignup, undefined);
+const donor = await loadDonor(donorEnv, email);
+assert.deepEqual(donor.organicSignup, { landingPage: '/tithing', createdAt: donor.createdAt });
+const verify = await handleDonorVerify(new Request(signupBody.verificationUrl), donorEnv);
+assert.equal(verify.status, 200);
+const verified = await loadDonor(donorEnv, email);
+assert.ok(verified.emailVerifiedAt);
+assert.deepEqual(verified.organicSignup, donor.organicSignup);
 console.log(
-  'PASS - attribution journeys, privacy, storage failures, normalization, legacy submissions, SQLite persistence and contact emails'
+  'PASS - attribution journeys, privacy, storage failures, normalization, legacy submissions, contact emails, and verified signups'
 );
