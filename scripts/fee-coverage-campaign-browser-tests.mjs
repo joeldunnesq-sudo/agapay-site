@@ -9,6 +9,7 @@ try {
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.hostname !== 'demo.test') return route.fulfill({ body: '' });
+    if (url.pathname === '/api/security/config') return route.fulfill({ json: { turnstileEnabled: false } });
     if (url.pathname === '/api/campaign')
       return route.fulfill({
         json: {

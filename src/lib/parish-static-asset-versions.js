@@ -20,7 +20,7 @@ export const parishStaticAssetVersions = Object.freeze({
   '/parish/features/accounting/banking.js': '08fbaf1d4dd1c233',
   '/parish/features/accounting/close.js': 'e44a05281e8309c3',
   '/parish/features/accounting/funds.js': '3e6a3117acd35c59',
-  '/parish/features/accounting/ledger.js': 'c1e20dad34b0c1fd',
+  '/parish/features/accounting/ledger.js': 'fdcbc1b5f92e3cfa',
   '/parish/features/accounting/migration.js': '965e6d66dfef545f',
   '/parish/features/accounting/payables.js': '68cdfc50849620b3',
   '/parish/features/accounting/report-documents.js': 'fd8112a2f8862524',

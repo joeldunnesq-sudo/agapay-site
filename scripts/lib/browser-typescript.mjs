@@ -266,11 +266,7 @@ export const browserTypeScriptEntries = Object.freeze([
     classicSupportSources: ['src/browser/parish/features/accounting/report-experience.ts'],
     output: 'public/parish/features/accounting/reports.js',
   },
-  {
-    source: 'src/browser/parish/features/accounting/ledger.ts',
-    output: 'public/parish/features/accounting/ledger.js',
-    classicSupportSources: ['src/browser/parish/features/accounting/gift-trace.ts'],
-  },
+  { source: 'src/browser/parish/features/accounting/ledger.ts', output: 'public/parish/features/accounting/ledger.js' },
   {
     source: 'src/browser/parish/features/accounting/banking.ts',
     output: 'public/parish/features/accounting/banking.js',
