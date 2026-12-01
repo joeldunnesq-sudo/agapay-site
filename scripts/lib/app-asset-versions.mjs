@@ -183,6 +183,7 @@ export const appAssets = Object.freeze([
   '/myagapay/library.css',
   '/myagapay/parish-feature-hero.css',
   '/myagapay/podcasts.css',
+  '/myagapay/video-library.css',
   '/myagapay/app-header.css',
   '/myagapay/app-header.js',
   '/myagapay/groups.js',
