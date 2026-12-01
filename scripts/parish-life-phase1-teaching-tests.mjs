@@ -381,7 +381,7 @@ assert.match(
 assert.match(sources['src/routes/parish.js'], /handleParishTeaching\(request, env, parishId,[\s\S]*, ctx\)/);
 assert.match(
   sources['public/myagapay/parish-life.js'],
-  /id="listenHeading">Audio Library<[\s\S]*href=['"]\/myagapay\/teaching\?mode=parish['"][\s\S]*Latest audio/
+  /id="listenHeading">[\s\S]*?>Audio Library[\s\S]*href=['"]\/myagapay\/teaching\?mode=parish['"][\s\S]*Latest audio/
 );
 assert.ok(
   includesJavaScriptFragment(

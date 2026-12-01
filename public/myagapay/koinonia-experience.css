@@ -223,17 +223,20 @@ button.koinonia-shortcut { width: 100%; border: 0; background: transparent; colo
 }
 .parish-life-audio-summary {
   display: flex;
-  align-items: end;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
+  width: 100%;
   min-height: clamp(110px, 15vw, 170px);
+  border: 0;
   border-radius: 15px;
-  padding: clamp(16px, 3vw, 32px);
-  list-style: none;
+  padding: clamp(16px, 3vw, 32px) clamp(16px, 3vw, 32px) 13px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
 }
-.parish-life-audio-summary::-webkit-details-marker { display: none; }
-.parish-life-audio-feature[open] .parish-life-audio-summary { padding-bottom: 13px; }
 .parish-life-audio-feature h3 {
   margin: 0;
   color: inherit;
@@ -254,7 +257,7 @@ button.koinonia-shortcut { width: 100%; border: 0; background: transparent; colo
   stroke-linejoin: round;
 }
 .parish-life-audio-summary:hover svg { background: #1f4157; }
-.parish-life-audio-feature[open] .parish-life-audio-summary svg { transform: rotate(180deg); }
+.parish-life-audio-summary[aria-expanded="true"] svg { transform: rotate(180deg); }
 .parish-life-audio-summary:focus-visible { outline: 2px solid #f4d994; outline-offset: -4px; }
 .parish-life-audio-links {
   display: flex;
@@ -290,14 +293,16 @@ button.koinonia-shortcut { width: 100%; border: 0; background: transparent; colo
 }
 .parish-life-audio-links a:hover svg { stroke: currentColor; }
 .koinonia-landing-page .parish-life-media-grid { display:grid; gap:14px; }
+.koinonia-landing-page .parish-life-listen-section[hidden] { display:none; }
 .koinonia-landing-page :is(.parish-life-media, #parishLifeNewsMount) .parish-life-section-head h3 {
   margin:0;
   color:#18354b;
   font:600 23px/1.1 'Cormorant Garamond',Georgia,serif;
 }
 @media (min-width: 701px) {
-  .koinonia-landing-page .parish-life-media-grid:has(> :nth-child(2)) {
+  .koinonia-landing-page .parish-life-media-grid:has(> :not([hidden]) + section) {
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
     align-items: start;
   }
+  .koinonia-landing-page .parish-life-media-grid:has(> [hidden]) .parish-life-video-thumb { max-height:240px; }
 }
