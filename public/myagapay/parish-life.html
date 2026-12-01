@@ -14,16 +14,16 @@
   <script src="/pwa-register.js?v=b41a4196ec973449" defer></script>
   <script src="/donor/session.js?v=c516cd6a6611e3be"></script>
   <script src="/myagapay-shell.js?v=61879b83e75545fc"></script>
-  <script src="/donor/controllers/calendar.js?v=654127bbad4ef6d9" defer></script>
+  <script src="/donor/controllers/calendar.js?v=d4a02be96ed24b8b" defer></script>
   <script src="/donor/controllers/history.js?v=5634795bbdf2fb25" defer></script>
   <script src="/donor/controllers/sacraments.js?v=0fcb331d33fa2cd0" defer></script>
   <script src="/donor/app.js?v=e74635ff6bfc2af3" defer></script>
-  <script src="/myagapay/parish-life.js?v=c74e14f87710e03f" defer></script>
+  <script src="/myagapay/parish-life.js?v=c3ab994d4db071eb" defer></script>
   <link rel="manifest" href="/myagapay/manifest.webmanifest?v=e964b08b0ddac3d9" />
   <link rel="apple-touch-icon" sizes="180x180" href="/images/app/apple-touch-icon-blue.png" />
   <meta name="theme-color" content="#0c1d25" />
-<link rel="stylesheet" href="/myagapay/koinonia-experience.css?v=59dbaebf6bef20fe" /><script src="/myagapay/koinonia-experience.js?v=5139c2c2515fc11f" defer></script><link rel="stylesheet" href="/myagapay/liturgical-hero.css?v=7cc9d2227a426e5a" /><link rel="stylesheet" href="/myagapay/app-header.css?v=7fb89be7cb2a9890" />
-<script src="/myagapay/app-header.js?v=d50f6516502a6b07" defer></script>
+<link rel="stylesheet" href="/myagapay/koinonia-experience.css?v=28b1667763bbfd53" /><script src="/myagapay/koinonia-experience.js?v=ec51f5333f57edd7" defer></script><link rel="stylesheet" href="/myagapay/liturgical-hero.css?v=7cc9d2227a426e5a" /><link rel="stylesheet" href="/myagapay/app-header.css?v=7fb89be7cb2a9890" />
+<script src="/myagapay/app-header.js?v=829efec6b52c0dc6" defer></script>
 </head>
 <body class="donor-mobile-page donor-parish-life-page koinonia-landing-page">
   <div class="app">
@@ -71,7 +71,7 @@
 
         <section class="parish-life-home-section parish-life-week-calendar" aria-labelledby="parishCalendarTitle">
           <div class="parish-life-section-head"><h2 id="parishCalendarTitle" data-calendar-title="fixed">This Week in the Church</h2><a href="/myagapay/calendar">Full Calendar</a></div>
-          <div class="parish-life-week-calendar-meta">
+          <div class="parish-life-week-calendar-meta" id="parishCalendarHomeStatus">
             <p class="cal-parish-calendar-intro" id="parishCalendarIntro">Loading the calendar connected by your parish.</p>
             <span class="cal-parish-calendar-status" id="parishCalendarStatus">Checking connection…</span>
           </div>
@@ -83,13 +83,21 @@
             </div>
             <div class="cal-parish-weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
             <div class="cal-parish-month-grid" id="parishCalendarMonthGrid" role="grid" aria-labelledby="parishCalendarMonthLabel"></div>
-            <div class="cal-parish-month-key"><span><i class="gold"></i>Service</span><span><i class="blue"></i>Parish life</span><span><i class="plum"></i>Other event</span></div>
           </div>
-          <div class="cal-parish-event-list" id="parishCalendarEventList" aria-live="polite"></div>
+          <details class="parish-life-week-agenda" id="parishCalendarWeekAgenda" hidden>
+            <summary>
+              <span class="parish-life-week-agenda-show">Show services</span><span class="parish-life-week-agenda-hide">Hide services</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </summary>
+            <div class="parish-life-week-agenda-tools">
+              <div class="cal-parish-month-key"><span><i class="gold"></i>Service</span><span><i class="blue"></i>Parish life</span><span><i class="plum"></i>Other event</span></div>
+              <button type="button" id="parishCalendarShowWeek" onclick="selectDonorParishCalendarDate('')" hidden>Show full week</button>
+            </div>
+            <div class="cal-parish-event-list" id="parishCalendarEventList" aria-live="polite"></div>
+          </details>
         </section>
 
         <div id="parishLifeInboxMount"></div>
-        <section class="notice koinonia-access-request" id="koinoniaAccessRequest" aria-label="Parish Life access" hidden></section>
         <div id="parishLifeTierSections"><p class="sw-tool-loading parish-life-structure-loading" data-parish-life-structure-loading role="status">Loading parish sections…</p></div>
         <div class="notice" id="parishLifeStatus" hidden></div>
       </div>
@@ -97,6 +105,7 @@
       <dialog class="app-church-dialog" id="koinoniaShortcutDialog" aria-labelledby="koinoniaShortcutTitle" aria-describedby="koinoniaShortcutMessage">
         <h2 id="koinoniaShortcutTitle"></h2>
         <p id="koinoniaShortcutMessage"></p>
+        <section class="koinonia-access-request" id="koinoniaAccessRequest" aria-label="Parish Life access" hidden></section>
         <form method="dialog"><button type="submit" class="btn btn-primary" autofocus>OK</button></form>
       </dialog>
 

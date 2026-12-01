@@ -35,7 +35,6 @@
     'prayer-requests': 'Share a prayer request and pray for others.',
     sacraments: 'Request sacraments, services, and prayers.',
     signups: 'Find opportunities to serve your parish.',
-    teaching: 'Listen to teachings shared by your parish.',
     watch: 'Watch services and videos from your parish.',
     'giving/history': 'View your gifts and giving statements.',
     'giving/calendar': 'Services, feast days, and parish events.',

@@ -131,14 +131,10 @@ try {
   await page.goto('https://agapay.test/myagapay/parish-life');
   const homeContinue = page.locator('#parishLifeContinueListeningSection');
   const homeCards = homeContinue.locator('.parish-life-continue-card:visible');
-  const homeToggle = homeContinue.locator('summary');
-  await homeToggle.waitFor();
-  assert.equal(await homeCards.count(), 3);
-  await homeToggle.click();
-  assert.equal(await homeCards.count(), 5);
-  assert.match(await homeCards.last().getAttribute('href'), /&episode=saved-5&player=full$/);
-  await homeToggle.click();
-  assert.equal(await homeCards.count(), 3);
+  await homeCards.first().waitFor();
+  assert.equal(await homeCards.count(), 1);
+  assert.match(await homeCards.first().getAttribute('href'), /&episode=saved-1&player=full$/);
+  assert.equal(await homeContinue.locator('summary').count(), 0);
   await page.getByText('Latest homily', { exact: true }).waitFor();
   assert.equal(await page.locator('#parishLifeVideos a').count(), 1);
   assert.match(await page.locator('#todayFeastNote').textContent(), /1 Timothy 2:1–7/);
@@ -240,10 +236,7 @@ try {
   tone = 8;
   await page.reload();
   await toneChip.waitFor({ state: 'visible' });
-  await page
-    .getByText('You need to be an approved member of this parish to access Koinonia.', { exact: true })
-    .waitFor();
-  await page.getByRole('button', { name: 'Request parish approval' }).waitFor();
+  assert.equal(await page.locator('#koinoniaAccessRequest').isVisible(), false);
   await page.locator('#parishLifeListenItems').getByText('A public episode').waitFor();
   await page.locator('#parishLifeNewsMount').getByText('Story 0').waitFor();
   assert.ok(await shortcuts.isVisible());
@@ -265,6 +258,7 @@ try {
   const approvalDialog = page.getByRole('dialog', { name: 'Sacraments & Services', exact: true });
   await approvalDialog.waitFor({ state: 'visible' });
   assert.match(await approvalDialog.textContent(), /Your parish needs to approve your membership/);
+  await approvalDialog.getByRole('button', { name: 'Request parish approval' }).waitFor();
   await approvalDialog.getByRole('button', { name: 'OK', exact: true }).click();
   assert.equal(page.url(), previousUrl);
   assert.equal(await page.locator('#parishLifeMinistries, #parishLifeVideos').count(), 0);
@@ -275,7 +269,12 @@ try {
     .filter({ hasText: /Daily readings.*temporarily unavailable/ })
     .waitFor();
   assert.equal(await readingButton.count(), 0);
-  await page.getByRole('link', { name: 'Open Podcasts' }).click();
+  const audioLinks = page.getByRole('navigation', { name: 'Audio Library sections' });
+  assert.equal(
+    await audioLinks.getByRole('link', { name: 'Orthodox Radio' }).getAttribute('href'),
+    '/myagapay/teaching?mode=radio'
+  );
+  await audioLinks.getByRole('link', { name: 'Podcasts' }).click();
   await page.locator('#podcastAudioPane').getByText('A public episode').waitFor();
   assert.equal(await page.locator('#teachingHeading').textContent(), 'Audio Library');
   const audioSwitcher = page.getByRole('navigation', { name: 'Choose audio library' });
@@ -283,7 +282,7 @@ try {
   const podcastCards = podcastContinue.locator('.koinonia-continue-item:visible');
   const podcastToggle = podcastContinue.locator('summary');
   await podcastToggle.waitFor();
-  assert.equal(await podcastCards.count(), 3);
+  assert.equal(await podcastCards.count(), 1);
   await podcastToggle.click();
   assert.equal(await podcastCards.count(), 5);
   await audioSwitcher.getByRole('button', { name: 'Parish Audio' }).click();

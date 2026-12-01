@@ -82,10 +82,12 @@ function renderDonorParishCalendarAgenda(visibleDates) {
   const { selectedDate, viewMode, unavailable } = donorParishCalendarView;
   const showMonth = document.getElementById('parishCalendarShowMonth');
   if (showMonth) showMonth.hidden = viewMode !== 'month' || !selectedDate;
+  const showWeek = document.getElementById('parishCalendarShowWeek');
+  if (showWeek) showWeek.hidden = !selectedDate;
   target.innerHTML = selectedDate
     ? donorParishCalendarDayHtml(selectedDate, true)
     : visibleDates.map((date) => donorParishCalendarDayHtml(date, false)).join('') ||
-      `<div class="cal-parish-calendar-empty">${unavailable ? 'We could not refresh events right now.' : 'No parish events or shared celebrations are scheduled for this month.'}</div>`;
+      `<div class="cal-parish-calendar-empty">${unavailable ? 'We could not refresh events right now.' : `No parish events or shared celebrations are scheduled for this ${viewMode}.`}</div>`;
 }
 function donorParishCalendarDayHtml(dateKey, includeEmpty) {
   const date = /* @__PURE__ */ new Date(`${dateKey}T12:00:00`);
@@ -957,9 +959,16 @@ function renderDonorParishCalendarMonth() {
   renderDonorParishCalendarAgenda(dates.map(donorParishCalendarDateKey));
 }
 function selectDonorParishCalendarDate(dateKey) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) && !(dateKey === '' && donorParishCalendarView.viewMode === 'month')) return;
+  const weekAgenda = document.querySelector('#parishCalendarWeekAgenda');
+  const canShowPeriod = donorParishCalendarView.viewMode === 'month' || weekAgenda;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) && !(dateKey === '' && canShowPeriod)) return;
+  const focusDay = weekAgenda && document.activeElement?.classList.contains('cal-parish-day');
+  if (weekAgenda && dateKey) weekAgenda.open = true;
+  if (!dateKey && document.activeElement?.id === 'parishCalendarShowWeek')
+    weekAgenda?.querySelector('summary')?.focus();
   donorParishCalendarView.selectedDate = dateKey;
   renderDonorParishCalendarMonth();
+  if (focusDay) document.querySelector('#parishCalendarMonthGrid .is-selected')?.focus({ preventScroll: true });
 }
 function setDonorParishCalendarView(viewMode) {
   if (!['week', 'month'].includes(viewMode)) return;
@@ -997,7 +1006,7 @@ function changeDonorParishCalendarPeriod(offset) {
   const startKey = donorParishCalendarDateKey(periodStart);
   const endKey = donorParishCalendarDateKey(periodEnd);
   donorParishCalendarView.selectedDate =
-    donorParishCalendarView.viewMode === 'month'
+    donorParishCalendarView.viewMode === 'month' || document.getElementById('parishCalendarWeekAgenda')
       ? ''
       : [...donorParishCalendarView.eventsByDate.keys()].find((key) => key >= startKey && key <= endKey) || startKey;
   renderDonorParishCalendarMonth();
@@ -1014,6 +1023,7 @@ function renderDonorParishCalendar(payload = {}, parish = null, celebrationPaylo
   const monthView = document.getElementById('parishCalendarMonth');
   const target = document.getElementById('parishCalendarEventList');
   if (!title || !status || !intro || !monthView || !target) return;
+  const weekAgenda = document.querySelector('#parishCalendarWeekAgenda');
   const parishName = parish?.name || donorProfile()?.defaultParish?.name || 'Your Church';
   const subscriptionUrl = donorParishCalendarSubscriptionUrl(payload.subscriptionUrl);
   const events = Array.isArray(payload.events) ? payload.events : [];
@@ -1026,6 +1036,9 @@ function renderDonorParishCalendar(payload = {}, parish = null, celebrationPaylo
   if (subscribe) subscribe.hidden = !connected;
   if (help) help.hidden = !connected;
   monthView.hidden = !calendarAvailable;
+  if (weekAgenda) weekAgenda.hidden = !calendarAvailable;
+  const homeStatus = document.getElementById('parishCalendarHomeStatus');
+  if (homeStatus) homeStatus.hidden = calendarAvailable && !payload.unavailable;
   if (!calendarAvailable) {
     renderDonorParishCalendarAvailability(payload, false);
     status.textContent = payload.unavailable ? 'Calendar unavailable' : 'Not connected';
@@ -1093,7 +1106,7 @@ function renderDonorParishCalendar(payload = {}, parish = null, celebrationPaylo
     viewMode: defaultView,
     periodDate: today,
     selectedDate:
-      defaultView === 'month'
+      defaultView === 'month' || weekAgenda
         ? ''
         : [...eventsByDate.keys(), ...celebrations.map((item) => item.date)].find(
             (key) => key >= periodStartKey && key <= periodEndKey

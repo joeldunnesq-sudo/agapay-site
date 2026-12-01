@@ -25,6 +25,7 @@ export interface TeachingEpisode {
   image?: string;
   xmlUrl?: string;
   trackProgress?: boolean;
+  live?: boolean;
 }
 export interface TeachingDownload extends TeachingEpisode {
   downloadedAt: string;
@@ -85,6 +86,7 @@ export interface TeachingPodcastState {
   currentEpisode: TeachingEpisode | null;
   queue: TeachingEpisode[];
   queueStorageKey: string;
+  queueFeedbackTimer?: number;
   saveTimer: number | null;
   switchingEpisode: boolean;
   playbackRequest: number;

@@ -1,36 +1,185 @@
-.donor-teaching-page.is-podcast-library .app-header-description {
-  display: none;
-}
-
-.donor-teaching-page.is-podcast-library .teaching-page-shell {
+.donor-teaching-page .teaching-page-shell {
   row-gap: 8px;
-}
-
-.donor-teaching-page.is-podcast-library .audio-library-mode-tabs {
-  margin-bottom: 0;
-}
-
-@media (min-width: 901px) {
-  .donor-teaching-page.is-podcast-library .audio-library-mode-tabs {
-    margin-bottom: 8px;
-  }
 }
 
 .donor-teaching-page .audio-library-mode-tabs {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-self: stretch;
   width: 100%;
+  margin-bottom: 0;
+}
+
+@media (min-width: 901px) {
+  .donor-teaching-page .audio-library-mode-tabs { margin-bottom: 8px; }
 }
 
 .donor-teaching-page .audio-library-mode-tabs button {
   justify-content: center;
   min-height: 44px;
-  padding-inline: 14px;
+  padding-inline: 5px;
 }
 
 .donor-teaching-page .audio-library-mode-tabs strong {
+  font-size: clamp(10px, 3vw, 13px);
+}
+
+.audio-library-mode-tabs .audio-library-radio-icon {
+  display: block;
+  flex: 0 0 auto;
+  color: #89622a;
+  stroke-width: 2;
+}
+
+.audio-library-mode-tabs button.is-active .audio-library-radio-icon { color: #ecd08a; }
+
+@media (max-width: 410px) {
+  .donor-teaching-page .audio-library-mode-tabs button { gap: 4px; }
+  .donor-teaching-page .audio-library-mode-tabs .koinonia-ui-icon { width: 15px; height: 15px; }
+  .donor-teaching-page .audio-library-mode-tabs [data-audio-library-mode="radio"] strong { font-size: clamp(9.5px, 2.8vw, 11.5px); }
+}
+
+.audio-radio-pane {
+  display: grid;
+  gap: 16px;
+  color: #142b3b;
+}
+
+.audio-library-hero {
+  display: grid;
+  align-content: center;
+  min-height: clamp(152px, 21vw, 224px);
+  border: 1px solid #29445d;
+  border-radius: 18px;
+  padding: clamp(20px, 4.5vw, 44px);
+  background: linear-gradient(90deg, #061522de, #0615225c 62%, transparent), #10263b var(--audio-hero-image) right center / cover;
+  color: #fff6e5;
+}
+
+.audio-library-hero--radio { --audio-hero-image: url('/myagapay/images/orthodox-radio.webp'); }
+.audio-library-hero--podcasts { --audio-hero-image: url('/myagapay/images/orthodox-podcasts.webp'); }
+.audio-library-hero--parish {
+  --audio-hero-image: url('/myagapay/images/parish-audio.webp');
+  margin-bottom: 16px;
+}
+
+.audio-library-hero h2 {
+  margin: 0;
+  font: 600 clamp(34px, 6vw, 54px)/.98 'Cormorant Garamond', Georgia, serif;
+}
+
+.audio-library-hero p {
+  max-width: 31ch;
+  margin: 9px 0 0;
+  color: #e8e1d7;
   font-size: 13px;
+  line-height: 1.55;
+}
+
+.audio-radio-stations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 12px;
+}
+
+.audio-radio-card {
+  --radio-accent: #8b622c;
+  --radio-tint: #f4e9cf;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr auto;
+  column-gap: 12px;
+  border: 1px solid #e1dbd0;
+  border-radius: 14px;
+  padding: 15px;
+  background: #fffdfa;
+  box-shadow: 0 3px 10px #142b3b08;
+}
+
+.audio-radio-card[data-station="sentinel"] { --radio-accent: #875044; --radio-tint: #f3e6df; }
+.audio-radio-card[data-station="athos"] { --radio-accent: #48664c; --radio-tint: #e5ede2; }
+
+.audio-radio-card .audio-radio-emblem {
+  grid-row: 1 / 4;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 11px;
+  background: var(--radio-tint);
+  color: var(--radio-accent);
+}
+
+.audio-radio-emblem svg { width: 25px; height: 25px; }
+
+.audio-radio-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--radio-accent, #efcf83);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+
+.audio-radio-live::before {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+}
+
+.audio-radio-card h3 {
+  margin: 2px 0 0;
+  color: #142b3b;
+  font: 700 16px/1.2 'DM Sans', system-ui, sans-serif;
+}
+
+.audio-radio-card p {
+  margin: 4px 0 0;
+  color: #52626d;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.audio-radio-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 11px;
+}
+
+.audio-radio-actions :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  border: 1px solid #dedbd0;
+  border-radius: 9px;
+  padding: 6px 10px;
+  background: #fbf8f1;
+  color: #233f50;
+  font: 700 12px/1.1 'DM Sans', system-ui, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.audio-radio-actions a.audio-radio-website { margin-inline-start: auto; border-color: transparent; background: none; }
+.audio-radio-actions button:hover, .audio-radio-actions a:hover { background: var(--radio-tint); }
+.audio-radio-actions button[aria-pressed="true"] { border-color: #16384b; background: #16384b; color: #fff5df; }
+.audio-radio-actions svg { width: 15px; height: 15px; }
+.audio-radio-actions svg.is-play { fill: currentColor; stroke: none; }
+
+@media (max-width: 650px) {
+  .audio-radio-stations { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .audio-library-hero { background-position: 77% center; }
+  .audio-library-hero p { max-width: 23ch; }
 }
 
 .audio-podcast-pane {
@@ -122,7 +271,7 @@
 }
 
 .audio-podcast-pane .koinonia-podcast-status:empty,
-.audio-podcast-pane #koinoniaPodcastLatest:has([data-podcast-visible-rows]:empty),
+.audio-podcast-pane #koinoniaPodcastLatest:empty,
 .audio-podcast-pane .koinonia-podcast-results:empty {
   display: none;
 }
@@ -620,19 +769,19 @@
 .koinonia-podcast-mini-player .koinonia-podcast-player-shell {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: 'now transport' 'timeline timeline' 'notice notice';
-  gap: 2px 4px;
+  gap: 4px 12px;
   border: 1px solid #345269;
-  border-radius: 18px;
-  padding: 6px 8px 4px;
-  background: linear-gradient(120deg, #19364a, #0e2333 72%);
-  box-shadow: 0 4px 14px #11283b27, inset 0 1px #ffffff12;
+  border-radius: 17px;
+  padding: 9px 11px 5px;
+  background: linear-gradient(115deg, #1c3a4e, #0f2334 75%);
+  box-shadow: 0 5px 15px #11283b2e, inset 0 1px #ffffff15;
 }
 
 .koinonia-podcast-mini-player .koinonia-podcast-player-now {
-  grid-template-columns: 42px minmax(0, 1fr) 12px;
+  grid-template-columns: 48px minmax(0, 1fr) 12px;
   width: 100%;
   min-height: 48px;
-  gap: 7px;
+  gap: 10px;
   border: 0;
   border-radius: 10px;
   padding: 0;
@@ -642,8 +791,8 @@
 }
 
 .koinonia-podcast-mini-player .koinonia-podcast-player-art {
-  width: 42px;
-  height: 42px;
+  width: 48px;
+  height: 48px;
   border-color: #ffffff39;
   border-radius: 8px;
 }
@@ -660,7 +809,7 @@
 
 .koinonia-podcast-mini-player .koinonia-podcast-player-copy small {
   color: #becdd7;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0;
   text-transform: none;
 }
@@ -669,8 +818,8 @@
   display: -webkit-box;
   overflow: hidden;
   color: #fff8eb;
-  font-size: 13px;
-  line-height: 1.2;
+  font-size: 14px;
+  line-height: 1.25;
   white-space: normal;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
@@ -678,12 +827,14 @@
 }
 
 .koinonia-podcast-mini-player .koinonia-podcast-player-controls {
-  grid-template-columns: repeat(3, 44px);
-  gap: 0;
+  grid-template-columns: repeat(2, 44px);
+  gap: 3px;
 }
 
 .koinonia-podcast-mini-player .koinonia-podcast-player-controls > button,
 .koinonia-podcast-mini-player .koinonia-podcast-player-controls > button.is-primary {
+  width: 44px;
+  height: 44px;
   width: 44px;
   height: 44px;
   border-radius: 50%;
@@ -713,13 +864,14 @@
 .koinonia-podcast-mini-player .koinonia-podcast-progress-control {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 7px;
-  padding-inline: 3px;
+  gap: 9px;
+  padding-inline: 2px;
 }
 
 .koinonia-podcast-mini-player .koinonia-podcast-progress-control small {
   color: #becdd7;
-  font-size: 9px;
+  display: block;
+  font-size: 10px;
   white-space: nowrap;
 }
 
@@ -729,21 +881,49 @@
 
 @media (max-width: 350px) {
   .koinonia-podcast-mini-player .koinonia-podcast-player-now {
-    grid-template-columns: 36px minmax(0, 1fr);
+    grid-template-columns: 42px minmax(0, 1fr);
   }
-  .koinonia-podcast-mini-player .koinonia-podcast-player-art { width: 36px; height: 36px; }
+  .koinonia-podcast-mini-player .koinonia-podcast-player-art { width: 42px; height: 42px; }
   .podcast-mini-expand-mark { display: none; }
   .audio-podcast-pane .podcast-episode-actions button { padding-inline: 8px; }
 }
 
 @media (min-width: 780px) {
   .koinonia-podcast-mini-player .koinonia-podcast-player-shell {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, .75fr);
-    grid-template-areas: 'now transport timeline' 'notice notice notice';
-    gap: 2px 14px;
-    padding: 7px 12px;
+    grid-template-columns: minmax(0, 1fr) minmax(180px, .7fr) auto;
+    grid-template-areas: 'now timeline transport' 'notice notice notice';
+    gap: 3px 18px;
+    padding: 9px 15px;
   }
 }
+
+.koinonia-podcast-player.is-live .koinonia-podcast-player-shell {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: 'now live transport' 'notice notice notice';
+  padding-bottom: 9px;
+}
+
+.podcast-mini-live { grid-area: live; white-space: nowrap; }
+.koinonia-podcast-player.is-live .koinonia-podcast-player-controls { grid-template-columns: 44px; }
+.koinonia-podcast-player.is-live .koinonia-full-controls { grid-template-columns: 66px; margin-top: 16px; }
+.koinonia-podcast-player.is-live .koinonia-full-tools { grid-template-columns: .8fr 1.6fr .8fr; }
+.koinonia-podcast-player.is-live :is(.koinonia-podcast-player-art, .koinonia-full-art) img { object-position: 91% center; }
+.koinonia-full-tools #koinoniaRadioStationLink {
+  display: grid;
+  place-items: center;
+  border: 1px solid #e6d8b820;
+  border-radius: 11px;
+  padding-inline: 5px;
+  background: #aabdcc12;
+  color: #f1e9d8;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.koinonia-podcast-player [hidden],
+.audio-radio-pane[hidden],
+.podcast-up-next [hidden] { display: none !important; }
 
 .podcast-mini-notice {
   grid-area: notice;
@@ -806,9 +986,9 @@
 }
 
 .koinonia-full-art {
-  width: min(100%, 77vw, 312px, 39dvh);
+  width: min(100%, 68vw, 284px, 33dvh);
   height: auto;
-  margin: clamp(3px, 3.5dvh, 30px) auto 0;
+  margin: clamp(2px, 1.5dvh, 16px) auto 0;
   aspect-ratio: 1;
   border: 1px solid #f2d79956;
   border-radius: 23px;
@@ -817,7 +997,7 @@
 
 .koinonia-full-copy {
   margin: 0;
-  padding: clamp(13px, 2.3vh, 22px) 0 0;
+  padding: clamp(11px, 1.9vh, 18px) 0 0;
 }
 
 .koinonia-full-copy h2 {
@@ -834,7 +1014,7 @@
 
 .koinonia-full-timeline {
   margin-top: auto;
-  padding: clamp(12px, 2.6vh, 24px) 0 9px;
+  padding: clamp(6px, 1.5vh, 14px) 0 7px;
 }
 
 .koinonia-full-controls {
@@ -861,7 +1041,7 @@
 .koinonia-full-controls button.is-primary svg.is-play { fill: currentColor; stroke: none; }
 
 .koinonia-full-tools {
-  grid-template-columns: minmax(0, .9fr) minmax(0, 1.15fr) minmax(0, 1.15fr) minmax(0, .9fr) 44px;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.15fr) minmax(0, .9fr) 44px;
   width: 100%;
   max-width: none;
   gap: 5px;
@@ -934,6 +1114,215 @@
   font: 600 12px/1.3 'DM Sans', sans-serif;
   font-variant-numeric: tabular-nums;
 }
+
+.podcast-up-next {
+  grid-area: queue;
+  min-width: 0;
+  margin-top: clamp(13px, 3dvh, 24px);
+  padding-top: 7px;
+  border-top: 1px solid #f4e2bd26;
+}
+
+.podcast-up-next > header,
+.podcast-up-next > header > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.podcast-up-next > header { justify-content: space-between; min-height: 38px; padding-bottom: 1px; }
+.podcast-up-next h3 {
+  margin: 0;
+  color: #fff6e5;
+  font: 700 14px/1.2 'DM Sans', system-ui, sans-serif;
+}
+
+.podcast-up-next > header button {
+  min-width: 36px;
+  min-height: 36px;
+  border: 0;
+  border-radius: 8px;
+  padding: 4px 6px;
+  background: none;
+  color: #edd091;
+  font: 700 11px/1 'DM Sans', system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.podcast-up-next > header button[data-up-next-scroll] { font-size: 21px; }
+.podcast-up-next > header button:disabled { color: #9baaaf; cursor: default; }
+.podcast-up-next > header button:hover:not(:disabled) { background: #ffffff15; }
+
+.podcast-up-next-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(82px, 30%, 116px);
+  gap: 8px;
+  padding: 3px 3px 6px;
+  margin-inline: -3px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-padding-inline: 3px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: #dbbd79 #ffffff15;
+}
+
+.podcast-up-next-track:not(:has(.podcast-up-next-tile)) {
+  scrollbar-width: none;
+}
+
+.podcast-up-next-track > button {
+  min-width: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  scroll-snap-align: start;
+  border: 1px solid #efdfbf30;
+  border-radius: 24%;
+  corner-shape: squircle;
+  text-align: start;
+  color: #fff6e5;
+  cursor: pointer;
+}
+
+.podcast-up-next-track > button:focus-visible { outline-offset: 1px; }
+
+.podcast-up-next-tile {
+  position: relative;
+  display: grid;
+  align-content: end;
+  overflow: hidden;
+  padding: 8px;
+  background: #1b384d;
+}
+
+.podcast-up-next-tile::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 19%, #05162252 43%, #051622ed 83%);
+  content: '';
+}
+
+.podcast-up-next-tile:hover { border-color: #ecd08a; }
+.podcast-up-next-tile .koinonia-podcast-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+.podcast-up-next-tile .koinonia-podcast-cover > svg { transform: translateY(-15px); }
+.podcast-up-next-tile > span:last-child { position: relative; z-index: 2; min-width: 0; }
+#podcastPickerEpisodes .koinonia-podcast-cover { position: relative; }
+.podcast-up-next-tile .koinonia-podcast-cover img,
+#podcastPickerEpisodes .koinonia-podcast-cover img { position: absolute; inset: 0; }
+.podcast-up-next-tile strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font: 700 11px/1.2 'DM Sans', system-ui, sans-serif;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.podcast-up-next-tile small {
+  display: block;
+  overflow: hidden;
+  margin-top: 3px;
+  color: #c2cfd9;
+  font-size: 9px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.podcast-up-next-track > .podcast-up-next-add {
+  display: grid;
+  place-items: center;
+  border-style: dashed;
+  border-color: #e7c7806b;
+  background: #e7c7800a;
+  color: #edd091;
+  font: 400 25px/1 'DM Sans', system-ui, sans-serif;
+}
+
+.podcast-up-next-add:hover { background: #e7c78020; }
+.podcast-up-next-add span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #e7c7801d;
+}
+
+[data-podcast-hold] {
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: pan-y;
+}
+
+.podcast-queue-feedback:not(:empty) {
+  position: fixed;
+  z-index: 126;
+  inset-inline: 16px;
+  bottom: max(153px, calc(135px + env(safe-area-inset-bottom)));
+  width: fit-content;
+  max-width: min(410px, calc(100% - 32px));
+  margin: 0 auto;
+  border: 1px solid #e7c78066;
+  border-radius: 12px;
+  padding: 9px 13px;
+  background: #163347;
+  color: #fff6e5;
+  box-shadow: 0 3px 15px #142b3b32;
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.podcast-queue-feedback:empty,
+.podcast-picker-feedback:empty { margin: 0; }
+
+.podcast-resume-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: stretch; }
+.podcast-resume-row .koinonia-continue-item { border-radius: 12px 0 0 12px; }
+.podcast-resume-add,
+.podcast-download-actions button {
+  min-height: 44px;
+  border: 1px solid var(--podcast-line);
+  border-radius: 0 12px 12px 0;
+  background: var(--podcast-paper);
+  color: var(--podcast-ink);
+  font: 700 12px/1 'DM Sans', system-ui, sans-serif;
+  cursor: pointer;
+}
+.podcast-resume-add { border-left: 0; font-size: 20px; }
+.podcast-download-actions { display: flex; align-items: stretch; }
+.podcast-download-actions button { min-width: 44px; border: 0; border-radius: 0; padding: 5px 8px; }
+.podcast-resume-add:hover, .podcast-download-actions button:hover { background: #f1e8d7; }
+
+.podcast-episode-picker header .koinonia-drawer-close { margin-inline-start: auto; }
+.podcast-episode-picker .podcast-picker-status { margin: 6px 0 12px; color: #c3d0da; font-size: 13px; }
+.podcast-episode-picker .podcast-picker-feedback:not(:empty) { margin: 0 0 8px; color: #edd091; font-size: 12px; }
+#podcastPickerEpisodes { display: grid; gap: 5px; }
+#podcastPickerEpisodes > button {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 50px;
+  border: 1px solid #e7c78026;
+  border-radius: 8px;
+  padding: 5px 9px;
+  background: #ffffff0b;
+  text-align: start;
+}
+#podcastPickerEpisodes > button[aria-disabled="true"] { color: #c0cdd7; cursor: default; }
+#podcastPickerEpisodes .koinonia-podcast-cover { width: 36px; height: 36px; }
+#podcastPickerEpisodes strong, #podcastPickerEpisodes small { display: block; overflow-wrap: anywhere; }
+#podcastPickerEpisodes small { color: #becbd4; }
+#podcastPickerEpisodes b { color: #edd091; white-space: nowrap; }
+#podcastPickerBrowse { margin-top: 9px; color: #edd091; }
 
 .koinonia-podcast-player :is(button, a, input, select),
 .podcast-queue-dialog button,
@@ -1124,7 +1513,7 @@
   .koinonia-podcast-player.is-expanded .koinonia-podcast-full-player {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: 'header header' 'art copy' 'art timeline' 'art transport' 'art tools';
+    grid-template-areas: 'header header' 'art copy' 'art queue' 'art timeline' 'art transport' 'art tools';
     align-content: center;
     align-items: center;
     width: min(970px, calc(100% - 52px));
@@ -1144,6 +1533,22 @@
   .koinonia-full-timeline { grid-area: timeline; margin-top: 0; padding-inline: 0; }
   .koinonia-full-controls { grid-area: transport; padding-inline: 0; }
   .koinonia-full-tools { grid-area: tools; width: 100%; margin: 0; }
+}
+
+@media (max-height: 730px) and (max-width: 819px) {
+  .koinonia-full-art { width: min(100%, 60vw, 30dvh); }
+  .podcast-up-next { margin-top: 10px; }
+}
+
+@media (min-height: 731px) and (max-width: 819px) {
+  .podcast-up-next { margin-top: auto; }
+  .koinonia-full-copy { margin-bottom: 19px; }
+  .koinonia-full-timeline { margin-top: auto; }
+}
+
+@media (max-width: 365px) {
+  .podcast-mini-live { font-size: 8px; }
+  .koinonia-podcast-player.is-live .koinonia-podcast-player-shell { column-gap: 6px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

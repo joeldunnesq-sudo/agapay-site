@@ -178,9 +178,6 @@ function parishLifeApprovedServiceEvents(payload = {}) {
     });
 }
 function parishLifeTierSectionsHtml(communicationsEnabled) {
-  const listenHeader = communicationsEnabled
-    ? '<h3 id="listenHeading">Latest audio</h3><a href="/myagapay/teaching">Open Library</a>'
-    : '<h3 id="listenHeading">Listen</h3><a href="/myagapay/teaching?mode=podcasts">Open Podcasts</a>';
   return `
     ${
       communicationsEnabled
@@ -191,24 +188,27 @@ function parishLifeTierSectionsHtml(communicationsEnabled) {
     </section>`
         : ''
     }
-    <section class="parish-life-explore" aria-labelledby="parishLifeExploreHeading">
-      <h2 id="parishLifeExploreHeading">${communicationsEnabled ? 'Explore your parish' : 'Explore'}</h2>
-      <div class="${communicationsEnabled ? 'parish-life-media-grid' : ''}">
-    <section class="parish-life-home-section parish-life-listen-section" aria-labelledby="listenHeading">
-      <div class="parish-life-section-head">${listenHeader}</div>
+    <section class="parish-life-media" aria-labelledby="parishLifeMediaHeading">
+      <h2 id="parishLifeMediaHeading">Media</h2>
+      <section class="parish-life-audio-feature" aria-labelledby="listenHeading">
+        <h3 id="listenHeading">Audio Library</h3>
+        <nav class="parish-life-audio-links" aria-label="Audio Library sections">
+          <a href="/myagapay/teaching?mode=podcasts"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="11" r="3"/><path d="M7 11a5 5 0 0 1 10 0M4 11a8 8 0 0 1 16 0M9 16h6l1 5H8z"/></svg>Podcasts</a>
+          ${communicationsEnabled ? '<a href="/myagapay/teaching?mode=parish"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-2 4H6L4 5Zm4 4v11m8-11v11M6 20h12M12 11v6m-2-4h4"/></svg>Parish Audio</a>' : ''}
+          <a href="/myagapay/teaching?mode=radio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 8 13-5M14 12h3m-3 4h3"/><rect x="3" y="8" width="18" height="12" rx="3"/><circle cx="8.5" cy="14" r="2"/></svg>Orthodox Radio</a>
+        </nav>
+      </section>
+      <div class="parish-life-media-grid">
+    <div class="parish-life-home-section parish-life-listen-section">
       <section class="parish-life-listen-resume" id="parishLifeContinueListeningSection" aria-labelledby="continueListeningHeading" hidden>
         <div class="parish-life-listen-subhead"><h3 id="continueListeningHeading">Continue listening</h3></div>
-        <div class="parish-life-resume-rows" id="parishLifeContinueListening"></div>
-        <details class="parish-life-resume-overflow" hidden>
-          <summary><span class="parish-life-resume-more">Show more</span><span class="parish-life-resume-fewer">Show fewer</span></summary>
-          <div class="parish-life-resume-rows" id="parishLifeContinueListeningMore"></div>
-        </details>
+        <div id="parishLifeContinueListening"></div>
       </section>
       <section class="parish-life-listen-latest" aria-labelledby="latestAudioHeading">
-        <h4 class="koinonia-visually-hidden" id="latestAudioHeading">${communicationsEnabled ? 'Latest audio' : 'Latest podcast episodes'}</h4>
+        <div class="parish-life-section-head"><h3 id="latestAudioHeading">${communicationsEnabled ? 'Latest audio' : 'Latest podcast episodes'}</h3></div>
         <div class="parish-life-recording-list" id="parishLifeListenItems"${communicationsEnabled ? '' : ' data-podcasts-only'}><p class="sw-tool-loading parish-life-section-loading" role="status">Loading audio…</p></div>
       </section>
-    </section>
+    </div>
     ${
       communicationsEnabled
         ? `<section class="parish-life-home-section" aria-labelledby="recentVideosHeading">
@@ -218,13 +218,13 @@ function parishLifeTierSectionsHtml(communicationsEnabled) {
         : ''
     }
       </div>
+    </section>
     <div id="parishLifeNewsMount">
       <section class="parish-life-home-section" aria-labelledby="recentNewsHeading">
         <div class="parish-life-section-head"><h3 id="recentNewsHeading">Recent news</h3><a href="/myagapay/news">All News</a></div>
         <p class="sw-tool-loading parish-life-section-loading" role="status">Loading news…</p>
       </section>
-    </div>
-    </section>`;
+    </div>`;
 }
 function renderCommunityToolBadges(payload = {}) {
   const counts = payload.counts || {};
@@ -436,7 +436,7 @@ function renderParishLifeListenItems() {
   }
   if (!items.length) {
     target.innerHTML = target.hasAttribute('data-podcasts-only')
-      ? '<div class="parish-life-empty-state"><strong>Discover Orthodox podcasts</strong><p>Follow a show in Listen to see new episodes here.</p></div>'
+      ? '<div class="parish-life-empty-state"><strong>Discover Orthodox podcasts</strong><p>Follow a show in Audio Library to see new episodes here.</p></div>'
       : '<div class="parish-life-empty-state"><strong>No audio yet</strong><p>New parish recordings and episodes from your podcast subscriptions will appear here.</p></div>';
     return;
   }
@@ -570,18 +570,12 @@ function parishLifeContinueListeningCard(item) {
     <span class="parish-life-continue-play" aria-hidden="true">▶</span>
   </a>`;
 }
-function renderParishLifeContinueListening(items = []) {
+function renderParishLifeContinueListening(item) {
   const section = document.getElementById('parishLifeContinueListeningSection');
   const target = document.getElementById('parishLifeContinueListening');
-  const extra = document.getElementById('parishLifeContinueListeningMore');
-  const disclosure = extra?.closest('details');
-  if (!section || !target || !extra || !disclosure) return;
-  const rows = items.map(parishLifeContinueListeningCard);
-  section.hidden = !rows.length;
-  target.innerHTML = rows.slice(0, 3).join('');
-  extra.innerHTML = rows.slice(3).join('');
-  disclosure.hidden = rows.length <= 3;
-  if (disclosure.hidden) disclosure.open = false;
+  if (!section || !target) return;
+  section.hidden = !item;
+  target.innerHTML = item ? parishLifeContinueListeningCard(item) : '';
 }
 async function loadParishLifeContinueListening(headers) {
   try {
@@ -595,15 +589,9 @@ async function loadParishLifeContinueListening(headers) {
     const subscriptions = subscriptionsResponse?.ok
       ? (await subscriptionsResponse.json().catch(() => ({}))).subscriptions || []
       : [];
-    const items = Array.isArray(data.items) ? data.items : [];
-    renderParishLifeContinueListening(
-      items
-        .filter((item) => item?.feedUrl && item.episodeKey)
-        .map((item) => ({
-          ...item,
-          artwork: subscriptions.find((subscription) => subscription.feedUrl === item.feedUrl)?.artwork || item.artwork,
-        }))
-    );
+    const latest = (Array.isArray(data.items) ? data.items : []).find((item) => item?.feedUrl && item.episodeKey);
+    const artwork = subscriptions.find((subscription) => subscription.feedUrl === latest?.feedUrl)?.artwork;
+    renderParishLifeContinueListening(latest && { ...latest, artwork: artwork || latest.artwork });
   } catch {
     renderParishLifeContinueListening();
   }
@@ -789,11 +777,8 @@ function initializeParishLifeStructure() {
   applyParishLifeExperience(cachedExperience, null);
   return cachedExperience;
 }
-function showKoinoniaAccessRequest(headers, directoryEnabled, review) {
+function prepareKoinoniaAccessRequest(headers, directoryEnabled, review) {
   const section = document.getElementById('koinoniaAccessRequest');
-  section.hidden = false;
-  const message = document.createElement('p');
-  message.textContent = 'You need to be an approved member of this parish to access Koinonia.';
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'btn btn-primary';
@@ -808,9 +793,9 @@ function showKoinoniaAccessRequest(headers, directoryEnabled, review) {
     reply.maxLength = 1200;
     replyLabel.textContent = 'Reply to your parish';
     replyLabel.append(reply);
-    section.replaceChildren(message, question, replyLabel, button, feedback);
+    section.replaceChildren(question, replyLabel, button, feedback);
   } else {
-    section.replaceChildren(message, button, feedback);
+    section.replaceChildren(button, feedback);
   }
   button.textContent = needsReply
     ? 'Send reply'
@@ -884,7 +869,7 @@ async function loadParishLife() {
           document.querySelectorAll('#parishLifeInboxMount, .parish-life-notification-bell').forEach((element) => {
             element.hidden = true;
           });
-          showKoinoniaAccessRequest(headers, parish?.directoryEnabled === true, access.review);
+          prepareKoinoniaAccessRequest(headers, parish?.directoryEnabled === true, access.review);
         } else {
           throw new Error(access.error || 'Unable to confirm Koinonia access.');
         }
