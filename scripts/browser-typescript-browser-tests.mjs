@@ -508,7 +508,7 @@ try {
       'Parish homily: learning to give thanks in everyday life through patience, hospitality, and prayer';
     async function assertTitleScrolls(title) {
       const text = title.locator('span');
-      await text.evaluate((element) => new Promise((resolve) => requestAnimationFrame(() => resolve())));
+      await text.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
       const positions = await text.evaluate((element) => {
         const [animation] = element.getAnimations();
         if (!animation) return null;

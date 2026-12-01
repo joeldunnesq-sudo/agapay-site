@@ -411,7 +411,7 @@ assert.match(
   /Connect your YouTube channel[\s\S]*New public videos appear automatically/
 );
 assert.match(sources['src/handlers/parish-video.js'], /youtube-channel[\s\S]*saveYouTubeChannel/);
-assert.match(sources['src/handlers/parish-video.js'], /feeds\/videos\.xml\?channel_id=[\s\S]*youtubeLatest/);
+assert.match(sources['src/handlers/parish-video.js'], /readYouTubeFeed\(`channel_id=[\s\S]*youtubeLatest/);
 assert.match(sources['public/parish/app.js'], /toggleYouTubeVideoPin[\s\S]*\/pin/);
 assert.match(
   sources['public/parish/dashboard.html'],

@@ -325,12 +325,11 @@ try {
   await teachingsLink.click();
   await page.getByRole('tab', { name: 'Teachings', selected: true }).waitFor();
   await page.locator('#mediaFeatured').getByText('Older pinned video', { exact: true }).waitFor();
-  await page.locator('.app-header-back').click();
-  await page.waitForURL('**/myagapay/');
   blocked = true;
   readingsConnected = false;
   tone = 8;
-  await page.reload();
+  await page.locator('.app-header-back').click();
+  await page.waitForURL('**/myagapay/');
   await toneChip.waitFor({ state: 'visible' });
   assert.equal(await page.locator('#koinoniaAccessRequest').isVisible(), false);
   await audioToggle.click();
