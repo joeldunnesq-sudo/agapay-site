@@ -18,7 +18,7 @@
   <script src="/donor/controllers/calendar.js?v=d4a02be96ed24b8b" defer></script>
   <script src="/donor/controllers/history.js?v=5634795bbdf2fb25" defer></script>
   <script src="/donor/controllers/sacraments.js?v=0fcb331d33fa2cd0" defer></script>
-  <script src="/donor/app.js?v=e74635ff6bfc2af3" defer></script>
+  <script src="/donor/app.js?v=b7ae23d3f6b9537f" defer></script>
   <link rel="stylesheet" href="/myagapay/app-header.css?v=7fb89be7cb2a9890" />
   <script src="/myagapay/app-header.js?v=829efec6b52c0dc6" defer></script>
   <link rel="stylesheet" href="/styles/numbers.css" />
@@ -27,6 +27,11 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="My AGAPAY" />
+  <style>
+    .next-feast-actions { display: grid; gap: 6px; }
+    .next-feast-actions a { min-height: 44px; padding-inline: 12px; font-size: 12px; white-space: nowrap; }
+    .next-feast-actions .next-feast-give { background: #132b3b; border-color: #132b3b; color: #fff8ec; }
+  </style>
 </head>
 <body class="donor-home showing-giving-dashboard giving-tier-pending myagapay-giving-dashboard">
   <div class="app donor-app-shell">
@@ -169,7 +174,10 @@
                 <h3 id="desktopNextFeastName">Loading parish feast…</h3>
                 <p id="desktopNextFeastDate">Checking your parish calendar.</p>
               </div>
-              <a id="desktopNextFeastLink" href="/myagapay/giving/calendar">View calendar</a>
+              <div class="next-feast-actions">
+                <a class="next-feast-give" id="desktopNextFeastLink" href="/myagapay/giving/give?giftType=feast&amp;quick=1">Give alms</a>
+                <a href="/myagapay/giving/calendar">View calendar</a>
+              </div>
             </article>
           </section>
 
@@ -308,7 +316,10 @@
               <h3 id="nextFeastName">Loading parish feast…</h3>
               <p id="nextFeastDate">Checking your parish calendar.</p>
             </div>
-            <a id="nextFeastLink" href="/myagapay/giving/calendar">View calendar</a>
+            <div class="next-feast-actions">
+              <a class="next-feast-give" id="nextFeastLink" href="/myagapay/giving/give?giftType=feast&amp;quick=1">Give alms</a>
+              <a href="/myagapay/giving/calendar">View calendar</a>
+            </div>
           </article>
         </section>
 

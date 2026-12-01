@@ -1,6 +1,19 @@
 // Generated from src/browser/myagapay/media.ts by npm run build:browser. Do not edit.
 const MEDIA_PLAY_ICON =
   '<svg class="media-play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+const INTRODUCTORY_ORTHODOX_VIDEOS = [
+  {
+    id: 'XDUMf7oFt2s',
+    title: 'An Overview of the Orthodox Divine Liturgy',
+    publisher: 'Frederica Mathewes-Green · Theoria',
+  },
+  { id: 'iCixfrMY5ME', title: 'Introduction to Icons', publisher: 'Patristix' },
+  {
+    id: 'lSsv9_9bOy4',
+    title: 'The Jesus Prayer',
+    publisher: 'Frederica Mathewes-Green · Theoria',
+  },
+];
 function mediaEscape(value) {
   return String(value ?? '')
     .replaceAll('&', '&amp;')
@@ -40,7 +53,9 @@ function nativeCard(item, featured = false) {
 function youtubeCard(item) {
   const videoId = youtubeVideoId(item.youtubeUrl);
   if (!/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) return '';
-  return `<button class="media-card youtube-card" type="button" data-youtube-video-id="${mediaEscape(videoId)}" data-youtube-title="${mediaEscape(item.title)}" onclick="openYouTubeMedia(this)"><span class="media-thumbnail"><img src="${mediaEscape(item.thumbnailUrl)}" alt="" loading="lazy" /><i class="youtube-play" aria-hidden="true">${MEDIA_PLAY_ICON}</i></span><span class="media-card-copy"><small>Watch here · YouTube</small><strong>${mediaEscape(item.title)}</strong><span>Plays inside Koinonia · Public video</span></span></button>`;
+  const date = item.publishedAt ? mediaDate(item.publishedAt) : '';
+  const credit = item.publisher || date || 'Plays inside Koinonia · Public video';
+  return `<button class="media-card youtube-card" type="button" data-youtube-video-id="${mediaEscape(videoId)}" data-youtube-title="${mediaEscape(item.title)}" onclick="openYouTubeMedia(this)"><span class="media-thumbnail"><img src="${mediaEscape(item.thumbnailUrl)}" alt="" loading="lazy" /><i class="youtube-play" aria-hidden="true">${MEDIA_PLAY_ICON}</i></span><span class="media-card-copy"><small>${date ? 'Service broadcast' : item.publisher ? 'Public video · YouTube' : 'Watch here · YouTube'}</small><strong>${mediaEscape(item.title)}</strong><span>${mediaEscape(credit)}</span></span></button>`;
 }
 function openYouTubeMedia(button) {
   const videoId = String(button?.dataset.youtubeVideoId || '');
@@ -84,6 +99,72 @@ async function openYouTubeMediaFullscreen() {
     } catch {}
   }
 }
+function videoLibraryViewFromUrl() {
+  return new URLSearchParams(location.search).get('view') === 'streams' ? 'streams' : 'teachings';
+}
+function syncVideoLibraryPlaylist() {
+  const frame = document.getElementById('youtubeChannelFrame');
+  if (!frame?.dataset.src) return;
+  const url = document.getElementById('videoTeachingsPanel').hidden ? 'about:blank' : frame.dataset.src;
+  if (frame.getAttribute('src') !== url) frame.src = url;
+}
+async function loadStJonahStreams() {
+  const grid = document.getElementById('mediaStreamsGrid');
+  if (grid.childElementCount || grid.getAttribute('aria-busy') === 'true') return;
+  const status = document.getElementById('mediaStreamsStatus');
+  const message = document.getElementById('mediaStreamsMessage');
+  const retry = document.getElementById('retryStJonahStreams');
+  grid.setAttribute('aria-busy', 'true');
+  status.hidden = false;
+  message.textContent = 'Loading recent broadcasts…';
+  retry.hidden = true;
+  try {
+    const response = await fetch('/api/donor/videos/public-streams', { signal: AbortSignal.timeout(1e4) });
+    if (!response.ok) throw new Error('Broadcasts temporarily unavailable');
+    const data = await response.json();
+    const cards = (data.videos || []).map(youtubeCard).filter(Boolean).slice(0, 5);
+    grid.innerHTML = cards.join('');
+    status.hidden = cards.length > 0;
+    message.textContent = 'There are no recent broadcasts to watch.';
+  } catch {
+    message.textContent = 'St. Jonah’s broadcasts are temporarily unavailable.';
+    retry.hidden = false;
+  } finally {
+    grid.removeAttribute('aria-busy');
+  }
+}
+function initializeVideoLibraryTabs() {
+  const streams = document.getElementById('videoStreamsTab');
+  const teachings = document.getElementById('videoTeachingsTab');
+  function select(view, updateUrl = false) {
+    const showStreams = view === 'streams';
+    streams.setAttribute('aria-selected', String(showStreams));
+    teachings.setAttribute('aria-selected', String(!showStreams));
+    streams.tabIndex = showStreams ? 0 : -1;
+    teachings.tabIndex = showStreams ? -1 : 0;
+    document.getElementById('videoStreamsPanel').hidden = !showStreams;
+    document.getElementById('videoTeachingsPanel').hidden = showStreams;
+    syncVideoLibraryPlaylist();
+    if (showStreams) void loadStJonahStreams();
+    if (updateUrl && videoLibraryViewFromUrl() !== view) {
+      const url = new URL(location.href);
+      url.searchParams.set('view', view);
+      history.pushState(history.state, '', url);
+    }
+  }
+  streams.addEventListener('click', () => select('streams', true));
+  teachings.addEventListener('click', () => select('teachings', true));
+  document.getElementById('retryStJonahStreams').addEventListener('click', () => void loadStJonahStreams());
+  document.getElementById('videoLibraryTabs').addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === 'Home' || (event.key !== 'End' && event.target === teachings) ? streams : teachings;
+    next.focus();
+    next.click();
+  });
+  window.addEventListener('popstate', () => select(videoLibraryViewFromUrl()));
+  select(videoLibraryViewFromUrl());
+}
 async function loadMedia() {
   const status = document.getElementById('mediaStatus');
   try {
@@ -110,8 +191,16 @@ async function loadMedia() {
           .map((item) => nativeCard(item))
           .join('') || '<p class="media-empty">More parish video will appear here.</p>';
     } else if (!youtube.length && !youtubeChannel) {
-      status.hidden = false;
-      status.textContent = 'No private parish videos have been published yet.';
+      document.getElementById('mediaIntroductoryGrid').innerHTML = INTRODUCTORY_ORTHODOX_VIDEOS.map(
+        ({ id, title, publisher }) =>
+          youtubeCard({
+            title,
+            publisher,
+            youtubeUrl: `https://youtu.be/${id}`,
+            thumbnailUrl: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+          })
+      ).join('');
+      document.getElementById('mediaIntroductoryTeachings').hidden = false;
     }
     if (youtube.length || youtubeChannel) {
       document.getElementById('youtubeMediaSection').hidden = false;
@@ -122,13 +211,14 @@ async function loadMedia() {
         const frame = document.getElementById('youtubeChannelFrame');
         embed.hidden = false;
         frame.title = `${youtubeChannel.channelTitle || 'Parish'} YouTube videos`;
-        frame.src = `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(playlistId)}&rel=0&playsinline=1`;
+        frame.dataset.src = `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(playlistId)}&rel=0&playsinline=1`;
+        syncVideoLibraryPlaylist();
         document.getElementById('youtubeMediaHeading').textContent =
           youtubeChannel.channelTitle || 'From our parish on YouTube';
       }
     }
     const requestedYouTubeId = new URLSearchParams(window.location.search).get('youtube') || '';
-    if (/^[A-Za-z0-9_-]{6,20}$/.test(requestedYouTubeId)) {
+    if (videoLibraryViewFromUrl() === 'teachings' && /^[A-Za-z0-9_-]{6,20}$/.test(requestedYouTubeId)) {
       const requested = [youtubeLatest, ...youtube].find(
         (item) => youtubeVideoId(item?.youtubeUrl) === requestedYouTubeId
       );
@@ -162,4 +252,7 @@ document.addEventListener('keydown', (event) => {
     dialog.classList.remove('is-browser-fullscreen', 'is-landscape-fallback');
   } else closeYouTubeMedia();
 });
-document.addEventListener('DOMContentLoaded', loadMedia);
+document.addEventListener('DOMContentLoaded', () => {
+  initializeVideoLibraryTabs();
+  void loadMedia();
+});

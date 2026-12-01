@@ -373,7 +373,7 @@ function renderNextFeast(parish: DonorAppParish | null | undefined, { confirmed 
       target.name!.textContent = 'Next feast day';
       target.date!.textContent = 'Sign in and select a church to see the next feast for its calendar.';
       renderGivingFeastIcon(target.icon, undefined);
-      if (target.link) target.link.href = '/myagapay/giving/calendar';
+      if (target.link) target.link.href = quickDonorGiftUrl('feast', null);
     });
     return;
   }
@@ -396,10 +396,9 @@ function renderNextFeast(parish: DonorAppParish | null | undefined, { confirmed 
         ? `${shortDate(feast.date)} for ${parish.name || 'your church'}`
         : `Based on ${calendarLabel(parish.liturgicalCalendar)}`;
     if (target.link) {
-      target.link.textContent = offeringOpen ? 'Offer' : 'View calendar';
-      target.link.href = offeringOpen
-        ? donorGiftUrl('feast', parish, { campaign: period?.campaignId })
-        : '/myagapay/giving/calendar';
+      target.link.href = quickDonorGiftUrl('feast', parish, {
+        campaign: offeringOpen ? period?.campaignId : undefined,
+      });
     }
   });
 }

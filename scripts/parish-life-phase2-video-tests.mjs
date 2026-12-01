@@ -15,6 +15,7 @@ import {
   getDonorVideoFeed,
   markVideoWatched,
   fetchLatestYouTubeChannelVideo,
+  fetchStJonahStreams,
   parseLatestYouTubeChannelVideo,
   privateStreamAssets,
   renderVideoDescription,
@@ -268,6 +269,19 @@ assert.equal(channelFeedRequests, 1);
 assert.equal(latestChannelVideo.youtubeUrl, 'https://www.youtube.com/watch?v=latest12345');
 assert.equal(latestChannelVideo.channelUpload, true);
 
+const publicStreams = await fetchStJonahStreams(async (url, init) => {
+  assert.equal(new URL(url).searchParams.get('playlist_id'), 'UULVVy3uIcJJhZ2MGNGFZJ2fag');
+  assert.equal(init.cf.cacheTtl, 900);
+  const entries = [0, 0, 1, 2, 3, 4, 5].map(
+    (id) => `<entry><yt:videoId>fixture000${id}</yt:videoId><title>Service ${id}</title></entry>`
+  );
+  return new Response(`<feed>${entries.join('')}</feed>`);
+});
+assert.deepEqual(
+  publicStreams.map(({ title }) => title),
+  ['Service 0', 'Service 1', 'Service 2', 'Service 3', 'Service 4']
+);
+
 const sources = Object.fromEntries(
   [
     'src/handlers/parish-video.js',
@@ -337,7 +351,7 @@ assert.match(sources['public/myagapay/media.html'], /id="mediaHeading">Video Lib
 assert.match(sources['public/myagapay/watch.html'], /href=['"]\/myagapay\/parish-life['"][^>]*>← Back</);
 assert.match(
   sources['public/myagapay/parish-life.js'],
-  />Recent video<[\s\S]*href=['"]\/myagapay\/media['"]>All Media/
+  /id="recentVideosHeading">[\s\S]*href=['"]\/myagapay\/media\?view=streams['"][\s\S]*href=['"]\/myagapay\/media\?view=teachings['"][\s\S]*>Latest video</
 );
 assert.ok(includesJavaScriptFragment(sources['public/myagapay/parish-life.js'], 'parishLifeFetch("/api/donor/videos"'));
 assert.match(

@@ -400,16 +400,10 @@
     body[data-directory-view="family"] .directory-guide,
     body[data-directory-view="family"] .member-directory { display:none; }
     body[data-directory-availability="unavailable"] :is(.directory-command, .directory-guide, .member-directory) { display:none; }
-    #directoryAvailability { margin:0 0 24px; }
-    #directoryAvailability .actions { justify-content:flex-start; margin:14px 0 0; }
-    #directoryAvailability .btn { min-height:44px; text-align:center; white-space:normal; }
-    @media (max-width:620px) {
-      #directoryAvailability .parish-feature-hero-copy { display:contents; }
-      #directoryAvailability h2 { grid-column:2; }
-      #directoryAvailability .parish-feature-hero-description,
-      #directoryAvailability .parish-feature-hero-quote,
-      #directoryAvailability .actions { grid-column:1 / -1; margin:0; }
-    }
+    #directoryHero { margin:12px 0 18px; }
+    #directoryAvailability { margin:0 0 20px; }
+    body[data-household-only] #directoryHero,
+    body.directory-profile-open #directoryHero,
     body[data-household-only] .directory-view-switcher,
     body[data-household-only] #householdPublicationActions,
     body[data-household-only] #householdPublicationSummary { display:none !important; }
@@ -884,7 +878,7 @@
     }
   </style>
   <link rel="stylesheet" href="/myagapay/koinonia-subpages.css?v=2770ac979c51f0f6" />
-  <link rel="stylesheet" href="/myagapay/parish-feature-hero.css?v=10c38c2f8abbb135" />
+  <link rel="stylesheet" href="/myagapay/parish-feature-hero.css?v=42654fad3179a8d5" />
 <link rel="stylesheet" href="/myagapay/app-header.css?v=7fb89be7cb2a9890" />
 <script src="/myagapay/app-header.js?v=829efec6b52c0dc6" defer></script>
 </head>
@@ -904,28 +898,25 @@
       <div class="topbar">
         <div class="directory-nav-identity"><strong class="topbar-title">Parish Directory</strong></div>
       </div>
-      <nav class="directory-view-switcher" aria-label="Directory sections" role="tablist">
-        <button id="directoryViewTab" type="button" role="tab" aria-selected="true" aria-controls="memberDirectory" data-directory-view-target="directory">Directory</button>
-        <button id="familyInformationTab" type="button" role="tab" aria-selected="false" aria-controls="personalDirectorySettings" data-directory-view-target="family" tabindex="-1">Family Information</button>
-      </nav>
-
-      <section class="parish-feature-hero" id="directoryAvailability" aria-labelledby="directoryAvailabilityTitle" hidden>
+      <section class="parish-feature-hero" id="directoryHero" aria-labelledby="memberDirectoryHeading">
         <div class="parish-feature-hero-art" aria-hidden="true">
           <svg viewBox="0 0 24 24"><use href="/images/icons/agapay-icons.svg?v=community1#community"></use></svg>
         </div>
         <div class="parish-feature-hero-copy">
-          <h2 id="directoryAvailabilityTitle">Get to know your parish family</h2>
+          <p class="parish-feature-hero-eyebrow">Our parish family</p>
+          <h2 id="memberDirectoryHeading">Parish Directory</h2>
           <figure class="parish-feature-hero-quote">
             <blockquote cite="https://www.oca.org/readings/reference/romans/12"><p>“We, being many, are one body in Christ.”</p></blockquote>
             <figcaption>St. Paul · <cite><a href="https://www.oca.org/readings/reference/romans/12" target="_blank" rel="noopener noreferrer">Romans 12:5</a></cite></figcaption>
           </figure>
-          <p class="parish-feature-hero-description" id="directoryAvailabilityMessage"></p>
-          <div class="actions">
-            <button class="btn primary" id="openFamilyInformation" type="button" onclick="openPersonalDirectorySettings()">Set up family information</button>
-            <a class="btn primary" id="chooseFamilyParish" href="/myagapay/account#defaultParishId" hidden>Choose your home parish</a>
-          </div>
         </div>
       </section>
+      <nav class="directory-view-switcher" aria-label="Directory sections" role="tablist">
+        <button id="directoryViewTab" type="button" role="tab" aria-selected="true" aria-controls="memberDirectory" data-directory-view-target="directory">Directory</button>
+        <button id="familyInformationTab" type="button" role="tab" aria-selected="false" aria-controls="personalDirectorySettings" data-directory-view-target="family" tabindex="-1">Family Information</button>
+      </nav>
+      <p class="notice" id="directoryAvailability" role="status" hidden>Directory browsing is unavailable.</p>
+      <p class="notice" id="chooseFamilyParish" hidden><a href="/myagapay/account#defaultParishId">Choose your home parish</a> to set up family information.</p>
       <div id="directoryNotice" class="notice" hidden></div>
       <section class="panel" id="householdStatementSharing" hidden>
         <h2>Combined giving statements</h2>
@@ -1190,19 +1181,6 @@
 
       <section class="panel member-directory" id="memberDirectory" aria-labelledby="memberDirectoryHeading" data-mobile-section="browse">
         <div class="member-directory-intro">
-          <div class="parish-feature-hero">
-            <div class="parish-feature-hero-art" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><use href="/images/icons/agapay-icons.svg?v=community1#community"></use></svg>
-            </div>
-            <div class="parish-feature-hero-copy">
-              <p class="parish-feature-hero-eyebrow">Our parish family</p>
-              <h2 id="memberDirectoryHeading">Parish Directory</h2>
-              <figure class="parish-feature-hero-quote">
-                <blockquote cite="https://www.oca.org/readings/reference/romans/12"><p>“We, being many, are one body in Christ.”</p></blockquote>
-                <figcaption>St. Paul · <cite><a href="https://www.oca.org/readings/reference/romans/12" target="_blank" rel="noopener noreferrer">Romans 12:5</a></cite></figcaption>
-              </figure>
-            </div>
-          </div>
           <p id="memberDirectoryPrivacy" class="privacy-reminder">This directory is private to authorized members of your parish. Please use contact information respectfully and do not copy or distribute it outside the parish.</p>
         </div>
         <div class="directory-nameday-spotlight" id="directoryNamedaySpotlight" hidden></div>
@@ -1363,14 +1341,9 @@
       const unavailable = directoryBrowseUnavailable();
       const familyView = document.body.dataset.directoryView === "family";
       const canPrepare = Boolean(starterParishId() || profileState?.claimed);
-      const notice = document.getElementById("directoryAvailability");
       document.body.dataset.directoryAvailability = unavailable ? "unavailable" : "";
-      notice.hidden = !unavailable || (familyView && canPrepare);
-      document.getElementById("directoryAvailabilityMessage").textContent = canPrepare
-        ? "Your parish directory isn’t open yet. You can set up your family information privately."
-        : "Choose your home parish in Account to set up your family information and check Directory availability.";
-      document.getElementById("openFamilyInformation").hidden = !canPrepare;
-      document.getElementById("chooseFamilyParish").hidden = canPrepare;
+      document.getElementById("directoryAvailability").hidden = !unavailable || familyView;
+      document.getElementById("chooseFamilyParish").hidden = !unavailable || !familyView || canPrepare;
       document.getElementById("personalDirectorySettings").hidden = unavailable && familyView && !canPrepare;
     }
     window.addEventListener("myagapay:parish-context", (event) => {

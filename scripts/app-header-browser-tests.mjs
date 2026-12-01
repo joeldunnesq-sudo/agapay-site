@@ -503,13 +503,13 @@ try {
   await page.waitForURL('**/myagapay/directory');
   await page
     .locator('#directoryAvailability')
-    .getByText('Your parish directory isn’t open yet.', { exact: false })
+    .getByText('Directory browsing is unavailable.', { exact: true })
     .waitFor();
   await page.waitForFunction(
-    () => document.querySelector('#directoryAvailability .parish-feature-hero-art svg use')?.getBBox().width > 0
+    () => document.querySelector('#directoryHero .parish-feature-hero-art svg use')?.getBBox().width > 0
   );
   assert.equal(await page.locator('#memberDirectory').isVisible(), false);
-  await page.getByRole('button', { name: 'Set up family information' }).click();
+  await page.getByRole('tab', { name: 'Family Information' }).click();
   await page.getByRole('button', { name: 'Create a new household' }).click();
   const setup = page.locator('#startProfileForm');
   await setup.getByLabel('Name you go by').fill('New Member');

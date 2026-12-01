@@ -91,6 +91,10 @@ export interface TeachingPodcastState {
   switchingEpisode: boolean;
   playbackRequest: number;
   radioNowPlaying: { timer: number; cycle: number };
+  titleScroll: {
+    motion: MediaQueryList;
+    animations: WeakMap<HTMLElement, { animation: Animation; distance: number; value: string }>;
+  };
   subscriptions: TeachingSubscription[];
   subscriptionsLoaded: boolean;
   subscriptionsPromise: Promise<TeachingSubscription[]> | null;

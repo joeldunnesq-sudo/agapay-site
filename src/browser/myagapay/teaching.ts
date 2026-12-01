@@ -20,7 +20,7 @@ declare const renderKoinoniaNowPlaying: TeachingPresentation['renderKoinoniaNowP
 declare const setKoinoniaPlaybackNotice: TeachingPresentation['setKoinoniaPlaybackNotice'];
 declare const previewKoinoniaPodcastSeek: TeachingPresentation['previewKoinoniaPodcastSeek'];
 declare const bindKoinoniaQueueInteractions: TeachingPresentation['bindKoinoniaQueueInteractions'];
-declare const bindOrthodoxRadio: TeachingPresentation['bindOrthodoxRadio'];
+declare const bindKoinoniaAudioLibrary: TeachingPresentation['bindKoinoniaAudioLibrary'];
 declare const setAudioLibraryMode: TeachingPresentation['setAudioLibraryMode'];
 declare const setKoinoniaPodcastLibraryView: TeachingPresentation['setKoinoniaPodcastLibraryView'];
 declare const updateKoinoniaMediaSession: TeachingPresentation['updateKoinoniaMediaSession'];
@@ -81,6 +81,7 @@ let koinoniaPodcastState: TeachingPodcastState = {
   switchingEpisode: false,
   playbackRequest: 0,
   radioNowPlaying: { timer: 0, cycle: 0 },
+  titleScroll: { motion: window.matchMedia('(prefers-reduced-motion: reduce)'), animations: new WeakMap() },
   subscriptions: [],
   subscriptionsLoaded: false,
   subscriptionsPromise: null,
@@ -1131,7 +1132,7 @@ document.addEventListener('DOMContentLoaded', () => {
   bindKoinoniaPodcastPlayer();
   bindKoinoniaPodcastQueue();
   bindKoinoniaQueueInteractions();
-  bindOrthodoxRadio();
+  bindKoinoniaAudioLibrary();
   void loadKoinoniaPodcastProgress();
   setKoinoniaPodcastLibraryView('latest');
   setAudioLibraryMode(requestedMode || 'parish');

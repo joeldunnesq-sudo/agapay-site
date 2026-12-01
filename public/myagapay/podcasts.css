@@ -1020,7 +1020,7 @@
   max-width: 38ch;
   margin: 14px auto 0;
 }
-.radio-now-playing span {
+.radio-now-playing > span {
   display: block;
   color: #dbbd79;
   font: 700 10px/1.25 'DM Sans', sans-serif;
@@ -1036,6 +1036,30 @@
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .koinonia-podcast-mini-player .koinonia-podcast-player-copy .player-title,
+  .koinonia-full-copy .player-title {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .player-title > span {
+    display: inline-block;
+    white-space: nowrap;
+  }
+
+  .koinonia-full-copy .player-title.is-scrolling { text-align: left; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .koinonia-full-copy .player-title {
+    display: block;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
 }
 
 .koinonia-full-timeline {

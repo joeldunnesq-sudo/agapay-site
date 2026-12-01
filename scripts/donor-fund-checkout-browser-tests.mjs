@@ -138,8 +138,16 @@ try {
     assert.match(await dashboard.locator('.next-feast-card').textContent(), /Nov 28, 2026 – Jan 14, 2027/);
     assert.equal(await dashboard.getByRole('img', { name: 'Nativity of Christ icon' }).isVisible(), true);
     assert.match(
-      await dashboard.getByRole('link', { name: 'Offer', exact: true }).getAttribute('href'),
+      await dashboard.getByRole('link', { name: 'Give alms', exact: true }).getAttribute('href'),
       /campaign=nativity-christ/
+    );
+    assert.deepEqual(await dashboard.locator('.next-feast-actions a').allTextContents(), [
+      'Give alms',
+      'View calendar',
+    ]);
+    assert.equal(
+      await dashboard.getByRole('link', { name: 'View calendar' }).getAttribute('href'),
+      '/myagapay/giving/calendar'
     );
     assert.equal(await dashboard.getByText('Give to the campaign', { exact: true }).isVisible(), true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
@@ -154,6 +162,10 @@ try {
   const calendarFeast = page.locator('#nextFeastCard');
   await calendarFeast.getByRole('heading', { name: 'Nativity Fast Begins' }).waitFor();
   await calendarFeast.getByRole('img', { name: 'Nativity of Christ icon' }).waitFor();
+  assert.equal(
+    await calendarFeast.getByRole('link', { name: 'Give alms' }).getAttribute('href'),
+    '/myagapay/giving/give?giftType=feast&parish=synthetic-parish&quick=1'
+  );
   assert.equal(
     await calendarFeast.getByRole('link', { name: 'View calendar' }).getAttribute('href'),
     '/myagapay/giving/calendar'

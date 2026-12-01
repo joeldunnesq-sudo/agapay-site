@@ -13,14 +13,14 @@
   <script src="/pwa-register.js?v=b41a4196ec973449" defer></script>
   <script src="/donor/session.js?v=c516cd6a6611e3be"></script>
   <script src="/myagapay-shell.js?v=61879b83e75545fc"></script>
-  <script src="/myagapay/teaching-presentation.js?v=47fb6ca64b9d320f" defer></script>
-  <script src="/myagapay/teaching.js?v=ad96fcdbc26a16d4" defer></script>
+  <script src="/myagapay/teaching-presentation.js?v=842d46ebad7e1924" defer></script>
+  <script src="/myagapay/teaching.js?v=3bf813b7e4051b47" defer></script>
   <link rel="manifest" href="/myagapay/manifest.webmanifest?v=e964b08b0ddac3d9" />
   <link rel="apple-touch-icon" sizes="180x180" href="/images/app/apple-touch-icon-blue.png" />
   <meta name="theme-color" content="#061522" />
   <link rel="stylesheet" href="/myagapay/koinonia-subpages.css?v=2770ac979c51f0f6" />
 <link rel="stylesheet" href="/myagapay/app-header.css?v=7fb89be7cb2a9890" />
-  <link rel="stylesheet" href="/myagapay/podcasts.css?v=6725af0822329970" />
+  <link rel="stylesheet" href="/myagapay/podcasts.css?v=3c661b0a6011b230" />
 <script src="/myagapay/app-header.js?v=829efec6b52c0dc6" defer></script>
 </head>
 <body class="koinonia-design-page donor-mobile-page donor-teaching-page koinonia-inner-page">
@@ -142,7 +142,7 @@
           <div class="koinonia-podcast-player-shell">
             <button class="koinonia-podcast-player-now" id="koinoniaPodcastExpand" type="button" onclick="toggleKoinoniaPodcastPlayerExpanded()" aria-label="Open Now Playing" aria-describedby="koinoniaPodcastPlayerTitle" aria-controls="koinoniaPodcastFullPlayer" aria-expanded="false">
               <span class="koinonia-podcast-player-art"><img id="koinoniaPodcastPlayerImage" alt="" /></span>
-              <span class="koinonia-podcast-player-copy"><strong id="koinoniaPodcastPlayerTitle">Choose an episode</strong><small id="koinoniaPodcastPlayerShow">Orthodox Podcast</small></span>
+              <span class="koinonia-podcast-player-copy"><strong class="player-title" id="koinoniaPodcastPlayerTitle"><span>Choose an episode</span></strong><small id="koinoniaPodcastPlayerShow">Orthodox Podcast</small></span>
               <svg class="podcast-mini-expand-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 10 4-4 4 4"/></svg>
             </button>
             <div class="koinonia-podcast-player-controls" aria-label="Playback controls">
@@ -177,9 +177,9 @@
           </header>
           <div class="koinonia-full-art"><img id="koinoniaPodcastFullImage" alt="" /></div>
           <div class="koinonia-full-copy">
-            <h2 id="koinoniaPodcastFullTitle">Choose an episode</h2>
+            <h2 class="player-title" id="koinoniaPodcastFullTitle"><span>Choose an episode</span></h2>
             <p id="koinoniaPodcastFullShow">Orthodox Podcast</p>
-            <div class="radio-now-playing" id="koinoniaRadioNowPlaying" aria-live="polite" hidden><span>On air</span><strong></strong></div>
+            <div class="radio-now-playing" id="koinoniaRadioNowPlaying" aria-live="polite" hidden><span>On air</span><strong class="player-title" id="koinoniaRadioProgramTitle"><span></span></strong></div>
             <p class="podcast-full-notice" data-podcast-playback-notice role="status" hidden></p>
           </div>
           <section class="podcast-up-next" id="podcastUpNext" aria-labelledby="podcastUpNextHeading" hidden>
