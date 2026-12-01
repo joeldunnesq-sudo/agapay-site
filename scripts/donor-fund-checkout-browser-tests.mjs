@@ -131,7 +131,7 @@ try {
     await manageGifts.waitFor({ state: 'visible' });
     assert.equal(await manageGifts.getAttribute('href'), '/myagapay/giving/history#recurring-gifts');
     assert.ok(await manageGifts.evaluate((link) =>
-      Boolean(link.previousElementSibling?.classList.contains('giving-remembrance-section'))
+      Boolean(link.nextElementSibling?.matches('.quick-give-grid, .desktop-quick-grid'))
     ));
     await dashboard.getByRole('heading', { name: 'Nativity Alms' }).waitFor();
     assert.deepEqual(
