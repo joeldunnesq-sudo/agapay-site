@@ -127,6 +127,12 @@ try {
   ]) {
     await page.setViewportSize({ width, height: 844 });
     const dashboard = page.locator(layout);
+    const manageGifts = dashboard.getByRole('link', { name: 'Start or manage a recurring gift', exact: true });
+    await manageGifts.waitFor({ state: 'visible' });
+    assert.equal(await manageGifts.getAttribute('href'), '/myagapay/giving/history#recurring-gifts');
+    assert.ok(await manageGifts.evaluate((link) =>
+      Boolean(link.nextElementSibling?.matches('.quick-give-grid, .desktop-quick-grid'))
+    ));
     await dashboard.getByRole('heading', { name: 'Nativity Alms' }).waitFor();
     assert.deepEqual(
       await dashboard.locator('.mobile-section-head h2, .desktop-panel-head h2').allTextContents(),

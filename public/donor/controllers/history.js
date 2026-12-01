@@ -448,7 +448,7 @@ function renderRecurringManagement(offerings = []) {
       <div class="recurring-management-empty">
         <strong>No recurring gifts yet.</strong>
         <span>When you create a recurring offering, you will be able to manage, change, or cancel it here.</span>
-        <a class="btn btn-gold btn-sm" href="/myagapay/giving/give?frequency=monthly">Start recurring gift</a>
+        ${list.closest('#recurring-gifts') ? '' : '<a class="btn btn-gold btn-sm" href="/myagapay/giving/give?frequency=monthly">Start recurring gift</a>'}
       </div>
     `;
     return;
