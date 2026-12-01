@@ -3823,7 +3823,7 @@ body.donor-home {
 
 .giving-recurring-bar {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   min-height: 48px;
@@ -3833,7 +3833,7 @@ body.donor-home {
   border-radius: 12px;
   background: linear-gradient(108deg, #efd599, #e1be73);
   color: #102c3d;
-  font-size: 15px;
+  font-size: clamp(13px, 4vw, 15px);
   line-height: 1.25;
   text-decoration: none;
   box-shadow: 0 3px 9px rgba(113, 78, 19, 0.15);
@@ -3841,8 +3841,7 @@ body.donor-home {
 
 .giving-recurring-bar:hover { background: linear-gradient(108deg, #f4dea8, #e8ca87); }
 .giving-recurring-bar:focus-visible { outline: 2px solid #18354b; outline-offset: 3px; }
-.giving-recurring-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: rgba(255, 253, 248, 0.36); }
-.giving-recurring-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.giving-recurring-bar strong { white-space: nowrap; }
 .giving-recurring-arrow { font-size: 22px; line-height: 1; }
 
 .myagapay-giving-dashboard :is(.mobile-summary-card, .pledge-tracker-card, .desktop-pledge-tracker) {
