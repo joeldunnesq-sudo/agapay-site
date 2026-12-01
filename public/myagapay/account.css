@@ -218,20 +218,6 @@
   margin-bottom: 4px;
 }
 
-#notifications [data-push-preferences] {
-  min-inline-size: 0;
-  margin: 16px 0 10px;
-  padding: 0;
-  border: 0;
-}
-
-#notifications legend {
-  margin-bottom: 7px;
-  color: var(--account-muted);
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
 #notifications [data-push-status] {
   margin: 8px 0 0;
 }
@@ -282,29 +268,6 @@
 .account-push-switch:disabled {
   opacity: 0.58;
   cursor: default;
-}
-
-.account-push-options {
-  display: grid;
-  gap: 4px;
-}
-
-.account-push-options label {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 44px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: #f7f2e8;
-  color: var(--account-ink);
-}
-
-.account-push-options input {
-  flex: 0 0 auto;
-  width: 17px;
-  height: 17px;
-  accent-color: var(--account-ink);
 }
 
 @media (prefers-reduced-motion: reduce) {

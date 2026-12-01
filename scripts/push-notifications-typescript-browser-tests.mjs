@@ -14,14 +14,7 @@ try {
       ? await readFile(new URL('../public/myagapay/account.html', import.meta.url), 'utf8')
       : '';
     await page.setContent(
-      account
-        ? account.match(/<section class="account-panel" id="notifications"[\s\S]*?<\/section>/)[0]
-        : options.withPreferences
-          ? markup.replace(
-              '<p data-push-status>',
-              '<fieldset data-push-preferences hidden><input type="checkbox" data-push-preference="updates" checked /><input type="checkbox" data-push-preference="calendar" checked /><input type="checkbox" data-push-preference="media" checked /></fieldset><button data-push-save hidden>Save preferences</button><p data-push-status>'
-            )
-          : markup
+      account ? account.match(/<section class="account-panel" id="notifications"[\s\S]*?<\/section>/)[0] : markup
     );
     await page.evaluate((options) => {
       const state = (window.pushTest = {
@@ -125,24 +118,6 @@ try {
       });
     return page;
   }
-  const preferences = await setup({
-    existing: true,
-    withPreferences: true,
-    savedPreferences: { updates: true, calendar: false, media: true },
-  });
-  assert.equal(await preferences.locator('[data-push-preference="calendar"]').isChecked(), false);
-  assert.equal(await preferences.locator('[data-push-preference="media"]').isChecked(), true);
-  await preferences.locator('[data-push-preference="calendar"]').check();
-  await preferences.locator('[data-push-preference="media"]').uncheck();
-  await preferences.locator('[data-push-save]').click();
-  await preferences.getByText('Notification preferences saved for this device.').waitFor();
-  assert.deepEqual(await preferences.evaluate(() => window.pushTest.requests.at(-1).body.preferences), {
-    updates: true,
-    calendar: true,
-    media: false,
-  });
-  assert.equal(await preferences.evaluate(() => window.pushTest.permissions), 0);
-  await preferences.close();
   for (const width of [393, 1280]) {
     const account = await setup({
       withToggle: true,
@@ -153,6 +128,7 @@ try {
     const accountCss = await readFile(new URL('../public/myagapay/account.css', import.meta.url), 'utf8');
     await account.addStyleTag({ content: accountCss });
     const toggle = account.getByRole('switch', { name: 'Push notifications' });
+    assert.equal(await account.locator('#notifications input[type=checkbox]').count(), 0);
     assert.equal(await toggle.getAttribute('aria-checked'), 'true');
     await toggle.press('Space');
     await account.getByText('Notifications are off on this device.').waitFor();
