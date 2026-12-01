@@ -43,6 +43,7 @@ let koinoniaPodcastState = {
   saveTimer: null,
   switchingEpisode: false,
   playbackRequest: 0,
+  radioNowPlaying: { timer: 0, cycle: 0 },
   subscriptions: [],
   subscriptionsLoaded: false,
   subscriptionsPromise: null,

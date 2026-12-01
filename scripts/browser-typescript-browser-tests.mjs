@@ -500,6 +500,30 @@ try {
       postRead = false,
       offlineMedia = false;
     const feedUrl = 'https://feed.test/show.xml';
+    const radioMetadata = new Map([
+      [
+        'https://ancientfaith.streamguys1.com/talk.xspf',
+        {
+          contentType: 'application/xspf+xml',
+          body: '<playlist xmlns="http://xspf.org/ns/0/"><title/><trackList><track><title>Fixture live program</title></track></trackList></playlist>',
+        },
+      ],
+      [
+        'https://ancientfaith.streamguys1.com/music.xspf',
+        {
+          contentType: 'application/xspf+xml',
+          body: '<playlist><trackList><track><title>Fixture choral recording</title></track></trackList></playlist>',
+        },
+      ],
+      [
+        'https://public.radio.co/stations/s36b8a688f/status',
+        { json: { status: 'online', current_track: { title: 'Fixture Sentinel homily' } } },
+      ],
+      [
+        'https://www.radiojar.com/api/stations/1y3w7fpx892vv/now_playing/',
+        { json: { title: 'Fixture Athos chant', artist: 'Fixture monastery' } },
+      ],
+    ]);
     await teachingContext.addInitScript((origin) => {
       if (location.origin !== origin) return;
       if (!localStorage.getItem('agapayDonorToken')) {
@@ -562,6 +586,8 @@ try {
     await teachingContext.route('**/*', async (route) => {
       const request = route.request(),
         url = new URL(request.url());
+      const metadata = radioMetadata.get(url.href);
+      if (metadata) return route.fulfill({ ...metadata, headers: { 'access-control-allow-origin': '*' } });
       if (request.resourceType() === 'script') {
         if (['/donor/session.js', '/myagapay/teaching.js', '/myagapay/teaching-presentation.js'].includes(url.pathname))
           return route.continue();
@@ -769,16 +795,48 @@ try {
     );
     await teachingPage.locator('#koinoniaPodcastExpand').click();
     assert.equal(await upNext.isVisible(), false);
+    const radioPlayer = teachingPage.getByRole('dialog', { name: 'Live Radio' });
+    const onAir = radioPlayer.locator('#koinoniaRadioNowPlaying');
+    await onAir.getByText('Fixture live program', { exact: true }).waitFor();
+    for (const viewport of [
+      { width: 393, height: 873 },
+      { width: 320, height: 568 },
+      { width: 1024, height: 844 },
+    ]) {
+      await teachingPage.setViewportSize(viewport);
+      const play = await radioPlayer.locator('#koinoniaPodcastFullPlayToggle').boundingBox();
+      const tools = await radioPlayer.locator('.koinonia-full-tools').boundingBox();
+      const artwork = await radioPlayer.locator('.koinonia-full-art').boundingBox();
+      const metadata = await onAir.boundingBox();
+      const baseline = viewport.width < 820 ? viewport.height - 16 : artwork.y + artwork.height;
+      assert.ok(Math.abs(tools.y + tools.height - baseline) < 3, 'Radio tools stay at the bottom of the player layout');
+      const gap = tools.y - (play.y + play.height);
+      assert.ok(gap >= 0 && gap <= 16, 'Radio controls stay together');
+      if (viewport.width < 820) assert.ok(metadata.y > artwork.y + artwork.height);
+      assert.ok(metadata.y + metadata.height < play.y, 'The live track stays above playback controls');
+    }
+    await teachingPage.setViewportSize({ width: 393, height: 873 });
     await teachingPage.locator('#koinoniaPodcastAudio').evaluate((audio) => audio.dispatchEvent(new Event('ended')));
     assert.deepEqual(await teachingPage.locator('#koinoniaPodcastQueueList strong').allTextContents(), [
       'Second episode',
     ]);
     await teachingPage.getByRole('button', { name: 'Close full-screen player' }).click();
+    for (const [stream, title] of [
+      ['Orthodox Sentinel Radio · Listen live', 'Fixture Sentinel homily'],
+      ['Mount Athos Chanting Radio · Listen live', 'Fixture Athos chant · Fixture monastery'],
+      ['Ancient Faith Radio · Music', 'Fixture choral recording'],
+    ]) {
+      await teachingPage.getByRole('button', { name: stream, exact: true }).click();
+      await teachingPage.locator('#koinoniaPodcastExpand').click();
+      await onAir.getByText(title, { exact: true }).waitFor();
+      await teachingPage.getByRole('button', { name: 'Close full-screen player' }).click();
+    }
     await teachingPage.locator('[data-audio-library-mode="parish"]').click();
     await teachingPage.getByRole('button', { name: /Play Parish homily/ }).click();
     await teachingPage.waitForFunction(() => navigator.mediaSession.metadata?.title === 'Parish homily');
     await teachingPage.locator('#koinoniaPodcastExpand').click();
     assert.equal(await upNext.isVisible(), false);
+    assert.equal(await teachingPage.locator('#koinoniaRadioNowPlaying').isVisible(), false);
     await teachingPage.setViewportSize({ width: 1024, height: 844 });
     assert.equal(await upNext.isVisible(), false);
     assert.equal(await teachingPage.getByRole('slider', { name: 'Episode progress' }).isVisible(), true);
