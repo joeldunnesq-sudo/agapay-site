@@ -377,6 +377,14 @@ function renderPlatformGrowth(summary: AdminAppSummary, givingLoading = false) {
           <div class="growth-note">${summary.year || new Date().getFullYear()} monthly registration activity.</div>
         </div>
         <div class="growth-chart-card">
+          <div class="growth-chart-title">My AGAPAY signups from organic search <span>Last 28 days</span></div>
+          ${
+            summary.organicSignups
+              ? `<div class="growth-stats">${summary.organicSignups.map(({ landingPage, created, verified }) => `<div class="growth-stat"><strong>${escapeHtml(landingPage)}</strong><span>${Number(created)} created · ${Number(verified)} verified</span></div>`).join('')}</div>`
+              : `<p class="growth-note">${givingLoading ? 'Loading signup totals…' : 'Signup attribution is unavailable.'}</p>`
+          }
+        </div>
+        <div class="growth-chart-card">
           <div class="growth-chart-title">Donation Volume <span>${escapeHtml(readable(donationSource))}</span></div>
           <div class="growth-bars">${renderGrowthBars(summary, 'donations')}</div>
           <div class="growth-note">${escapeHtml(donationNote)}</div>

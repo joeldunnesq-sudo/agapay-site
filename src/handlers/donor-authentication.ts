@@ -1,4 +1,5 @@
 import { issueDonorSession } from '../lib/donor-sessions.js';
+import { isOrganicSearch, sanitizeTouch } from '../../public/attribution-core.js';
 export { issueDonorSession } from '../lib/donor-sessions.js';
 import type {
   DonorEnvironment,
@@ -253,12 +254,24 @@ export async function handleDonorSignup(request: Request, env: DonorEnvironment)
   const appUrl = env.AGAPAY_APP_URL || new URL(request.url).origin;
   const invitationNext = directoryInvitationNext(body.next);
   const verificationUrl = `${String(appUrl).replace(/\/+$/, '')}/myagapay/verify?email=${encodeURIComponent(email)}&token=${encodeURIComponent(verificationToken)}${invitationNext ? `&next=${encodeURIComponent(invitationNext)}` : ''}`;
+  const signupTouch = sanitizeTouch(body.signupLanding);
+  const landing = signupTouch && isOrganicSearch(signupTouch.category) ? new URL(signupTouch.page) : null;
+  const landingPage = landing && (landing.pathname.replace(/\/$/, '') || '/');
+  const organicSignup =
+    existing?.organicSignup ??
+    (landing &&
+    ['agapay.app', 'www.agapay.app'].includes(landing.hostname) &&
+    landingPage &&
+    ['/', '/give', '/tithing'].includes(landingPage)
+      ? { landingPage, createdAt: now }
+      : undefined);
   const donor: DonorRecord = await applyDonorPassword(
     {
       ...(existing || {}),
       email,
       donorName: donorNameValue,
       householdName: body.householdName || donorNameValue,
+      organicSignup,
       defaultParishId: body.parishId || body.defaultParishId || existing?.defaultParishId || '',
       emailVerifiedAt: '',
       emailVerificationSalt: verificationSalt,

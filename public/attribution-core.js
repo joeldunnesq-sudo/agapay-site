@@ -54,6 +54,9 @@ function readUtms(url) {
     return {};
   }
 }
+function isOrganicSearch(category) {
+  return category === 'Google / Organic' || category === 'Bing / Organic';
+}
 function sanitizeTouch(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const touch = Object.fromEntries(UTM_FIELDS.map((key) => [key, cleanText(value[key])]));
@@ -79,13 +82,17 @@ function sanitizeAttribution(value, submittedAt = /* @__PURE__ */ new Date().toI
   }
 }
 function captureTouch(url, referrer, timestamp) {
+  if (!cleanUrl(url)) return null;
   let external = cleanUrl(referrer);
   try {
     if (new URL(url).origin === new URL(external).origin) external = '';
   } catch {}
   const utms = readUtms(url);
+  const params = new URL(url).searchParams;
+  const paidSearch = ['gclid', 'gbraid', 'wbraid', 'msclkid'].some((key) => params.get(key));
   return sanitizeTouch({
     ...utms,
+    medium: paidSearch ? 'cpc' : utms.medium,
     source: utms.source || host(external),
     rawReferrer: external,
     referringUrl: referrer,
@@ -94,4 +101,14 @@ function captureTouch(url, referrer, timestamp) {
     currentUtms: utms,
   });
 }
-export { UTM_FIELDS, captureTouch, cleanText, cleanUrl, normalizeSource, readUtms, sanitizeAttribution, sanitizeTouch };
+export {
+  UTM_FIELDS,
+  captureTouch,
+  cleanText,
+  cleanUrl,
+  isOrganicSearch,
+  normalizeSource,
+  readUtms,
+  sanitizeAttribution,
+  sanitizeTouch,
+};

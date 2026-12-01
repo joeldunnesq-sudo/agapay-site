@@ -604,11 +604,16 @@
             <div class="meta">${escapeHtml(locationLine(parish))}</div>
           </div>
           <div class="card-actions">
-            <a class="button primary" href="/give/${encodeURIComponent(parish.id)}">Give to this church</a>
-            <a class="button secondary" href="/myagapay/signup?parish=${encodeURIComponent(parish.id)}">Save in My AGAPAY</a>
+            <a class="button primary">Give to this church</a>
+            <a class="button secondary">Save in My AGAPAY</a>
           </div>
         </article>
       `).join("");
+      grid.querySelectorAll(".card-actions").forEach((actions, index) => {
+        const id = encodeURIComponent(shown[index].id);
+        actions.querySelector(".primary").href = `/give/${id}`;
+        actions.querySelector(".secondary").href = `/myagapay/signup?parish=${id}`;
+      });
     }
 
     async function fetchAllParishes() {

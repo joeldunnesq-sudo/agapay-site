@@ -71,6 +71,8 @@
     .tithing-terms dt { font-weight: 700; }
     .tithing-terms dd { margin: .25rem 0 0; line-height: 1.6; }
     .tithing-next { padding: clamp(1.4rem, 5vw, 2.5rem); border-radius: 12px; background: var(--agp-nav-bg); color: var(--agp-cream); }
+    .tithing-steps { margin: 1rem 0 0; padding-inline-start: 1.5rem; line-height: 1.65; }
+    .tithing-steps li + li { margin-top: .65rem; }
     .tithing-next .tithing-app-link {
       display: inline-flex;
       align-items: center;
@@ -122,7 +124,13 @@
 
         <section class="tithing-next" aria-labelledby="tithe-online-title">
           <h2 id="tithe-online-title">How to tithe online</h2>
-          <p>If your parish uses AGAPAY, you can find it in the tithing app, make a one-time gift or set up recurring giving, and view your giving history in My AGAPAY.</p>
+          <p>If your parish uses AGAPAY, you can make a one-time gift or set up recurring tithing through its giving page.</p>
+          <ol class="tithing-steps">
+            <li>Find your parish in AGAPAY and select <strong>Give to this church</strong>.</li>
+            <li>Choose <strong>Tithes</strong> and enter the amount you want to give.</li>
+            <li>Select <strong>One-time</strong> or choose a weekly, biweekly, or monthly schedule if your parish offers recurring giving. Review the amount and schedule before completing checkout.</li>
+          </ol>
+          <p>Sign in to My AGAPAY to see your giving history and manage recurring gifts.</p>
           <a class="tithing-app-link" href="/give">Explore the AGAPAY tithing app</a>
         </section>
       </div>
