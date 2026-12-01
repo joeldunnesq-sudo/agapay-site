@@ -682,12 +682,17 @@ function podcastPublisherUrl(episode: TeachingEpisode | null) {
   }
 }
 
+function isPodcastEpisode(episode: TeachingEpisode | null) {
+  return Boolean(episode && !episode.live && !episode.episodeKey.startsWith('parish-audio:'));
+}
+
 function renderKoinoniaNowPlaying(episode: TeachingEpisode) {
   const show = episode.show || 'Orthodox Podcast';
   const artwork = episode.image || '/listen/images/app/icon-192.png';
   const live = Boolean(episode.live);
   const player = document.getElementById('koinoniaPodcastPlayer')!;
   player.classList.toggle('is-live', live);
+  document.getElementById('podcastUpNext')!.hidden = !isPodcastEpisode(episode);
   player.querySelectorAll<HTMLElement>('[data-episode-only]').forEach((control) => {
     control.hidden = live;
     if (control instanceof HTMLOptionElement) control.disabled = live;
@@ -949,6 +954,7 @@ export type TeachingPresentation = {
   announcePodcastQueue: typeof announcePodcastQueue;
   bindKoinoniaQueueInteractions: typeof bindKoinoniaQueueInteractions;
   bindOrthodoxRadio: typeof bindOrthodoxRadio;
+  isPodcastEpisode: typeof isPodcastEpisode;
   renderKoinoniaNowPlaying: typeof renderKoinoniaNowPlaying;
   toggleKoinoniaPodcastPlayerExpanded: typeof toggleKoinoniaPodcastPlayerExpanded;
   updateKoinoniaPodcastPlayer: typeof updateKoinoniaPodcastPlayer;

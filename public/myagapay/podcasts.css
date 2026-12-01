@@ -1520,6 +1520,13 @@
     column-gap: 32px;
   }
 
+  .koinonia-podcast-player.is-expanded .koinonia-podcast-full-player:has(.podcast-up-next[hidden]) {
+    grid-template-areas: 'header header' 'art copy' 'art timeline' 'art transport' 'art tools';
+  }
+  .koinonia-podcast-player.is-expanded.is-live .koinonia-podcast-full-player {
+    grid-template-areas: 'header header' 'art copy' 'art transport' 'art tools';
+  }
+
   .koinonia-podcast-full-player > header { grid-area: header; margin-bottom: 24px; padding-inline: 0; }
   .koinonia-full-art {
     grid-area: art;

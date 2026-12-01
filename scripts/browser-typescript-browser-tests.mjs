@@ -584,6 +584,7 @@ try {
                 bodyHtml: '<p>Safe reflection</p>',
                 read: postRead,
               },
+              { id: 'homily', title: 'Parish homily', audioUrl: 'https://media.test/homily.mp3', read: true },
             ],
             unreadCount: postRead ? 0 : 1,
           },
@@ -766,11 +767,32 @@ try {
       await teachingPage.getByRole('button', { name: 'Ancient Faith Radio · Talk' }).getAttribute('aria-pressed'),
       'true'
     );
+    await teachingPage.locator('#koinoniaPodcastExpand').click();
+    assert.equal(await upNext.isVisible(), false);
     await teachingPage.locator('#koinoniaPodcastAudio').evaluate((audio) => audio.dispatchEvent(new Event('ended')));
     assert.deepEqual(await teachingPage.locator('#koinoniaPodcastQueueList strong').allTextContents(), [
       'Second episode',
     ]);
+    await teachingPage.getByRole('button', { name: 'Close full-screen player' }).click();
+    await teachingPage.locator('[data-audio-library-mode="parish"]').click();
+    await teachingPage.getByRole('button', { name: /Play Parish homily/ }).click();
+    await teachingPage.waitForFunction(() => navigator.mediaSession.metadata?.title === 'Parish homily');
+    await teachingPage.locator('#koinoniaPodcastExpand').click();
+    assert.equal(await upNext.isVisible(), false);
+    await teachingPage.setViewportSize({ width: 1024, height: 844 });
+    assert.equal(await upNext.isVisible(), false);
+    assert.equal(await teachingPage.getByRole('slider', { name: 'Episode progress' }).isVisible(), true);
+    await teachingPage.setViewportSize({ width: 390, height: 844 });
+    await teachingPage.locator('#koinoniaPodcastAudio').evaluate((audio) => audio.dispatchEvent(new Event('ended')));
+    assert.deepEqual(await teachingPage.locator('#koinoniaPodcastQueueList strong').allTextContents(), [
+      'Second episode',
+    ]);
+    await teachingPage.getByRole('button', { name: 'Close full-screen player' }).click();
     await teachingPage.locator('[data-audio-library-mode="podcasts"]').click();
+    await teachingPage.locator('[onclick="playKoinoniaPodcastLatestEpisode(0)"]').click();
+    await teachingPage.locator('#koinoniaPodcastExpand').click();
+    await upNext.getByRole('button', { name: 'Play Second episode' }).waitFor();
+    await teachingPage.getByRole('button', { name: 'Close full-screen player' }).click();
     await teachingPage.locator('[data-podcast-library-view="queue"]').click();
     await teachingPage.locator('[data-podcast-library-pane="queue"]').getByRole('button', { name: 'Clear' }).click();
     await teachingPage.locator('[data-podcast-library-view="latest"]').click();

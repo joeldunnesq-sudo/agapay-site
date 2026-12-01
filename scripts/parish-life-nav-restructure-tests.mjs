@@ -217,7 +217,7 @@ assert.match(
   'Revised-Julian parishes should reclaim the badge space'
 );
 
-const sandbox = { window: {}, document: { addEventListener() {} }, console };
+const sandbox = { window: {}, document: { addEventListener() {}, querySelector: () => null }, console };
 vm.runInNewContext(landingScript, sandbox);
 const fixtureEvents = [
   { name: 'Minor commemoration', date: '2026-08-02', rank: 'season' },
@@ -264,8 +264,11 @@ assert.ok(
 );
 assert.match(landingScript, /Feast associated with this fast/);
 const lowerTierMarkup = sandbox.window.parishLifeTierSectionsHtml(false);
-assert.match(lowerTierMarkup, /id="listenHeading">Audio Library<[\s\S]*mode=podcasts[\s\S]*mode=radio/);
-assert.doesNotMatch(lowerTierMarkup, /mode=parish/);
+assert.match(lowerTierMarkup, /<details class="parish-life-audio-feature"[^>]* open>/);
+assert.match(
+  lowerTierMarkup,
+  /id="listenHeading">Audio Library<[\s\S]*mode=podcasts[\s\S]*mode=parish[\s\S]*mode=radio/
+);
 assert.match(lowerTierMarkup, /id="recentNewsHeading">Recent news/);
 assert.doesNotMatch(lowerTierMarkup, /Recent video/);
 assert.doesNotMatch(lowerTierMarkup, /Announcements|Recordings|Ministries/);
