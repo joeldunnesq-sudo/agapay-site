@@ -98,13 +98,13 @@ function renderKoinoniaContinueListening() {
     const position = Math.max(0, Number(item.positionSeconds) || 0);
     const percent = duration ? Math.min(100, Math.round((position / duration) * 100)) : 0;
     const artwork = koinoniaPodcastState.subscriptions.find((show) => show.feedUrl === item.feedUrl)?.artwork;
-    return `<button type="button" class="koinonia-continue-item" onclick="resumeKoinoniaPodcastProgress(${index})">
+    return `<div class="podcast-resume-row"><button type="button" class="koinonia-continue-item" data-podcast-hold="progress" data-episode-index="${index}" onclick="resumeKoinoniaPodcastProgress(${index})">
       ${podcastCover(artwork)}
       <span class="podcast-resume-copy"><small>${teachingEscape(item.showTitle || 'Podcast')}</small><strong>${teachingEscape(item.episodeTitle || 'Untitled episode')}</strong><span class="koinonia-continue-progress" aria-hidden="true"><i style="width:${percent}%"></i></span><em>${duration > position ? `${podcastTime(duration - position)} left` : `${podcastTime(position)} listened`}</em></span>
       <span class="koinonia-continue-play" aria-label="Resume">${koinoniaIcon('play')}</span>
-    </button>`;
+    </button><button class="podcast-resume-add" type="button" data-podcast-add-progress="${index}" aria-label="Add ${teachingEscape(item.episodeTitle || 'episode')} to Up Next">+</button></div>`;
   });
-  renderPodcastEpisodeRows(list, rows, 3);
+  renderPodcastEpisodeRows(list, rows, 1);
 }
 async function renderKoinoniaPodcastDownloads() {
   const list = document.getElementById('koinoniaPodcastDownloads');
@@ -115,8 +115,8 @@ async function renderKoinoniaPodcastDownloads() {
         .map(
           (episode, index) => `
     <div class="koinonia-podcast-latest-row">
-      <button type="button" onclick="playDownloadedKoinoniaPodcast(${index})"><span class="koinonia-podcast-result-art">${episode.image ? `<img src="${teachingEscape(episode.image)}" alt="" loading="lazy" />` : koinoniaIcon('audio')}</span><span><small>${teachingEscape(episode.show)}</small><strong>${teachingEscape(episode.title)}</strong><em>Available offline</em></span><span aria-hidden="true">${koinoniaIcon('play')}</span></button>
-      <button type="button" onclick="removeDownloadedKoinoniaPodcast(${index})" aria-label="Remove ${teachingEscape(episode.title)} download">Remove</button>
+      <button type="button" data-podcast-hold="downloads" data-episode-index="${index}" onclick="playDownloadedKoinoniaPodcast(${index})"><span class="koinonia-podcast-result-art">${episode.image ? `<img src="${teachingEscape(episode.image)}" alt="" loading="lazy" />` : koinoniaIcon('audio')}</span><span><small>${teachingEscape(episode.show)}</small><strong>${teachingEscape(episode.title)}</strong><em>Available offline</em></span><span aria-hidden="true">${koinoniaIcon('play')}</span></button>
+      <div class="podcast-download-actions"><button type="button" class="podcast-queue-button" data-podcast-add-download="${index}" aria-label="Add ${teachingEscape(episode.title)} to Up Next">+</button><button type="button" onclick="removeDownloadedKoinoniaPodcast(${index})" aria-label="Remove ${teachingEscape(episode.title)} download">Remove</button></div>
     </div>`
         )
         .join('')
@@ -147,25 +147,22 @@ function renderKoinoniaPodcastLatest() {
   if (refresh) refresh.hidden = !koinoniaPodcastState.subscriptions.length;
   if (!koinoniaPodcastState.subscriptions.length) {
     status.textContent = '';
-    renderPodcastEpisodeRows(
-      target,
-      [
-        '<div class="feed-empty"><strong>Your newest episodes will appear here</strong><p>Subscribe to a show to see its new episodes as they come out.</p></div>',
-      ],
-      5
-    );
+    target.innerHTML =
+      '<div class="feed-empty"><strong>Your newest episodes will appear here</strong><p>Subscribe to a show to see its new episodes as they come out.</p></div>';
     return;
   }
-  status.textContent = koinoniaPodcastState.latestEpisodes.length
-    ? `${koinoniaPodcastState.latestEpisodes.length} recent episodes from ${koinoniaPodcastState.subscriptions.length} subscription${koinoniaPodcastState.subscriptions.length === 1 ? '' : 's'}`
+  const latest = koinoniaPodcastState.latestEpisodes.slice(0, 5);
+  status.textContent = latest.length
+    ? `${latest.length} recent ${latest.length === 1 ? 'episode' : 'episodes'} from ${koinoniaPodcastState.subscriptions.length} subscription${koinoniaPodcastState.subscriptions.length === 1 ? '' : 's'}`
     : 'No playable recent episodes were found.';
-  const rows = koinoniaPodcastState.latestEpisodes.map(
-    (episode, index) => `<div class="koinonia-podcast-latest-row">
-    <button type="button" onclick="playKoinoniaPodcastLatestEpisode(${index})">${podcastCover(episode.image)}<span><small>${teachingEscape(episode.show)}</small><strong>${teachingEscape(episode.title)}</strong><em>${[teachingDate(episode.date), episode.duration].filter(Boolean).map(teachingEscape).join(' · ')}</em></span><b aria-hidden="true">${koinoniaIcon('play')}</b></button>
+  target.innerHTML = latest
+    .map(
+      (episode, index) => `<div class="koinonia-podcast-latest-row">
+    <button type="button" data-podcast-hold="latestEpisodes" data-episode-index="${index}" onclick="playKoinoniaPodcastLatestEpisode(${index})">${podcastCover(episode.image)}<span><small>${teachingEscape(episode.show)}</small><strong>${teachingEscape(episode.title)}</strong><em>${[teachingDate(episode.date), episode.duration].filter(Boolean).map(teachingEscape).join(' · ')}</em></span><b aria-hidden="true">${koinoniaIcon('play')}</b></button>
     <button type="button" class="podcast-queue-button" onclick="queueKoinoniaPodcastLatestEpisode(${index})" aria-label="Add ${teachingEscape(episode.title)} to Up Next" title="Add to Up Next"><span aria-hidden="true">+</span></button>
   </div>`
-  );
-  renderPodcastEpisodeRows(target, rows, 5);
+    )
+    .join('');
 }
 async function searchKoinoniaPodcasts(event) {
   event.preventDefault();
@@ -198,7 +195,7 @@ function renderKoinoniaPodcastShow() {
     podcast.episodes
       .map(
         (episode, episodeIndex) => `
-    <div class="koinonia-podcast-episode-row"><button type="button" class="koinonia-podcast-episode" onclick="playKoinoniaPodcastEpisode(${episodeIndex})">
+    <div class="koinonia-podcast-episode-row"><button type="button" class="koinonia-podcast-episode" data-podcast-hold="episodes" data-episode-index="${episodeIndex}" onclick="playKoinoniaPodcastEpisode(${episodeIndex})">
       <span aria-hidden="true">${koinoniaIcon('play')}</span><span><strong>${teachingEscape(episode.title)}</strong><small>${teachingEscape(teachingDate(episode.date))}${episode.duration ? ` · ${teachingEscape(episode.duration)}` : ''}</small></span><em>Play</em>
     </button><button type="button" class="koinonia-podcast-queue" onclick="queueKoinoniaPodcastEpisode(${episodeIndex})" aria-label="Add ${teachingEscape(episode.title)} to Up Next">Up Next</button></div>`
       )
@@ -224,6 +221,7 @@ function isStoredPodcastEpisode(value) {
     typeof episode.title === 'string' &&
     typeof episode.audioUrl === 'string' &&
     Boolean(episode.audioUrl) &&
+    episode.live !== true &&
     ['guid', 'show', 'date', 'duration', 'description', 'link', 'image', 'xmlUrl'].every(
       (field) => episode[field] === void 0 || typeof episode[field] === 'string'
     ) &&
@@ -308,10 +306,219 @@ function renderKoinoniaPodcastQueue(saveFailed = false) {
               </div>`
         )
         .join('')
-    : '<span class="podcast-queue-empty">Your queue is empty. Use the + button beside an episode to add it.</span>';
+    : '<span class="podcast-queue-empty">Your queue is empty. Press and hold an episode or use its add button.</span>';
   document.querySelectorAll('[data-podcast-queue-items]').forEach((list) => {
     list.innerHTML = rows;
   });
+  renderPodcastUpNext(items);
+  updatePodcastPickerButtons();
+}
+function renderPodcastUpNext(items) {
+  const track = document.getElementById('podcastUpNextTrack');
+  if (!track) return;
+  const tileLimit = 10;
+  const selected = (track.contains(document.activeElement) && document.activeElement) || null;
+  const position = Array.from(track.children).indexOf(selected);
+  const offset = track.scrollLeft;
+  const tiles = items.slice(0, tileLimit).map(
+    (
+      episode,
+      index
+    ) => `<button class="podcast-up-next-tile" type="button" onclick="playQueuedKoinoniaPodcast(${index})" aria-label="Play ${teachingEscape(episode.title)}">
+      ${podcastCover(episode.image)}<span><strong>${teachingEscape(episode.title)}</strong><small>${teachingEscape(episode.show || 'Podcast')}</small></span>
+    </button>`
+  );
+  const add =
+    '<button class="podcast-up-next-add" type="button" data-open-podcast-picker aria-label="Add episodes to Up Next" aria-haspopup="dialog" aria-controls="koinoniaPodcastEpisodePicker"><span aria-hidden="true">+</span></button>';
+  const addTiles = items.length === 0 ? add.repeat(3) : add;
+  track.innerHTML = tiles.join('') + (items.length < tileLimit ? addTiles : '');
+  track.scrollLeft = offset;
+  if (position >= 0) track.children[Math.min(position, track.children.length - 1)].focus();
+  updatePodcastUpNextArrows(track);
+}
+function updatePodcastUpNextArrows(track) {
+  const available = track.scrollWidth - track.clientWidth;
+  document.querySelectorAll('[data-up-next-scroll]').forEach((button) => {
+    button.hidden = available <= 1 || koinoniaPodcastState.queue.length === 0;
+    button.disabled = button.dataset.upNextScroll === '1' ? track.scrollLeft >= available - 1 : track.scrollLeft <= 1;
+  });
+}
+function announcePodcastQueue(message) {
+  window.clearTimeout(koinoniaPodcastState.queueFeedbackTimer);
+  document.querySelectorAll('[data-podcast-queue-feedback]').forEach((status) => {
+    status.textContent = message;
+  });
+  koinoniaPodcastState.queueFeedbackTimer = window.setTimeout(() => {
+    document.querySelectorAll('[data-podcast-queue-feedback]').forEach((status) => {
+      status.textContent = '';
+    });
+  }, 3200);
+}
+function podcastPickerEpisodes() {
+  const unique = /* @__PURE__ */ new Map();
+  const { episodes, latestEpisodes, downloads, currentEpisode } = koinoniaPodcastState;
+  for (const episode of [...episodes, ...latestEpisodes, ...downloads]) {
+    if (episode.episodeKey !== currentEpisode?.episodeKey && !unique.has(episode.episodeKey))
+      unique.set(episode.episodeKey, episode);
+  }
+  return Array.from(unique.values());
+}
+function updatePodcastPickerButtons() {
+  const queued = new Set(koinoniaPodcastState.queue.map(({ episodeKey }) => episodeKey));
+  document.querySelectorAll('[data-podcast-picker-key]').forEach((button) => {
+    const added = queued.has(button.dataset.podcastPickerKey);
+    button.setAttribute('aria-disabled', String(added));
+    button.querySelector('b').textContent = added ? 'Added' : '+ Add';
+  });
+}
+function bindKoinoniaQueueInteractions() {
+  const pane = document.getElementById('podcastAudioPane');
+  const track = document.getElementById('podcastUpNextTrack');
+  const picker = document.getElementById('koinoniaPodcastEpisodePicker');
+  const pickerList = document.getElementById('podcastPickerEpisodes');
+  if (!pane || !track || !(picker instanceof HTMLDialogElement) || !pickerList) return;
+  const pickerStatus = picker.querySelector('.podcast-picker-status');
+  const renderPicker = (loading) => {
+    const episodes = podcastPickerEpisodes();
+    pickerStatus.textContent = episodes.length
+      ? 'Choose episodes to play after this one.'
+      : loading
+        ? 'Loading episodes…'
+        : 'Find a show to choose episodes for Up Next.';
+    if (!episodes.length && !loading) pickerList.replaceChildren();
+    if (episodes.length) {
+      const focusKey = document.activeElement?.dataset.podcastPickerKey;
+      pickerList.innerHTML = episodes
+        .map(
+          (
+            episode
+          ) => `<button type="button" data-podcast-picker-key="${teachingEscape(episode.episodeKey)}" aria-label="Add ${teachingEscape(episode.title)} to Up Next">
+          ${podcastCover(episode.image)}<span><strong>${teachingEscape(episode.title)}</strong><small>${teachingEscape(episode.show || 'Podcast')}</small></span><b aria-hidden="true">+ Add</b>
+        </button>`
+        )
+        .join('');
+      updatePodcastPickerButtons();
+      if (focusKey) pickerList.querySelector(`[data-podcast-picker-key="${CSS.escape(focusKey)}"]`)?.focus();
+    }
+  };
+  track.addEventListener('click', (event) => {
+    if (!event.target.closest('[data-open-podcast-picker]') || picker.open) return;
+    renderPicker(true);
+    picker.showModal();
+    picker.scrollTop = 0;
+    void Promise.allSettled([loadKoinoniaPodcastLatest(), loadKoinoniaPodcastDownloads()]).then(() => {
+      if (picker.open) renderPicker(false);
+    });
+  });
+  picker.querySelector('.koinonia-drawer-close')?.addEventListener('click', () => picker.close());
+  picker.addEventListener('close', () => {
+    if (koinoniaPodcastState.expanded && document.activeElement === document.body) {
+      const target = track.querySelector('[data-open-podcast-picker]') ?? track.lastElementChild;
+      if (target instanceof HTMLElement) target.focus();
+    }
+  });
+  document.getElementById('podcastPickerBrowse')?.addEventListener('click', () => {
+    picker.close();
+    toggleKoinoniaPodcastPlayerExpanded(false);
+    setAudioLibraryMode('podcasts');
+    setKoinoniaPodcastLibraryView('discover');
+    document.getElementById('koinoniaPodcastQuery')?.focus();
+  });
+  pickerList.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-podcast-picker-key]');
+    if (!button || button.getAttribute('aria-disabled') === 'true') return;
+    queueKoinoniaPodcast(
+      podcastPickerEpisodes().find(({ episodeKey }) => episodeKey === button.dataset.podcastPickerKey)
+    );
+  });
+  const updateArrows = () => updatePodcastUpNextArrows(track);
+  track.addEventListener('scroll', updateArrows, { passive: true });
+  const resizeObserver = new ResizeObserver(updateArrows);
+  resizeObserver.observe(track);
+  document.querySelectorAll('[data-up-next-scroll]').forEach((button) => {
+    button.addEventListener('click', () =>
+      track.scrollBy({
+        left: Math.round(track.clientWidth * 0.8) * Number(button.dataset.upNextScroll),
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      })
+    );
+  });
+  bindPodcastPressAndHold(pane);
+}
+async function queuePodcastProgressEpisode(index) {
+  const progress = koinoniaPodcastState.progressItems[index];
+  if (!progress) return;
+  const account = podcastQueueStorageKey();
+  try {
+    const episode = await resolveKoinoniaProgressEpisode(progress);
+    if (account === podcastQueueStorageKey()) queueKoinoniaPodcast(episode);
+  } catch (error) {
+    announcePodcastQueue(error.message);
+  }
+}
+function bindPodcastPressAndHold(pane) {
+  let press;
+  let suppressClick;
+  const cancel = () => {
+    window.clearTimeout(press?.timer);
+    press = void 0;
+  };
+  pane.addEventListener('pointerdown', (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    cancel();
+    suppressClick = void 0;
+    const button = event.target.closest('[data-podcast-hold]');
+    if (!button) return;
+    const timer = window.setTimeout(() => {
+      if (!press || !button.isConnected) return;
+      press.fired = true;
+      suppressClick = button;
+      const index = Number(button.dataset.episodeIndex);
+      const source = button.dataset.podcastHold;
+      if (source === 'progress') void queuePodcastProgressEpisode(index);
+      if (source === 'episodes' || source === 'latestEpisodes' || source === 'downloads')
+        queueKoinoniaPodcast(koinoniaPodcastState[source][index]);
+    }, 500);
+    press = { button, id: event.pointerId, x: event.clientX, y: event.clientY, timer, fired: false };
+  });
+  window.addEventListener(
+    'pointermove',
+    (event) => {
+      if (
+        press?.id === event.pointerId &&
+        !press.fired &&
+        Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10
+      )
+        cancel();
+    },
+    { passive: true }
+  );
+  for (const type of ['pointerup', 'pointercancel']) {
+    window.addEventListener(type, (event) => {
+      if (press?.id === event.pointerId) cancel();
+    });
+  }
+  window.addEventListener('blur', cancel);
+  pane.addEventListener('contextmenu', (event) => {
+    if (event.target.closest('[data-podcast-hold]') === (press?.button || suppressClick)) event.preventDefault();
+  });
+  pane.addEventListener(
+    'click',
+    (event) => {
+      const target = event.target;
+      if (event.detail && suppressClick?.contains(target)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        suppressClick = void 0;
+        return;
+      }
+      const progress = target.closest('[data-podcast-add-progress]');
+      if (progress) void queuePodcastProgressEpisode(Number(progress.dataset.podcastAddProgress));
+      const download = target.closest('[data-podcast-add-download]');
+      if (download) queueKoinoniaPodcast(koinoniaPodcastState.downloads[Number(download.dataset.podcastAddDownload)]);
+    },
+    true
+  );
 }
 function teachingEscape(value) {
   return String(value ?? '')
@@ -379,8 +586,18 @@ function toggleKoinoniaPodcastPlayerExpanded(force) {
   document.body.classList.toggle('podcast-player-expanded', expanded);
   const full = document.getElementById('koinoniaPodcastFullPlayer');
   full?.setAttribute('aria-hidden', String(!expanded));
-  const library = document.querySelector('.teaching-page-shell');
-  if (library) library.inert = expanded;
+  if (expanded) {
+    document.querySelectorAll('.app > .sidebar, main > :not(#koinoniaPodcastPlayer, dialog)').forEach((surface) => {
+      if (surface.inert) return;
+      surface.inert = true;
+      surface.dataset.podcastBackgroundInert = '';
+    });
+  } else {
+    document.querySelectorAll('[data-podcast-background-inert]').forEach((surface) => {
+      surface.inert = false;
+      delete surface.dataset.podcastBackgroundInert;
+    });
+  }
   koinoniaPodcastState.expanded = expanded;
   const button = document.getElementById('koinoniaPodcastExpand');
   button?.setAttribute('aria-expanded', String(expanded));
@@ -404,6 +621,19 @@ function podcastPublisherUrl(episode) {
 function renderKoinoniaNowPlaying(episode) {
   const show = episode.show || 'Orthodox Podcast';
   const artwork = episode.image || '/listen/images/app/icon-192.png';
+  const live = Boolean(episode.live);
+  const player = document.getElementById('koinoniaPodcastPlayer');
+  player.classList.toggle('is-live', live);
+  player.querySelectorAll('[data-episode-only]').forEach((control) => {
+    control.hidden = live;
+    if (control instanceof HTMLOptionElement) control.disabled = live;
+  });
+  document.getElementById('koinoniaNowPlayingHeading').textContent = live ? 'Live Radio' : 'Now Playing';
+  document.getElementById('koinoniaPodcastShare')?.setAttribute('aria-label', live ? 'Share station' : 'Share episode');
+  const stationLink = document.getElementById('koinoniaRadioStationLink');
+  document.getElementById('podcastMiniLive').hidden = !live;
+  stationLink.hidden = !live;
+  if (live) stationLink.href = podcastPublisherUrl(episode);
   for (const id of ['koinoniaPodcastPlayerTitle', 'koinoniaPodcastFullTitle', 'koinoniaPodcastDetailsTitle']) {
     document.getElementById(id).textContent = episode.title;
   }
@@ -433,6 +663,98 @@ function renderKoinoniaNowPlaying(episode) {
   document.getElementById('koinoniaPodcastDetailsDrawer').scrollTop = 0;
   return artwork;
 }
+function orthodoxRadioStations() {
+  return [
+    {
+      id: 'ancient-faith',
+      title: 'Ancient Faith Radio',
+      description: 'Sacred music, Orthodox teaching, and live conversations.',
+      website: 'https://www.ancientfaith.com/radio/',
+      glyph: '<path d="M5 9v6m4-10v14m6-14v14m4-10v6M12 3v18"/>',
+      streams: [
+        { label: 'Music', url: 'https://ancientfaith.streamguys1.com/music' },
+        { label: 'Talk', url: 'https://ancientfaith.streamguys1.com/talk' },
+      ],
+    },
+    {
+      id: 'sentinel',
+      title: 'Orthodox Sentinel Radio',
+      description: 'Traditional chant, sermons, and lives of the saints.',
+      website: 'https://www.radio.net/s/orthodoxsentinel',
+      glyph: '<path d="M12 3 4 6v5c0 4 3 7 8 10 5-3 8-6 8-10V6zM12 7v8m-3-5h6"/>',
+      streams: [{ label: 'Listen live', url: 'https://s4.radio.co/s36b8a688f/listen' }],
+    },
+    {
+      id: 'athos',
+      title: 'Mount Athos Chanting Radio',
+      description: 'Byzantine chant and classical music from Monastic Republic.',
+      website: 'https://www.monasticrepublic.com/en/monastic-radio',
+      glyph: '<path d="m3 19 6-10 3 5 4-8 5 13H3zM9 9l1.6 3M16 6l1.5 4"/>',
+      streams: [{ label: 'Listen live', url: 'https://stream.radiojar.com/1y3w7fpx892vv' }],
+    },
+  ];
+}
+function radioStreamKey(station, index) {
+  return `radio:${station}:${index}`;
+}
+function bindOrthodoxRadio() {
+  const list = document.getElementById('orthodoxRadioStations');
+  if (!list) return;
+  const stations = orthodoxRadioStations();
+  list.innerHTML = stations
+    .map(
+      (station) => `<article class="audio-radio-card" data-station="${station.id}">
+    <span class="audio-radio-emblem" aria-hidden="true"><svg class="koinonia-ui-icon" viewBox="0 0 24 24">${station.glyph}</svg></span>
+    <span class="audio-radio-live">Live stream</span>
+    <h3>${station.title}</h3>
+    <p>${station.description}</p>
+    <div class="audio-radio-actions">
+      ${station.streams
+        .map(
+          ({ label }, index) =>
+            `<button type="button" data-radio-stream="${radioStreamKey(station.id, index)}" aria-label="${station.title} · ${label}" aria-pressed="false">${koinoniaIcon('play')} <span>${label}</span></button>`
+        )
+        .join('')}
+      <a class="audio-radio-website" href="${station.website}" target="_blank" rel="noopener noreferrer">Website <span aria-hidden="true">↗</span></a>
+    </div>
+  </article>`
+    )
+    .join('');
+  list.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-radio-stream]');
+    if (!button) return;
+    const key = button.dataset.radioStream;
+    if (koinoniaPodcastState.currentEpisode?.episodeKey === key) {
+      toggleKoinoniaPodcastPlayback();
+      return;
+    }
+    const [, stationId, index] = key.split(':');
+    const station = stations.find(({ id }) => id === stationId);
+    const stream = station?.streams[Number(index)];
+    if (!station || !stream) return;
+    void playKoinoniaPodcast({
+      episodeKey: key,
+      audioUrl: stream.url,
+      title: station.title,
+      show: station.streams.length > 1 ? stream.label : 'Orthodox Radio',
+      description: station.description,
+      image: '/myagapay/images/orthodox-radio.webp',
+      link: station.website,
+      trackProgress: false,
+      live: true,
+    });
+  });
+}
+function updateOrthodoxRadio(audio) {
+  const current = koinoniaPodcastState.currentEpisode;
+  if (!current?.live && !document.querySelector('[data-radio-stream][aria-pressed="true"]')) return;
+  document.querySelectorAll('[data-radio-stream]').forEach((button) => {
+    const playing = !audio.paused && !audio.error && current?.episodeKey === button.dataset.radioStream;
+    if (button.getAttribute('aria-pressed') === String(playing)) return;
+    button.setAttribute('aria-pressed', String(playing));
+    button.querySelector('svg').outerHTML = koinoniaIcon(playing ? 'pause' : 'play');
+  });
+}
 function setKoinoniaPlaybackNotice(message) {
   document.querySelectorAll('[data-podcast-playback-notice]').forEach((notice) => {
     if (notice.textContent !== message) notice.textContent = message;
@@ -461,7 +783,9 @@ function updateKoinoniaPodcastPlayer() {
   const fullToggle = document.getElementById('koinoniaPodcastFullPlayToggle');
   const fullProgress = document.getElementById('koinoniaPodcastFullProgress');
   if (!audio || !progress || !time || !toggle) return;
-  const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+  const live = Boolean(koinoniaPodcastState.currentEpisode?.live);
+  const duration = !live && Number.isFinite(audio.duration) ? audio.duration : 0;
+  updateOrthodoxRadio(audio);
   const preview = (slider) => (slider?.dataset.scrubbing ? (Number(slider.value) / 1e3) * duration : audio.currentTime);
   for (const slider of [progress, fullProgress]) {
     if (!slider) continue;
@@ -490,6 +814,51 @@ function updateKoinoniaPodcastPlayer() {
         playbackRate: audio.playbackRate,
       });
   } catch {}
+}
+function setAudioLibraryMode(mode = 'parish') {
+  const selected = mode === 'podcasts' || mode === 'radio' ? mode : 'parish';
+  document.querySelectorAll('[data-audio-library-pane]').forEach((pane) => {
+    pane.hidden = pane.dataset.audioLibraryPane !== selected;
+  });
+  document.querySelectorAll('[data-audio-library-mode]').forEach((button) => {
+    const active = button.dataset.audioLibraryMode === selected;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+  if (selected === 'podcasts') {
+    void loadKoinoniaPodcastSubscriptions().then(() => loadKoinoniaPodcastLatest());
+    if (!koinoniaPodcastState.hasSearched) void runKoinoniaPodcastSearch('Orthodox');
+  }
+}
+function setKoinoniaPodcastLibraryView(view = 'latest') {
+  const selected = ['latest', 'subscriptions', 'discover', 'queue', 'downloads'].includes(view) ? view : 'latest';
+  const focused = document.activeElement;
+  document.querySelectorAll('[data-podcast-library-pane]').forEach((pane) => {
+    pane.hidden = pane.dataset.podcastLibraryPane !== selected;
+  });
+  document.querySelectorAll('[data-podcast-library-view]').forEach((button) => {
+    const active = button.dataset.podcastLibraryView === selected;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
+    if (active && focused?.closest('[data-podcast-library-pane][hidden]')) button.focus();
+  });
+  if (selected === 'latest') void loadKoinoniaPodcastLatest();
+  if (selected === 'subscriptions') void loadKoinoniaPodcastSubscriptions().then(renderKoinoniaPodcastSubscriptions);
+  if (selected === 'discover' && !koinoniaPodcastState.hasSearched) void runKoinoniaPodcastSearch('Orthodox');
+  if (selected === 'downloads') void renderKoinoniaPodcastDownloads();
+}
+function updateKoinoniaMediaSession(episode, artwork) {
+  if ('mediaSession' in navigator) {
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: episode.title,
+        artist: 'AGAPAY Audio',
+        album: episode.show || 'Koinonia Audio Library',
+        artwork: [{ src: new URL(artwork, window.location.href).href, sizes: '192x192' }],
+      });
+      if (episode.live) navigator.mediaSession.setPositionState?.();
+    } catch {}
+  }
 }
 function encodePodcastDownloadHeader(value, maxLength = 2e3) {
   return encodeURIComponent(String(value || '').slice(0, maxLength));

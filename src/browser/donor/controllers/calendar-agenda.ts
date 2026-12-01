@@ -91,10 +91,12 @@ function renderDonorParishCalendarAgenda(visibleDates: string[]) {
   const { selectedDate, viewMode, unavailable } = donorParishCalendarView;
   const showMonth = document.getElementById('parishCalendarShowMonth');
   if (showMonth) showMonth.hidden = viewMode !== 'month' || !selectedDate;
+  const showWeek = document.getElementById('parishCalendarShowWeek');
+  if (showWeek) showWeek.hidden = !selectedDate;
   target.innerHTML = selectedDate
     ? donorParishCalendarDayHtml(selectedDate, true)
     : visibleDates.map((date) => donorParishCalendarDayHtml(date, false)).join('') ||
-      `<div class="cal-parish-calendar-empty">${unavailable ? 'We could not refresh events right now.' : 'No parish events or shared celebrations are scheduled for this month.'}</div>`;
+      `<div class="cal-parish-calendar-empty">${unavailable ? 'We could not refresh events right now.' : `No parish events or shared celebrations are scheduled for this ${viewMode}.`}</div>`;
 }
 
 function donorParishCalendarDayHtml(dateKey: string, includeEmpty: boolean) {

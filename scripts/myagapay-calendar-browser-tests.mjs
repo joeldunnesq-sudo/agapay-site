@@ -83,7 +83,11 @@ try {
                 { title: 'Readers Vespers', startsAt: '2026-12-06T00:00:00Z', location: 'St. Catherine Church' },
                 { title: 'Patronal Feast Divine Liturgy', startsAt: '2026-12-07T15:00:00Z' },
               ]
-            : [],
+            : [
+                { title: 'Tuesday Matins', startsAt: '2026-12-01T13:00:00Z' },
+                { title: 'Thursday Vespers', startsAt: '2026-12-04T00:00:00Z' },
+                { title: 'Sunday Divine Liturgy', startsAt: '2026-12-06T15:00:00Z' },
+              ],
         };
       }
       return route.fulfill({ json: payload });
@@ -136,6 +140,27 @@ try {
   };
   await page.goto('https://agapay.test/myagapay/parish-life');
   await assertReadings();
+  const week = page.getByRole('region', { name: 'This Week in the Church' });
+  const weekGrid = week.locator('#parishCalendarMonthGrid');
+  const weekAgenda = week.locator('#parishCalendarWeekAgenda');
+  await weekAgenda.waitFor();
+  assert.equal(await weekGrid.locator('.cal-parish-day').count(), 7);
+  assert.equal(await weekGrid.locator('.cal-parish-day-markers i.gold').count(), 2);
+  assert.equal(await week.locator('#parishCalendarHomeStatus').isVisible(), false);
+  assert.equal(await weekAgenda.getByText('Tuesday Matins', { exact: true }).isVisible(), false);
+  await weekAgenda.getByText('Show services', { exact: true }).click();
+  await weekAgenda.getByText('Tuesday Matins', { exact: true }).waitFor();
+  assert.equal(await weekAgenda.getByText('Thursday Vespers', { exact: true }).isVisible(), true);
+  assert.equal(await weekAgenda.getByText('Sunday Divine Liturgy', { exact: true }).count(), 0);
+  await weekAgenda.getByText('Hide services', { exact: true }).click();
+  await weekGrid.getByRole('button', { name: /^Thursday, December 3,/ }).click();
+  assert.equal(await weekAgenda.getByText('Thursday Vespers', { exact: true }).isVisible(), true);
+  assert.equal(await weekAgenda.getByText('Tuesday Matins', { exact: true }).count(), 0);
+  await weekAgenda.getByRole('button', { name: 'Show full week' }).click();
+  assert.equal(await weekAgenda.getByText('Tuesday Matins', { exact: true }).isVisible(), true);
+  await week.getByRole('button', { name: 'Show next week' }).click();
+  assert.equal(await weekAgenda.getByText('Sunday Divine Liturgy', { exact: true }).isVisible(), true);
+  await weekAgenda.getByText('Hide services', { exact: true }).click();
   const summary = page.locator('#todayFeastNote .cal-reading-summary');
   assert.deepEqual(await summary.allTextContents(), [
     'Epistle: Galatians 4.8-21, Acts 13.25-33',
@@ -314,30 +339,35 @@ try {
 
   blockedAccess = { code: 'parish_profile_required' };
   await page.goto('https://agapay.test/myagapay/parish-life');
-  await page.getByText('You need to be an approved member of this parish to access Koinonia.').waitFor();
   await assertReadings();
   await page.getByRole('link', { name: 'Full Calendar' }).waitFor();
   await page.locator('#parishCalendarMonth').waitFor({ state: 'visible' });
-  const calendar = await page.locator('.parish-life-week-calendar').boundingBox();
-  const request = await page.locator('#koinoniaAccessRequest').boundingBox();
-  assert.ok(request.y >= calendar.y + calendar.height, 'Access request should sit below the calendar');
-  assert.equal(
-    await page.locator('#parishLifeTierSections').getByRole('link', { name: 'Open Podcasts' }).isVisible(),
-    true
-  );
+  const directoryShortcut = page.locator('#koinoniaShortcuts').getByRole('button', { name: 'Parish Directory' });
+  await directoryShortcut.waitFor();
+  assert.equal(await page.locator('#koinoniaAccessRequest').isVisible(), false);
+  const audioLinks = page.getByRole('navigation', { name: 'Audio Library sections' });
+  assert.equal(await audioLinks.getByRole('link', { name: 'Podcasts' }).isVisible(), true);
+  assert.equal(await audioLinks.getByRole('link', { name: 'Orthodox Radio' }).isVisible(), true);
+  assert.equal(await audioLinks.getByRole('link', { name: 'Parish Audio' }).count(), 0);
   assert.equal(await page.locator('#parishLifeTierSections #parishLifeVideos, #parishLifeMinistries').count(), 0);
-  await page.getByRole('button', { name: 'Ask the parish to enable Directory' }).click();
-  await page.getByText(/Return here to request approval once Directory is enabled/).waitFor();
+  const availability = page.getByRole('dialog', { name: 'Parish Directory' });
+  await directoryShortcut.click();
+  await availability.getByRole('button', { name: 'Ask the parish to enable Directory' }).click();
+  await availability.getByText(/Return here to request approval once Directory is enabled/).waitFor();
+  await availability.getByRole('button', { name: 'OK' }).click();
+  assert.equal(await directoryShortcut.evaluate((button) => document.activeElement === button), true);
   directoryEnabled = true;
   await page.reload();
-  await page.getByRole('button', { name: 'Request parish approval' }).click();
-  await page.getByText(/Your request is in the parish’s Directory review queue/).waitFor();
+  await directoryShortcut.click();
+  await availability.getByRole('button', { name: 'Request parish approval' }).click();
+  await availability.getByText(/Your request is in the parish’s Directory review queue/).waitFor();
   blockedAccess.review = { status: 'returned', question: 'When did you join the parish?' };
   await page.reload();
-  await page.getByText(blockedAccess.review.question).waitFor();
-  await page.getByRole('textbox', { name: 'Reply to your parish' }).fill('Last year.');
-  await page.getByRole('button', { name: 'Send reply' }).click();
-  await page.getByText(/Your request is in the parish’s Directory review queue/).waitFor();
+  await directoryShortcut.click();
+  await availability.getByText(blockedAccess.review.question).waitFor();
+  await availability.getByRole('textbox', { name: 'Reply to your parish' }).fill('Last year.');
+  await availability.getByRole('button', { name: 'Send reply' }).click();
+  await availability.getByText(/Your request is in the parish’s Directory review queue/).waitFor();
   assert.deepEqual(submittedReply, { message: 'Last year.' });
   assert.deepEqual(blockedMemberRequests, [], 'Member-only requests stay gated while the calendar loads');
 

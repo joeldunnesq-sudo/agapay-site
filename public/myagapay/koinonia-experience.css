@@ -69,22 +69,11 @@ button.koinonia-shortcut { width: 100%; border: 0; background: transparent; colo
 .koinonia-landing-page .parish-life-ministry-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
 .koinonia-landing-page .parish-life-ministry-tile { background: #f8f5ee; border: 1px solid #e1d9cb; border-radius: 8px; box-shadow: none; padding: 17px; }
 .koinonia-landing-page .parish-life-ministry-tile strong { font: 500 23px/1.15 'Cormorant Garamond',Georgia,serif; }
-.koinonia-landing-page :is(.parish-life-audio-icon,.parish-life-continue-art) { width: 58px; height: 58px; flex: 0 0 58px; border-radius: 6px; overflow: hidden; background: #e8eef1; color: #9a7837; }
+.koinonia-landing-page .parish-life-listen-section { --home-audio-art-size: 58px; }
+.koinonia-landing-page :is(.parish-life-audio-icon,.parish-life-continue-art) { width: var(--home-audio-art-size); height: var(--home-audio-art-size); border-radius: 6px; overflow: hidden; background: #e8eef1; color: #9a7837; }
 .koinonia-landing-page :is(.parish-life-audio-icon,.parish-life-continue-art) img { width: 100%; height: 100%; object-fit: cover; }
-.koinonia-landing-page :is(.parish-life-recording-row,.parish-life-continue-card) { background: #fffdf8; border-color: #e1d9cb; border-radius: 8px; box-shadow: none; }
-.koinonia-landing-page .parish-life-resume-rows { display: grid; gap: 7px; }
-.koinonia-landing-page .parish-life-resume-overflow summary {
-  width: fit-content;
-  min-height: 44px;
-  padding: 12px 10px;
-  border-radius: 8px;
-  color: #18354b;
-  cursor: pointer;
-  font: 700 13px/20px 'DM Sans',sans-serif;
-}
-.koinonia-landing-page .parish-life-resume-overflow summary:hover { background: #ede8dc; }
-.parish-life-resume-overflow[open] .parish-life-resume-more,
-.parish-life-resume-overflow:not([open]) .parish-life-resume-fewer { display: none; }
+.koinonia-landing-page :is(.parish-life-recording-row,.parish-life-continue-card) { grid-template-columns: var(--home-audio-art-size) minmax(0, 1fr) auto; column-gap: 10px; background: #fffdf8; border-color: #e1d9cb; border-radius: 8px; box-shadow: none; }
+.koinonia-landing-page .parish-life-listen-latest .parish-life-section-head { margin-bottom: 4px; }
 .koinonia-landing-page .parish-life-video-grid { display: grid; grid-template-columns: minmax(0,1fr); }
 .koinonia-landing-page .parish-life-video-card { background: #fffdf8; border: 1px solid #e1d9cb; border-radius: 8px; overflow: hidden; box-shadow: none; }
 .koinonia-landing-page .parish-life-video-thumb { aspect-ratio: 16/9; }
@@ -108,7 +97,7 @@ button.koinonia-shortcut { width: 100%; border: 0; background: transparent; colo
   .koinonia-landing-page .parish-life-home-section { padding: 18px 16px; margin-bottom: 18px; }
   .koinonia-landing-page .parish-life-section-head h2 { font-size: 26px; }
   .koinonia-landing-page .parish-life-ministry-grid { grid-template-columns: 1fr; }
-  .koinonia-landing-page :is(.parish-life-audio-icon,.parish-life-continue-art) { width: 50px; height: 50px; flex-basis: 50px; }
+  .koinonia-landing-page .parish-life-listen-section { --home-audio-art-size: 50px; }
   .koinonia-landing-page .parish-life-blog-list { gap: 8px; }
   .koinonia-landing-page .parish-life-blog-card strong { font-size: 18px; }
 }
@@ -134,8 +123,9 @@ button.koinonia-shortcut { width: 100%; border: 0; background: transparent; colo
 .koinonia-access-request {
   display: grid;
   justify-items: start;
-  margin-block: 1rem 1.5rem;
+  margin-block: 14px;
 }
+.koinonia-access-request[hidden] { display: none; }
 .koinonia-access-request p {
   margin: 0;
 }
@@ -149,6 +139,12 @@ button.koinonia-shortcut { width: 100%; border: 0; background: transparent; colo
 }
 .koinonia-access-request textarea {
   width: 100%;
+  min-height: 88px;
+  border: 1px solid #d4d1c6;
+  border-radius: 8px;
+  padding: 9px;
+  font: inherit;
+  resize: vertical;
 }
 
 /* Keep the week picker and its agenda within one calendar surface. */
@@ -162,9 +158,47 @@ button.koinonia-shortcut { width: 100%; border: 0; background: transparent; colo
   background:transparent;
   margin-bottom:10px;
 }
+.parish-life-week-calendar-meta[hidden],
+.parish-life-week-agenda[hidden] { display: none; }
+.parish-life-week-agenda summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  border-top: 1px solid #e1d9cb;
+  padding-inline: 2px;
+  color: #18354b;
+  font: 700 13px/1.3 'DM Sans', sans-serif;
+  cursor: pointer;
+  list-style: none;
+}
+.parish-life-week-agenda summary::-webkit-details-marker { display: none; }
+.parish-life-week-agenda summary:focus-visible { outline: 2px solid #9a7837; outline-offset: 2px; }
+.parish-life-week-agenda summary svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: #806532;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.parish-life-week-agenda[open] summary svg { rotate: 180deg; }
+.parish-life-week-agenda[open] .parish-life-week-agenda-show,
+.parish-life-week-agenda:not([open]) .parish-life-week-agenda-hide { display: none; }
+.parish-life-week-agenda-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.parish-life-week-agenda-tools .cal-parish-month-key { margin-top: 0; }
+.parish-life-week-agenda-tools button {
+  min-height: 40px;
+  border: 0;
+  padding: 0 6px;
+  background: transparent;
+  color: #806532;
+  font: 700 12px/1.4 'DM Sans', sans-serif;
+  cursor: pointer;
+}
 .koinonia-landing-page .parish-life-week-calendar .cal-parish-event-list {
-  border-top:1px solid #e1d9cb;
-  padding-top:12px;
+  padding-top:8px;
 }
 .koinonia-landing-page .parish-life-week-calendar .cal-parish-event-list:empty { display:none; }
 .koinonia-landing-page .parish-life-week-calendar .cal-parish-day.is-selected {
@@ -173,18 +207,67 @@ button.koinonia-shortcut { width: 100%; border: 0; background: transparent; colo
   box-shadow:0 4px 12px rgba(6,21,34,.18);
 }
 
-.koinonia-landing-page .parish-life-explore > h2 {
-  margin:0 0 16px;
+.koinonia-landing-page .parish-life-media > h2 {
+  margin:0 0 12px;
   padding-bottom:10px;
   border-bottom:1px solid #e1d9cb;
   font:600 28px/1.1 'Cormorant Garamond',Georgia,serif;
 }
+.parish-life-audio-feature {
+  display: grid;
+  align-content: end;
+  justify-items: start;
+  min-height: clamp(158px, 20vw, 232px);
+  margin-bottom: 14px;
+  border: 1px solid #344858;
+  border-radius: 16px;
+  padding: clamp(16px, 3vw, 32px);
+  color: #fff6e5;
+  background: linear-gradient(90deg, #081825f5, #0818258c 52%, #08182512), #102436 url('/myagapay/images/home-audio-semantron.webp') right 70% / cover;
+  box-shadow: 0 5px 16px #152d3c22;
+}
+.parish-life-audio-feature h3 {
+  margin: 0 0 13px;
+  color: inherit;
+  font: 600 clamp(34px, 6vw, 52px)/1 'Cormorant Garamond', Georgia, serif;
+}
+.parish-life-audio-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.parish-life-audio-links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  border: 1px solid #f4deb276;
+  border-radius: 9px;
+  padding: 5px clamp(6px, 1.4vw, 13px);
+  color: #fff6e5;
+  background: #122b3be8;
+  font: 700 clamp(10px, 2.8vw, 13px)/1.15 'DM Sans', system-ui, sans-serif;
+  text-decoration: none;
+}
+.parish-life-audio-links a:hover { color: #132b3b; background: #f0d596; }
+.parish-life-audio-links a:focus-visible { outline: 2px solid #f4d994; outline-offset: 2px; }
+.parish-life-audio-links svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  fill: none;
+  stroke: #ebc981;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.parish-life-audio-links a:hover svg { stroke: currentColor; }
 .koinonia-landing-page .parish-life-media-grid { display:grid; gap:14px; }
-.koinonia-landing-page .parish-life-explore .parish-life-section-head h3 {
+.koinonia-landing-page :is(.parish-life-media, #parishLifeNewsMount) .parish-life-section-head h3 {
   margin:0;
   color:#18354b;
   font:600 23px/1.1 'Cormorant Garamond',Georgia,serif;
 }
 @media (min-width: 701px) {
-  .koinonia-landing-page .parish-life-media-grid { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
+  .koinonia-landing-page .parish-life-media-grid:has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: start;
+  }
 }

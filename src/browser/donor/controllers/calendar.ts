@@ -901,9 +901,17 @@ function renderDonorParishCalendarMonth() {
 }
 
 function selectDonorParishCalendarDate(dateKey: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) && !(dateKey === '' && donorParishCalendarView.viewMode === 'month')) return;
+  const weekAgenda = document.querySelector<HTMLDetailsElement>('#parishCalendarWeekAgenda');
+  const canShowPeriod = donorParishCalendarView.viewMode === 'month' || weekAgenda;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) && !(dateKey === '' && canShowPeriod)) return;
+  const focusDay = weekAgenda && document.activeElement?.classList.contains('cal-parish-day');
+  if (weekAgenda && dateKey) weekAgenda.open = true;
+  if (!dateKey && document.activeElement?.id === 'parishCalendarShowWeek')
+    weekAgenda?.querySelector('summary')?.focus();
   donorParishCalendarView.selectedDate = dateKey;
   renderDonorParishCalendarMonth();
+  if (focusDay)
+    document.querySelector<HTMLElement>('#parishCalendarMonthGrid .is-selected')?.focus({ preventScroll: true });
 }
 
 function setDonorParishCalendarView(viewMode: string) {
@@ -943,7 +951,7 @@ function changeDonorParishCalendarPeriod(offset: number) {
   const startKey = donorParishCalendarDateKey(periodStart);
   const endKey = donorParishCalendarDateKey(periodEnd);
   donorParishCalendarView.selectedDate =
-    donorParishCalendarView.viewMode === 'month'
+    donorParishCalendarView.viewMode === 'month' || document.getElementById('parishCalendarWeekAgenda')
       ? ''
       : [...donorParishCalendarView.eventsByDate.keys()].find((key) => key >= startKey && key <= endKey) || startKey;
   renderDonorParishCalendarMonth();
@@ -965,6 +973,7 @@ function renderDonorParishCalendar(
   const monthView = document.getElementById('parishCalendarMonth') as HTMLElement;
   const target = document.getElementById('parishCalendarEventList') as HTMLElement;
   if (!title || !status || !intro || !monthView || !target) return;
+  const weekAgenda = document.querySelector<HTMLDetailsElement>('#parishCalendarWeekAgenda');
 
   const parishName = parish?.name || donorProfile()?.defaultParish?.name || 'Your Church';
   const subscriptionUrl = donorParishCalendarSubscriptionUrl(payload.subscriptionUrl);
@@ -978,6 +987,9 @@ function renderDonorParishCalendar(
   if (subscribe) subscribe.hidden = !connected;
   if (help) help.hidden = !connected;
   monthView.hidden = !calendarAvailable;
+  if (weekAgenda) weekAgenda.hidden = !calendarAvailable;
+  const homeStatus = document.getElementById('parishCalendarHomeStatus');
+  if (homeStatus) homeStatus.hidden = calendarAvailable && !payload.unavailable;
 
   if (!calendarAvailable) {
     renderDonorParishCalendarAvailability(payload, false);
@@ -1049,7 +1061,7 @@ function renderDonorParishCalendar(
     viewMode: defaultView,
     periodDate: today,
     selectedDate:
-      defaultView === 'month'
+      defaultView === 'month' || weekAgenda
         ? ''
         : [...eventsByDate.keys(), ...celebrations.map((item) => item.date)].find(
             (key) => key >= periodStartKey && key <= periodEndKey

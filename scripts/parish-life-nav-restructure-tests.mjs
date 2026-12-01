@@ -264,7 +264,8 @@ assert.ok(
 );
 assert.match(landingScript, /Feast associated with this fast/);
 const lowerTierMarkup = sandbox.window.parishLifeTierSectionsHtml(false);
-assert.match(lowerTierMarkup, /id="listenHeading">Listen<.*mode=podcasts/);
+assert.match(lowerTierMarkup, /id="listenHeading">Audio Library<[\s\S]*mode=podcasts[\s\S]*mode=radio/);
+assert.doesNotMatch(lowerTierMarkup, /mode=parish/);
 assert.match(lowerTierMarkup, /id="recentNewsHeading">Recent news/);
 assert.doesNotMatch(lowerTierMarkup, /Recent video/);
 assert.doesNotMatch(lowerTierMarkup, /Announcements|Recordings|Ministries/);
@@ -276,8 +277,11 @@ const parishInboxMarkup = sandbox.window.parishLifeInboxShellHtml(true);
 assert.match(parishInboxMarkup, /parishLifeCommunityInbox/);
 assert.match(parishInboxMarkup, /Parish Today/);
 assert.equal(sandbox.window.parishLifeInboxShellHtml(false), '');
-assert.match(parishTierMarkup, /id="parishLifeExploreHeading">Explore your parish</);
-assert.match(parishTierMarkup, /id="listenHeading">Latest audio</);
+assert.match(parishTierMarkup, /id="parishLifeMediaHeading">Media</);
+assert.match(
+  parishTierMarkup,
+  /id="listenHeading">Audio Library<[\s\S]*mode=podcasts[\s\S]*mode=parish[\s\S]*mode=radio/
+);
 assert.match(parishTierMarkup, /Continue listening/);
 assert.match(parishTierMarkup, /Latest audio/);
 assert.match(parishTierMarkup, /Recent video/);
@@ -388,7 +392,7 @@ assert.equal(tierLabel.textContent, 'Koinonia');
 
 sandbox.window.MyAgapayShell.parishLifeExperience = () => ({ communicationsEnabled: false, label: 'Today' });
 sandbox.window.initializeParishLifeStructure();
-assert.match(tierMount.innerHTML, /id="listenHeading">Listen/);
+assert.match(tierMount.innerHTML, /id="listenHeading">Audio Library/);
 assert.doesNotMatch(tierMount.innerHTML, /Your Ministries|Recent video/);
 assert.equal(inboxMount.innerHTML, '', 'a cached lower-tier decision must never render the Community Inbox shell');
 

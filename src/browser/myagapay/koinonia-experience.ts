@@ -38,7 +38,9 @@ interface Window {
     const dialog = document.querySelector<HTMLDialogElement>('#koinoniaShortcutDialog');
     if (!dialog || dialog.open) return;
     dialog.querySelector('h2')!.textContent = button.getAttribute('aria-label');
-    dialog.querySelector('p')!.textContent = button.dataset.shortcutMessage || '';
+    dialog.querySelector('#koinoniaShortcutMessage')!.textContent = button.dataset.shortcutMessage || '';
+    const request = dialog.querySelector<HTMLElement>('#koinoniaAccessRequest');
+    if (request) request.hidden = !button.hasAttribute('data-shortcut-access') || !request.childElementCount;
     dialog.showModal();
   }
 
@@ -78,7 +80,8 @@ interface Window {
           : enabled && communicationsEnabled
             ? 'Your parish needs to approve your membership before you can use this feature.'
             : 'Your parish needs to enable this feature before you can use it.';
-        return `<button class="koinonia-shortcut" type="button" aria-label="${name}" aria-haspopup="dialog" data-shortcut-message="${message}">${content}</button>`;
+        const canRequest = parish?.id && communicationsEnabled && !hasKoinoniaAccess && (enabled || id === 'directory');
+        return `<button class="koinonia-shortcut" type="button" aria-label="${name}" aria-haspopup="dialog" data-shortcut-message="${message}"${canRequest ? ' data-shortcut-access' : ''}>${content}</button>`;
       })
       .join('');
     target.querySelectorAll<HTMLButtonElement>('[data-shortcut-message]').forEach((button) => {

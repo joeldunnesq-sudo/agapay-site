@@ -489,6 +489,7 @@ try {
   const teachingContext = await browser.newContext({
     viewport: { width: 393, height: 873 },
     isMobile: true,
+    hasTouch: true,
     serviceWorkers: 'block',
   });
   try {
@@ -607,6 +608,14 @@ try {
                 positionSeconds: position,
                 durationSeconds: 300,
               },
+              {
+                episodeKey: 'episode-two',
+                feedUrl,
+                showTitle: 'Fixture Podcast',
+                episodeTitle: 'Second episode',
+                positionSeconds: 30,
+                durationSeconds: 300,
+              },
             ],
             playbackRate: 1.25,
           },
@@ -619,7 +628,14 @@ try {
       if (url.pathname === '/api/listen/rss')
         return route.fulfill({
           contentType: 'application/xml',
-          body: '<rss><channel><title>Fixture Podcast</title><item><guid>episode-one</guid><title>&lt;Episode&gt;</title><pubDate>2026-10-16</pubDate><duration>300</duration><description>Fixture description</description><enclosure url="https://media.test/one.mp3" /></item><item><guid>episode-two</guid><title>Second episode</title><pubDate>2026-10-15</pubDate><enclosure url="https://media.test/two.mp3" /></item></channel></rss>',
+          body: `<rss><channel><title>Fixture Podcast</title>
+            <item><guid>episode-one</guid><title>&lt;Episode&gt;</title><pubDate>2026-10-16</pubDate><duration>300</duration><description>Fixture description</description><enclosure url="https://media.test/one.mp3" /></item>
+            <item><guid>episode-two</guid><title>Second episode</title><pubDate>2026-10-15</pubDate><enclosure url="https://media.test/two.mp3" /></item>
+            <item><guid>episode-three</guid><title>Third episode</title><pubDate>2026-10-14</pubDate><enclosure url="https://media.test/three.mp3" /></item>
+            <item><guid>episode-four</guid><title>Fourth episode</title><pubDate>2026-10-13</pubDate><enclosure url="https://media.test/four.mp3" /></item>
+            <item><guid>episode-five</guid><title>Fifth episode</title><pubDate>2026-10-12</pubDate><enclosure url="https://media.test/five.mp3" /></item>
+            <item><guid>episode-six</guid><title>Sixth episode</title><pubDate>2026-10-11</pubDate><enclosure url="https://media.test/six.mp3" /></item>
+          </channel></rss>`,
         });
       if (url.pathname === '/api/listen/audio')
         return route.fulfill({ contentType: 'audio/mpeg', body: Buffer.from([1, 2, 3, 4]) });
@@ -640,10 +656,126 @@ try {
     await teachingPage.waitForFunction(() => document.querySelector('#teachingUnreadSummary')?.hidden);
     assert.ok((await teachingPage.locator('#teachingList').innerText()).includes('<Reflection>'));
     await teachingPage.locator('[data-audio-library-mode="podcasts"]').click();
+    const continueListening = teachingPage.locator('#koinoniaContinueList');
+    await continueListening.getByText('Show more', { exact: true }).waitFor();
+    assert.equal(await continueListening.locator('.koinonia-continue-item:visible').count(), 1);
+    await continueListening.getByText('Show more', { exact: true }).click();
+    assert.equal(await continueListening.locator('.koinonia-continue-item:visible').count(), 2);
+    await continueListening.getByText('Show fewer', { exact: true }).click();
     await teachingPage.locator('[onclick="playKoinoniaPodcastLatestEpisode(0)"]').click();
+    assert.deepEqual(await teachingPage.locator('#koinoniaPodcastLatest strong').allTextContents(), [
+      '<Episode>',
+      'Second episode',
+      'Third episode',
+      'Fourth episode',
+      'Fifth episode',
+    ]);
     await teachingPage.waitForFunction(() => navigator.mediaSession.metadata?.title === '<Episode>');
     assert.equal(await teachingPage.locator('#koinoniaPodcastAudio').evaluate((audio) => audio.currentTime), 42);
     assert.equal(await teachingPage.locator('#koinoniaPodcastAudio').evaluate((audio) => audio.playbackRate), 1.25);
+
+    await teachingPage.locator('#koinoniaPodcastExpand').click();
+    const upNext = teachingPage.locator('#podcastUpNextTrack');
+    assert.equal(await upNext.getByRole('button', { name: 'Add episodes to Up Next' }).count(), 3);
+    const addTile = await upNext.getByRole('button', { name: 'Add episodes to Up Next' }).first().boundingBox();
+    assert.ok(Math.abs(addTile.width - addTile.height) <= 1, 'empty queue tiles should be square');
+    await upNext.getByRole('button', { name: 'Add episodes to Up Next' }).first().click();
+    const picker = teachingPage.locator('#koinoniaPodcastEpisodePicker');
+    await picker.getByRole('button', { name: 'Add Sixth episode to Up Next' }).waitFor();
+    await picker.getByRole('button', { name: 'Add Second episode to Up Next' }).click();
+    assert.equal(await picker.getByText('Added', { exact: true }).count(), 1);
+    await picker.getByRole('button', { name: 'Close episode picker' }).click();
+    assert.equal(await upNext.getByRole('button', { name: 'Play Second episode' }).count(), 1);
+    const queuedTile = await upNext.getByRole('button', { name: 'Play Second episode' }).boundingBox();
+    assert.ok(Math.abs(queuedTile.width - queuedTile.height) <= 1, 'queued episodes should use square tiles too');
+
+    await teachingPage.evaluate(() => {
+      const key = 'agapay:podcast-queue:v1:listener@example.test';
+      const [episode] = JSON.parse(localStorage.getItem(key));
+      const stored = JSON.stringify(
+        Array.from({ length: 12 }, (_, index) => ({
+          ...episode,
+          episodeKey: `saved-${index + 1}`,
+          title: `Saved episode ${index + 1}`,
+        }))
+      );
+      localStorage.setItem(key, stored);
+      window.dispatchEvent(new StorageEvent('storage', { key, newValue: stored, storageArea: localStorage }));
+    });
+    assert.equal(await upNext.locator('.podcast-up-next-tile').count(), 10);
+    assert.equal(await upNext.locator('[data-open-podcast-picker]').count(), 0);
+    assert.equal(await upNext.getByRole('button', { name: 'Play Saved episode 11', exact: true }).count(), 0);
+
+    const trackBox = await upNext.boundingBox();
+    await teachingPage.emulateMedia({ reducedMotion: 'reduce' });
+    const scrollRight = teachingPage.getByRole('button', { name: 'Scroll Up Next right' });
+    await scrollRight.click();
+    await teachingPage.waitForFunction(() => document.getElementById('podcastUpNextTrack').scrollLeft > 0);
+    const tenthTile = upNext.getByRole('button', { name: 'Play Saved episode 10', exact: true });
+    await tenthTile.scrollIntoViewIfNeeded();
+    const tenth = await tenthTile.boundingBox();
+    assert.ok(tenth.x >= trackBox.x && tenth.x + tenth.width <= trackBox.x + trackBox.width + 1);
+    await upNext.evaluate((track) => track.scrollTo({ left: 0, behavior: 'instant' }));
+    await teachingPage.waitForFunction(() => document.getElementById('podcastUpNextTrack').scrollLeft <= 1);
+
+    const swipeFrom = {
+      x: Math.round(trackBox.x + trackBox.width - 30),
+      y: Math.round(trackBox.y + trackBox.height / 2),
+    };
+    const swipe = await teachingContext.newCDPSession(teachingPage);
+    await swipe.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [swipeFrom] });
+    for (const distance of [35, 110, 215]) {
+      await swipe.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: swipeFrom.x - distance, y: swipeFrom.y }],
+      });
+    }
+    await swipe.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await swipe.detach();
+    await teachingPage.waitForFunction(() => document.getElementById('podcastUpNextTrack').scrollLeft > 0);
+    assert.equal(await teachingPage.locator('#koinoniaPodcastPlayerTitle').textContent(), '<Episode>');
+
+    await teachingPage.getByRole('button', { name: 'Edit queue' }).click();
+    assert.equal(await teachingPage.locator('#koinoniaPodcastQueueList .podcast-queue-row').count(), 12);
+    await teachingPage.locator('#koinoniaPodcastQueueDrawer').getByRole('button', { name: 'Clear' }).click();
+    await teachingPage.getByRole('button', { name: 'Close Up Next' }).click();
+    await teachingPage.getByRole('button', { name: 'Close full-screen player' }).click();
+
+    const secondEpisode = teachingPage.locator('[onclick="playKoinoniaPodcastLatestEpisode(1)"]');
+    await secondEpisode.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = await secondEpisode.boundingBox();
+    const point = { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
+    const touch = await teachingContext.newCDPSession(teachingPage);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+    await teachingPage.waitForFunction(() => document.getElementById('koinoniaPodcastQueueSize')?.textContent === '1');
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await touch.detach();
+    assert.equal(await teachingPage.locator('#koinoniaPodcastPlayerTitle').textContent(), '<Episode>');
+    assert.deepEqual(await teachingPage.locator('#koinoniaPodcastQueueList strong').allTextContents(), [
+      'Second episode',
+    ]);
+    await teachingPage.locator('[data-audio-library-mode="radio"]').click();
+    assert.equal(await teachingPage.locator('.audio-library-radio-icon').isVisible(), true);
+    assert.equal(await teachingPage.locator('.audio-radio-card').count(), 3);
+    assert.equal(await teachingPage.getByRole('heading', { name: 'Orthodox Christian Network' }).count(), 0);
+    await teachingPage.getByRole('button', { name: 'Ancient Faith Radio · Talk' }).click();
+    await teachingPage.locator('#koinoniaPodcastPlayer.is-live').waitFor();
+    assert.equal(await teachingPage.locator('#koinoniaPodcastAudio').evaluate((audio) => audio.playbackRate), 1);
+    assert.equal(await teachingPage.locator('#koinoniaPodcastProgress').isVisible(), false);
+    assert.equal(
+      await teachingPage.getByRole('button', { name: 'Ancient Faith Radio · Talk' }).getAttribute('aria-pressed'),
+      'true'
+    );
+    await teachingPage.locator('#koinoniaPodcastAudio').evaluate((audio) => audio.dispatchEvent(new Event('ended')));
+    assert.deepEqual(await teachingPage.locator('#koinoniaPodcastQueueList strong').allTextContents(), [
+      'Second episode',
+    ]);
+    await teachingPage.locator('[data-audio-library-mode="podcasts"]').click();
+    await teachingPage.locator('[data-podcast-library-view="queue"]').click();
+    await teachingPage.locator('[data-podcast-library-pane="queue"]').getByRole('button', { name: 'Clear' }).click();
+    await teachingPage.locator('[data-podcast-library-view="latest"]').click();
+    await teachingPage.locator('[onclick="playKoinoniaPodcastLatestEpisode(0)"]').click();
+    await teachingPage.waitForFunction(() => navigator.mediaSession.metadata?.title === '<Episode>');
     await teachingPage.locator('[onclick="queueKoinoniaPodcastLatestEpisode(0)"]').click();
     assert.ok((await teachingPage.locator('#koinoniaPodcastQueueCount').innerText()).includes('1 Up Next'));
     await teachingPage.locator('[onclick="queueKoinoniaPodcastLatestEpisode(1)"]').click();
@@ -709,7 +841,7 @@ try {
     );
     assert.deepEqual(teachingErrors, []);
     console.log(
-      'PASS - mobile Teaching read state, RSS playback resume/rate, progress saving, saved Up Next order, exact cached media and network-blocked playback with a media adapter'
+      'PASS - mobile Teaching read state, RSS resume, live radio, Up Next tiles and touch hold, saved queue order, and offline playback'
     );
   } finally {
     await teachingContext.close();

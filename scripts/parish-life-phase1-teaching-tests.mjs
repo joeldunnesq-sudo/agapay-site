@@ -381,7 +381,7 @@ assert.match(
 assert.match(sources['src/routes/parish.js'], /handleParishTeaching\(request, env, parishId,[\s\S]*, ctx\)/);
 assert.match(
   sources['public/myagapay/parish-life.js'],
-  />Latest audio<[\s\S]*href=['"]\/myagapay\/teaching['"]>Open Library/
+  /id="listenHeading">Audio Library<[\s\S]*href=['"]\/myagapay\/teaching\?mode=parish['"][\s\S]*Latest audio/
 );
 assert.ok(
   includesJavaScriptFragment(
@@ -444,8 +444,8 @@ assert.match(
 );
 assert.match(
   sources['public/myagapay/parish-life.js'],
-  /function renderParishLifeContinueListening[\s\S]*rows\.slice\(0, 3\)[\s\S]*rows\.slice\(3\)[\s\S]*disclosure\.hidden = rows\.length <= 3/,
-  'the landing page must show three unfinished episodes first and disclose the rest when available'
+  /const latest = \(Array\.isArray\(data\.items\) \? data\.items : \[\]\)\.find[\s\S]*renderParishLifeContinueListening\(latest &&/,
+  'the landing page must show the newest playable unfinished episode'
 );
 assert.match(
   sources['public/myagapay/parish-life.js'],
@@ -498,7 +498,7 @@ assert.match(
 assert.ok(includesJavaScriptFragment(sources['public/myagapay/teaching.js'], 'teachingPostsForFilter(value).length'));
 assert.match(
   sources['public/myagapay/teaching.html'],
-  /Parish Audio[\s\S]*Orthodox Podcasts[\s\S]*koinoniaPodcastQuery[\s\S]*koinoniaPodcastPlayer/
+  /Orthodox Podcasts[\s\S]*Parish Audio[\s\S]*Orthodox Radio[\s\S]*koinoniaPodcastQuery[\s\S]*koinoniaPodcastPlayer/
 );
 assert.doesNotMatch(
   sources['public/myagapay/teaching.html'],
@@ -508,8 +508,13 @@ assert.doesNotMatch(
 assert.match(sources['public/myagapay/teaching.js'], /runKoinoniaPodcastSearch[\s\S]*\/api\/listen\/search/);
 assert.match(
   sources['public/myagapay/teaching.js'],
-  /runKoinoniaPodcastSearch\(['"]Orthodox['"]\)[\s\S]*AbortController[\s\S]*data\.error/,
-  'podcast discovery must load automatically and surface API failures'
+  /function setAudioLibraryMode[\s\S]*runKoinoniaPodcastSearch\(['"]Orthodox['"]\)/,
+  'podcast discovery must load automatically when the Podcasts tab opens'
+);
+assert.match(
+  sources['public/myagapay/teaching.js'],
+  /function runKoinoniaPodcastSearch[\s\S]*AbortController[\s\S]*data\.error/,
+  'podcast discovery must handle cancellations and surface API failures'
 );
 assert.match(sources['public/myagapay/teaching.js'], /openKoinoniaPodcast[\s\S]*\/api\/listen\/rss/);
 assert.match(sources['public/myagapay/teaching.js'], /playKoinoniaPodcastEpisode[\s\S]*koinoniaPodcastAudio/);
