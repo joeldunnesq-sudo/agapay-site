@@ -58,29 +58,18 @@ type PushPreference = 'updates' | 'calendar' | 'media';
     card.querySelector('.push-notification-actions')?.removeAttribute('aria-busy');
     if (enable) enable.hidden = Boolean(subscription);
     if (disable) disable.hidden = !subscription;
-    const save = card.querySelector<HTMLButtonElement>('[data-push-save]');
-    if (save) save.hidden = !subscription;
   }
 
-  async function syncSubscription(card: HTMLElement, subscription: PushSubscription, savePreferences = false) {
-    const preferences = Object.fromEntries(
-      Array.from(card.querySelectorAll<HTMLInputElement>('input[data-push-preference]'), (control) => [
-        control.dataset.pushPreference,
-        control.checked,
-      ])
-    );
+  async function syncSubscription(subscription: PushSubscription, enabled?: boolean) {
     const result = await pushApi('/api/donor/push/subscribe', {
       method: 'POST',
       body: JSON.stringify({
         ...subscription.toJSON(),
-        ...(savePreferences && Object.keys(preferences).length ? { preferences } : {}),
+        ...(enabled === undefined ? {} : { preferences: { updates: enabled, calendar: enabled, media: enabled } }),
       }),
     });
-    if (result?.preferences) {
-      card.querySelectorAll<HTMLInputElement>('input[data-push-preference]').forEach((control) => {
-        control.checked = result.preferences![control.dataset.pushPreference as PushPreference];
-      });
-    }
+    if (!result) throw new Error('Sign in again to update notifications.');
+    return result.preferences;
   }
 
   async function currentRegistration() {
@@ -92,6 +81,7 @@ type PushPreference = 'updates' | 'calendar' | 'media';
     const enable = card.querySelector<HTMLButtonElement>('[data-push-enable]');
     const disable = card.querySelector<HTMLButtonElement>('[data-push-disable]');
     const guidance = card.querySelector<HTMLElement>('[data-push-ios-guidance]');
+    const toggle = card.querySelector<HTMLButtonElement>('[data-push-toggle]');
 
     if (isIosDevice() && !isStandalone()) {
       card.querySelector('.push-notification-actions')?.removeAttribute('aria-busy');
@@ -111,18 +101,25 @@ type PushPreference = 'updates' | 'calendar' | 'media';
 
     let config: DonorPushResponse | null;
     let registration: ServiceWorkerRegistration;
+    let accountSubscription: PushSubscription | null = null;
     try {
       [config, registration] = await Promise.all([pushApi('/api/donor/push/config'), currentRegistration()]);
       if (!config) return;
       if (!config.configured || !config.publicKey) throw new Error('Push notifications are temporarily unavailable.');
       card.dataset.vapidPublicKey = config.publicKey;
       const subscription = await registration.pushManager.getSubscription();
-      if (subscription) await syncSubscription(card, subscription);
-      const preferences = card.querySelector<HTMLElement>('[data-push-preferences]');
-      if (preferences) preferences.hidden = false;
+      accountSubscription = subscription;
+      const preferences = subscription ? await syncSubscription(subscription) : undefined;
+      const enabled = Boolean(subscription) && (!preferences || Object.values(preferences).some(Boolean));
       renderButtons(card, subscription);
-      if (subscription) {
+      if (toggle) {
+        toggle.setAttribute('aria-checked', String(enabled));
+        toggle.disabled = Notification.permission === 'denied';
+      }
+      if (subscription && (!toggle || enabled)) {
         setStatus(card, 'Notifications are enabled on this device.', 'success');
+      } else if (subscription) {
+        setStatus(card, 'Notifications are off on this device.');
       } else if (Notification.permission === 'denied') {
         if (enable) enable.disabled = true;
         setStatus(card, 'Notifications are blocked in your browser settings.', 'muted');
@@ -137,9 +134,10 @@ type PushPreference = 'updates' | 'calendar' | 'media';
       return;
     }
 
-    enable?.addEventListener('click', async () => {
-      enable.disabled = true;
+    async function enableNotifications(button: HTMLButtonElement) {
+      button.disabled = true;
       setStatus(card, 'Waiting for your permission…');
+      let newSubscription: PushSubscription | undefined;
       try {
         // This permission request is deliberately inside the user click.
         const permission = await Notification.requestPermission();
@@ -149,46 +147,40 @@ type PushPreference = 'updates' | 'calendar' | 'media';
               ? 'Notifications were blocked. You can change this in browser settings.'
               : 'Notification permission was not granted.'
           );
-        const subscription = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: base64UrlBytes(card.dataset.vapidPublicKey!),
-        });
-        await syncSubscription(card, subscription, true);
+        let subscription = await registration.pushManager.getSubscription();
+        if (!subscription) {
+          newSubscription = await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: base64UrlBytes(card.dataset.vapidPublicKey!),
+          });
+          subscription = newSubscription;
+        }
+        await syncSubscription(subscription, toggle ? true : undefined);
+        accountSubscription = subscription;
         renderButtons(card, subscription);
+        toggle?.setAttribute('aria-checked', 'true');
         setStatus(card, 'Notifications are enabled on this device.', 'success');
       } catch (caught) {
+        await newSubscription?.unsubscribe().catch(() => false);
         const error = caught as Error;
         setStatus(card, error.message || 'Unable to enable notifications.', 'error');
       } finally {
-        enable.disabled = false;
+        button.disabled = Boolean(toggle && Notification.permission === 'denied');
       }
-    });
+    }
+    if (enable) enable.addEventListener('click', () => void enableNotifications(enable));
 
-    const save = card.querySelector<HTMLButtonElement>('[data-push-save]');
-    save?.addEventListener('click', async () => {
-      save.disabled = true;
-      try {
-        const subscription = await registration.pushManager.getSubscription();
-        if (!subscription) throw new Error('Turn on notifications on this device first.');
-        await syncSubscription(card, subscription, true);
-        setStatus(card, 'Notification preferences saved for this device.', 'success');
-      } catch (caught) {
-        setStatus(card, (caught as Error).message || 'Unable to save preferences.', 'error');
-      } finally {
-        save.disabled = false;
-      }
-    });
-
-    disable?.addEventListener('click', async () => {
-      disable.disabled = true;
+    async function disableNotifications(button: HTMLButtonElement) {
+      button.disabled = true;
       setStatus(card, 'Turning notifications off…');
       try {
         const subscription = await registration.pushManager.getSubscription();
         if (subscription) {
-          await pushApi('/api/donor/push/unsubscribe', {
+          const result = await pushApi('/api/donor/push/unsubscribe', {
             method: 'POST',
             body: JSON.stringify({ endpoint: subscription.endpoint }),
           });
+          if (!result) return;
           await subscription.unsubscribe();
         }
         renderButtons(card, null);
@@ -197,7 +189,28 @@ type PushPreference = 'updates' | 'calendar' | 'media';
         const error = caught as Error;
         setStatus(card, error.message || 'Unable to disable notifications.', 'error');
       } finally {
-        disable.disabled = false;
+        button.disabled = false;
+      }
+    }
+    if (disable) disable.addEventListener('click', () => void disableNotifications(disable));
+    toggle?.addEventListener('click', async () => {
+      if (!accountSubscription) {
+        await enableNotifications(toggle);
+        return;
+      }
+      toggle.disabled = true;
+      try {
+        const checked = toggle.getAttribute('aria-checked') !== 'true';
+        await syncSubscription(accountSubscription, checked);
+        toggle.setAttribute('aria-checked', String(checked));
+        setStatus(
+          card,
+          checked ? 'Notifications are enabled on this device.' : 'Notifications are off on this device.'
+        );
+      } catch (caught) {
+        setStatus(card, (caught as Error).message || 'Unable to update notifications.', 'error');
+      } finally {
+        toggle.disabled = Notification.permission === 'denied';
       }
     });
   }
