@@ -13,10 +13,10 @@
   <script src="/pwa-register.js?v=b41a4196ec973449" defer></script>
   <script src="/donor/session.js?v=c516cd6a6611e3be"></script>
   <script src="/myagapay-shell.js?v=61879b83e75545fc"></script>
-  <script src="/myagapay/media.js?v=1d1768eb237243c8" defer></script>
+  <script src="/myagapay/media.js?v=b4e71660ab2810e2" defer></script>
   <meta name="theme-color" content="#061522" />
   <link rel="stylesheet" href="/myagapay/koinonia-subpages.css?v=2770ac979c51f0f6" />
-  <link rel="stylesheet" href="/myagapay/video-library.css?v=c9b08a50b7fde4a4" />
+  <link rel="stylesheet" href="/myagapay/video-library.css?v=d9251d9604903bf4" />
 <link rel="stylesheet" href="/myagapay/app-header.css?v=7fb89be7cb2a9890" />
 <script src="/myagapay/app-header.js?v=829efec6b52c0dc6" defer></script>
 </head>
@@ -30,11 +30,31 @@
         <header class="koinonia-page-heading">
           <a class="koinonia-page-back" href="/myagapay/parish-life" data-parish-life-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Back to Home</a>
         </header>
+        <div class="video-library-tabs" id="videoLibraryTabs" role="tablist" aria-label="Video Library sections">
+          <button type="button" id="videoStreamsTab" role="tab" aria-controls="videoStreamsPanel" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9m9-9a6.4 6.4 0 0 1 0 9M4.5 4.5a10.6 10.6 0 0 0 0 15m15-15a10.6 10.6 0 0 1 0 15"/></svg>Streams</button>
+          <button type="button" id="videoTeachingsTab" role="tab" aria-controls="videoTeachingsPanel" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3V9Z"/></svg>Teachings</button>
+        </div>
         <div class="parish-video-feature parish-video-feature--page"><h1 id="mediaHeading">Video Library</h1></div>
+        <div id="videoStreamsPanel" role="tabpanel" aria-labelledby="videoStreamsTab" tabindex="0" hidden>
+          <section class="video-library-streams" aria-labelledby="mediaStJonahHeading">
+            <div class="media-section-head"><div><h2 id="mediaStJonahHeading">St. Jonah Orthodox Church</h2><p>Spring, TX · Latest broadcasts</p></div></div>
+            <div class="media-status" id="mediaStreamsStatus">
+              <span role="status" id="mediaStreamsMessage">Loading recent broadcasts…</span>
+              <button class="btn secondary video-library-stream-retry" id="retryStJonahStreams" type="button" hidden>Try again</button>
+            </div>
+            <div class="media-grid youtube-grid" id="mediaStreamsGrid"></div>
+          </section>
+        </div>
+        <div id="videoTeachingsPanel" role="tabpanel" aria-labelledby="videoTeachingsTab" tabindex="0">
         <div class="media-status" id="mediaStatus">Loading private parish video…</div>
         <section id="mediaSkeleton" aria-label="Loading videos"><div class="media-feature-skeleton media-skeleton"></div><div class="media-grid"><i class="media-card-skeleton media-skeleton"></i><i class="media-card-skeleton media-skeleton"></i><i class="media-card-skeleton media-skeleton"></i></div></section>
+        <section id="mediaIntroductoryTeachings" aria-labelledby="mediaIntroductoryHeading" hidden>
+          <div class="media-section-head"><div><h2 id="mediaIntroductoryHeading">Explore the Orthodox faith</h2><p>Your parish recordings will appear here when they’re published.</p></div></div>
+          <div class="media-grid youtube-grid" id="mediaIntroductoryGrid"></div>
+        </section>
         <section id="nativeMediaSection" hidden><div id="mediaFeatured"></div><div class="media-section-head"><div><span class="eyebrow">Parish library</span><h2>More to watch</h2></div><span class="media-private-pill">Private · Parish members</span></div><div class="media-grid" id="mediaGrid"></div></section>
         <section class="youtube-media-section" id="youtubeMediaSection" hidden aria-labelledby="youtubeMediaHeading"><div class="youtube-section-mark" aria-hidden="true">▶</div><div class="media-section-head"><div><span class="eyebrow">Public parish channel</span><h2 id="youtubeMediaHeading">From our parish on YouTube</h2><p>The parish’s complete public uploads playlist plays here inside Koinonia and updates automatically. These remain public YouTube media and do not carry AGAPAY’s parish-only privacy protection.</p></div><span class="youtube-public-pill">Auto-updating</span></div><div class="youtube-channel-embed" id="youtubeChannelEmbed" hidden><iframe id="youtubeChannelFrame" title="Parish YouTube channel videos" src="about:blank" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><div class="media-grid youtube-grid" id="youtubeMediaGrid"></div></section>
+        </div>
       </div>
       <div class="youtube-player-modal" id="youtubePlayerModal" hidden onclick="if(event.target===this) closeYouTubeMedia()">
         <section class="youtube-player-dialog" role="dialog" aria-modal="true" aria-labelledby="youtubePlayerTitle">

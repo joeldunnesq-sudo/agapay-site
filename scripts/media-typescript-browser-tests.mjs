@@ -116,6 +116,7 @@ try {
   );
   assert.equal(await page.locator('#mediaFeatured script').count(), 0);
   assert.equal(await page.locator('.youtube-card').count(), 1);
+  assert.equal(await page.locator('#mediaIntroductoryTeachings').isVisible(), false);
   assert.equal(
     await page.locator('#youtubePlayerModal').evaluate((el) => el.hidden),
     true,
@@ -198,15 +199,23 @@ try {
   );
   await page.close();
 
-  for (const [payload, options, expected] of [
-    [{}, {}, 'No private parish videos have been published yet.'],
-    [{ error: 'Media access unavailable' }, { status: 403 }, 'Media access unavailable'],
-  ]) {
-    page = await fixture('media', payload, options);
-    assert.equal(await page.locator('#mediaStatus').textContent(), expected);
-    assert.equal(await page.locator('#mediaSkeleton').evaluate((el) => el.hidden), true);
-    await page.close();
-  }
+  page = await fixture('media', {});
+  const introductions = page.locator('#mediaIntroductoryTeachings');
+  assert.equal(await introductions.isVisible(), true);
+  assert.deepEqual(await introductions.locator('.youtube-card strong').allTextContents(), [
+    'An Overview of the Orthodox Divine Liturgy',
+    'Introduction to Icons',
+    'The Jesus Prayer',
+  ]);
+  await introductions.getByRole('button', { name: /Introduction to Icons.*Patristix/ }).click();
+  assert.match(await page.locator('#youtubePlayerFrame').getAttribute('src'), /\/embed\/iCixfrMY5ME\?/);
+  await page.close();
+  page = await fixture('media', { error: 'Media access unavailable' }, { status: 403 });
+  assert.equal(await page.locator('#mediaStatus').textContent(), 'Media access unavailable');
+  assert.equal(await page.locator('#mediaStatus').isVisible(), true);
+  assert.equal(await page.locator('#mediaIntroductoryTeachings').isVisible(), false);
+  assert.equal(await page.locator('#mediaSkeleton').evaluate((el) => el.hidden), true);
+  await page.close();
   page = await fixture('media', { error: 'Sign in' }, { status: 401, unauthorized: true });
   assert.equal(await page.locator('#mediaSkeleton').evaluate((el) => el.hidden), false);
   await page.close();

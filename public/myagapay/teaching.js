@@ -44,6 +44,10 @@ let koinoniaPodcastState = {
   switchingEpisode: false,
   playbackRequest: 0,
   radioNowPlaying: { timer: 0, cycle: 0 },
+  titleScroll: {
+    motion: window.matchMedia('(prefers-reduced-motion: reduce)'),
+    animations: /* @__PURE__ */ new WeakMap(),
+  },
   subscriptions: [],
   subscriptionsLoaded: false,
   subscriptionsPromise: null,
@@ -1033,7 +1037,7 @@ document.addEventListener('DOMContentLoaded', () => {
   bindKoinoniaPodcastPlayer();
   bindKoinoniaPodcastQueue();
   bindKoinoniaQueueInteractions();
-  bindOrthodoxRadio();
+  bindKoinoniaAudioLibrary();
   void loadKoinoniaPodcastProgress();
   setKoinoniaPodcastLibraryView('latest');
   setAudioLibraryMode(requestedMode || 'parish');

@@ -214,9 +214,18 @@ function parishLifeTierSectionsHtml(communicationsEnabled) {
     </div>
     ${
       communicationsEnabled
-        ? `<section class="parish-life-home-section" aria-labelledby="recentVideosHeading">
-      <div class="parish-life-section-head"><h3 id="recentVideosHeading">Recent video</h3><a href="/myagapay/media">All Media</a></div>
-      <div class="parish-life-video-grid" id="parishLifeVideos"><p class="sw-tool-loading parish-life-section-loading" role="status">Loading videos…</p></div>
+        ? `<section class="parish-life-home-section parish-life-video-library" aria-labelledby="recentVideosHeading">
+      <div class="parish-video-feature parish-video-feature--home">
+        <h3 id="recentVideosHeading"><a href="/myagapay/media">Video Library</a></h3>
+        <nav class="parish-life-video-links" aria-label="Video Library sections">
+          <a href="/myagapay/media?view=streams"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9m9-9a6.4 6.4 0 0 1 0 9M4.5 4.5a10.6 10.6 0 0 0 0 15m15-15a10.6 10.6 0 0 1 0 15"/></svg>Streams</a>
+          <a href="/myagapay/media?view=teachings"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3V9Z"/></svg>Teachings</a>
+        </nav>
+      </div>
+      <div class="parish-life-video-preview">
+        <h4>Latest video</h4>
+        <div class="parish-life-video-grid" id="parishLifeVideos"><p class="sw-tool-loading parish-life-section-loading" role="status">Loading videos…</p></div>
+      </div>
     </section>`
         : ''
     }

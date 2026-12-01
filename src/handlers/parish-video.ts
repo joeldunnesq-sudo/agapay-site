@@ -528,8 +528,7 @@ function youtubeFeedValue(xml: string, tag: string) {
   ).trim();
 }
 
-export function parseLatestYouTubeChannelVideo(xml: string = '') {
-  const entry = String(xml).match(/<entry(?:\s[^>]*)?>[\s\S]*?<\/entry>/i)?.[0] || '';
+function youtubeFeedVideo(entry: string) {
   const videoId = youtubeFeedValue(entry, 'yt:videoId');
   if (!/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) return null;
   return {
@@ -543,18 +542,41 @@ export function parseLatestYouTubeChannelVideo(xml: string = '') {
   };
 }
 
+export function parseLatestYouTubeChannelVideo(xml: string = '') {
+  return youtubeFeedVideo(String(xml).match(/<entry(?:\s[^>]*)?>[\s\S]*?<\/entry>/i)?.[0] || '');
+}
+
+async function readYouTubeFeed(query: string, fetchImpl = fetch) {
+  const response = await fetchImpl(`https://www.youtube.com/feeds/videos.xml?${query}`, {
+    headers: { Accept: 'application/atom+xml, application/xml;q=0.9, text/xml;q=0.8' },
+    cf: { cacheEverything: true, cacheTtl: 900 },
+    signal: AbortSignal.timeout(7_000),
+  });
+  if (!response.ok) throw new Error("YouTube's feed is temporarily unavailable.");
+  return (await response.text()).slice(0, 1_000_000);
+}
+
 export async function fetchLatestYouTubeChannelVideo(channel: { channelId?: string } | null, fetchImpl = fetch) {
   const channelId = String(channel?.channelId || '');
   if (!/^UC[A-Za-z0-9_-]{20,40}$/.test(channelId)) return null;
-  const response = await fetchImpl(
-    `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`,
-    {
-      headers: { Accept: 'application/atom+xml, application/xml;q=0.9, text/xml;q=0.8' },
-      cf: { cacheEverything: true, cacheTtl: 900 },
-    }
+  return parseLatestYouTubeChannelVideo(
+    await readYouTubeFeed(`channel_id=${encodeURIComponent(channelId)}`, fetchImpl)
   );
-  if (!response.ok) throw new Error("YouTube's channel feed is temporarily unavailable.");
-  return parseLatestYouTubeChannelVideo((await response.text()).slice(0, 1_000_000));
+}
+
+export async function fetchStJonahStreams(fetchImpl = fetch) {
+  // The channel's public live-stream playlist, in the same order as its Live tab.
+  const xml = await readYouTubeFeed('playlist_id=UULVVy3uIcJJhZ2MGNGFZJ2fag', fetchImpl);
+  const videos = [];
+  const seen = new Set<string>();
+  for (const [entry] of xml.matchAll(/<entry(?:\s[^>]*)?>[\s\S]*?<\/entry>/gi)) {
+    const video = youtubeFeedVideo(entry);
+    if (!video || seen.has(video.id)) continue;
+    videos.push(video);
+    seen.add(video.id);
+    if (videos.length === 5) break;
+  }
+  return videos;
 }
 
 export async function resolveYouTubeChannel(value: unknown, fetchImpl = fetch) {
@@ -644,6 +666,13 @@ export async function getYouTubeChannel(db: D1Database, parishId: string) {
 }
 
 export async function handleDonorVideo(request: Request, env: ContentEnv, videoId: string = '', action = '') {
+  if (videoId === 'public-streams' && !action && request.method === 'GET') {
+    try {
+      return json({ videos: await fetchStJonahStreams() });
+    } catch {
+      return json({ error: 'St. Jonah’s broadcasts are temporarily unavailable.' }, { status: 503 });
+    }
+  }
   if (!hasProductionStore(env)) return missingProductionStoreResponse();
   const db = (env.AGAPAY_DB || env.DB)!;
   const context = await donorVideoContext(request, env);

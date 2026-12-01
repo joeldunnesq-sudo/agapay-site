@@ -2104,7 +2104,7 @@ export default [
         'error',
         {
           varsIgnorePattern:
-            '^(parseKoinoniaPodcastFeed|renderKoinoniaContinueListening|renderKoinoniaPodcastDownloads|renderKoinoniaPodcastSubscriptions|renderKoinoniaPodcastLatest|renderKoinoniaPodcastResults|searchKoinoniaPodcasts|renderKoinoniaPodcastShow|bindKoinoniaPodcastQueue|bindKoinoniaQueueInteractions|bindOrthodoxRadio|saveKoinoniaPodcastQueue|renderTeaching|encodePodcastDownloadHeader|downloadedKoinoniaEpisode|toggleKoinoniaPodcastPlayerExpanded|updateKoinoniaPodcastPlayer|updateKoinoniaMediaSession|setKoinoniaPlaybackNotice|previewKoinoniaPodcastSeek|renderKoinoniaNowPlaying)$',
+            '^(parseKoinoniaPodcastFeed|renderKoinoniaContinueListening|renderKoinoniaPodcastDownloads|renderKoinoniaPodcastSubscriptions|renderKoinoniaPodcastLatest|renderKoinoniaPodcastResults|searchKoinoniaPodcasts|renderKoinoniaPodcastShow|bindKoinoniaPodcastQueue|bindKoinoniaQueueInteractions|bindKoinoniaAudioLibrary|saveKoinoniaPodcastQueue|renderTeaching|encodePodcastDownloadHeader|downloadedKoinoniaEpisode|toggleKoinoniaPodcastPlayerExpanded|updateKoinoniaPodcastPlayer|updateKoinoniaMediaSession|setKoinoniaPlaybackNotice|previewKoinoniaPodcastSeek|renderKoinoniaNowPlaying)$',
         },
       ],
     },

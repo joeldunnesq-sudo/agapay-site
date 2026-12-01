@@ -21,6 +21,12 @@ try {
   let blocked = false;
   let communicationsEnabled = true;
   let readingsConnected = true;
+  let streamsAvailable = true;
+  const broadcasts = Array.from({ length: 6 }, (_, index) => ({
+    title: `Fixture service ${index + 1}`,
+    youtubeUrl: `https://www.youtube.com/watch?v=fixture000${index + 1}`,
+    publishedAt: '2026-11-29T15:00:00Z',
+  }));
   let tone = 'Tone 8';
   const limitedRequests = [];
   await context.route('**/*', async (route) => {
@@ -81,6 +87,8 @@ try {
       if (url.pathname === '/api/donor/parish-calendar') payload = { connected: true, events: [] };
       if (url.pathname === '/api/donor/groups')
         payload = { groups: [{ id: 'choir', name: 'Parish Choir', role: 'participant' }] };
+      if (url.pathname === '/api/donor/videos/public-streams')
+        return streamsAvailable ? route.fulfill({ json: { videos: broadcasts } }) : route.fulfill({ status: 503 });
       if (url.pathname === '/api/donor/videos')
         payload = {
           videos: [
@@ -103,7 +111,7 @@ try {
         };
       return route.fulfill({ json: payload });
     }
-    let file = url.pathname;
+    let file = url.pathname === '/myagapay/' ? '/myagapay/parish-life' : url.pathname;
     if (!file.split('/').at(-1).includes('.')) file += '.html';
     try {
       return route.fulfill({
@@ -150,6 +158,12 @@ try {
   assert.equal(await homeContinue.locator('summary').count(), 0);
   await page.getByText('Latest homily', { exact: true }).waitFor();
   assert.equal(await page.locator('#parishLifeVideos a').count(), 1);
+  const videoLibrary = page.getByRole('link', { name: 'Video Library', exact: true });
+  assert.equal(await videoLibrary.getAttribute('href'), '/myagapay/media');
+  const videoLinks = page.getByRole('navigation', { name: 'Video Library sections' });
+  const streamsLink = videoLinks.getByRole('link', { name: 'Streams', exact: true });
+  const teachingsLink = videoLinks.getByRole('link', { name: 'Teachings', exact: true });
+  assert.equal(await videoLinks.getByRole('link').count(), 2);
   assert.match(await page.locator('#todayFeastNote').textContent(), /1 Timothy 2:1–7/);
   assert.match(await page.locator('#todayFeastNote').textContent(), /Luke 4:16–22/);
   const readingButton = page.getByRole('button', { name: /Epistle: 1 Timothy.*Gospel: Luke/s });
@@ -247,22 +261,75 @@ try {
       'Parish Audio',
       'Orthodox Radio',
     ]);
+    for (const navigation of [audioLinks, videoLinks]) {
+      assert.ok(
+        await navigation.evaluate((element) => {
+          const bounds = element.getBoundingClientRect();
+          const links = Array.from(element.children, (link) => link.getBoundingClientRect());
+          const left = Math.min(...links.map((link) => link.left));
+          const right = Math.max(...links.map((link) => link.right));
+          return Math.abs(left + right - (bounds.left + bounds.right)) <= 2;
+        }),
+        `Library shortcuts stay centered at ${width}px`
+      );
+    }
     await audioToggle.press('Enter');
     assert.equal(await audioToggle.getAttribute('aria-expanded'), 'false');
     assert.equal(await homeContinue.isVisible(), false);
     assert.equal(await page.locator('#parishLifeListenItems').isVisible(), false);
     assert.equal(await parishAudio.isVisible(), true);
     assert.equal(await page.getByText('Latest homily', { exact: true }).isVisible(), true);
+    const thumbnail = await page.locator('#parishLifeVideos .parish-life-video-thumb').boundingBox();
+    const videoCopy = await page.locator('#parishLifeVideos .parish-life-video-copy').boundingBox();
+    assert.ok(thumbnail.x + thumbnail.width <= videoCopy.x + 1, `Video thumbnail stays beside its title at ${width}px`);
     await audioToggle.click();
     assert.equal(await audioToggle.getAttribute('aria-expanded'), 'true');
     assert.equal(await homeContinue.isVisible(), true);
     assert.equal(await page.locator('#parishLifeListenItems').isVisible(), true);
     await page.screenshot({ path: `output/koinonia-refresh-${width}.png`, fullPage: true });
   }
+  await videoLibrary.click();
+  await page.locator('.parish-video-feature--page').getByRole('heading', { name: 'Video Library', level: 1 }).waitFor();
+  await page.locator('#mediaFeatured').getByText('Older pinned video', { exact: true }).waitFor();
+  await page.locator('.app-header-back').click();
+  await page.waitForURL('**/myagapay/');
+  await streamsLink.click();
+  const streamsTab = page.getByRole('tab', { name: 'Streams', exact: true });
+  const teachingsTab = page.getByRole('tab', { name: 'Teachings', exact: true });
+  await page.getByRole('tab', { name: 'Streams', selected: true }).waitFor();
+  const streamsGrid = page.locator('#mediaStreamsGrid');
+  const firstStream = streamsGrid.getByRole('button', { name: /Fixture service 1/ });
+  await firstStream.waitFor();
+  assert.equal(await streamsGrid.getByRole('button').count(), 5);
+  assert.equal(await page.getByRole('tabpanel', { name: 'Streams' }).getByRole('link').count(), 0);
+  await firstStream.click();
+  await page.getByRole('dialog', { name: 'Fixture service 1' }).waitFor();
+  assert.match(await page.locator('#youtubePlayerFrame').getAttribute('src'), /\/embed\/fixture0001\?/);
+  await page.getByRole('button', { name: 'Close video' }).click();
+  assert.equal(await page.locator('#nativeMediaSection').isVisible(), false);
+  await streamsTab.press('ArrowRight');
+  await page.waitForURL('**/myagapay/media?view=teachings');
+  assert.equal(await teachingsTab.getAttribute('aria-selected'), 'true');
+  assert.equal(await streamsGrid.isVisible(), false);
+  await page.locator('#mediaFeatured').getByText('Older pinned video', { exact: true }).waitFor();
+  await page.goBack();
+  await page.getByRole('tab', { name: 'Streams', selected: true }).waitFor();
+  await firstStream.waitFor();
+  streamsAvailable = false;
+  await page.reload();
+  await page.getByText('St. Jonah’s broadcasts are temporarily unavailable.', { exact: true }).waitFor();
+  streamsAvailable = true;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await firstStream.waitFor();
+  await page.locator('.app-header-back').click();
+  await teachingsLink.click();
+  await page.getByRole('tab', { name: 'Teachings', selected: true }).waitFor();
+  await page.locator('#mediaFeatured').getByText('Older pinned video', { exact: true }).waitFor();
   blocked = true;
   readingsConnected = false;
   tone = 8;
-  await page.reload();
+  await page.locator('.app-header-back').click();
+  await page.waitForURL('**/myagapay/');
   await toneChip.waitFor({ state: 'visible' });
   assert.equal(await page.locator('#koinoniaAccessRequest').isVisible(), false);
   await audioToggle.click();
@@ -291,6 +358,7 @@ try {
   await approvalDialog.getByRole('button', { name: 'OK', exact: true }).click();
   assert.equal(page.url(), previousUrl);
   assert.equal(await page.locator('#parishLifeMinistries, #parishLifeVideos').count(), 0);
+  assert.equal(await videoLibrary.isVisible(), false);
   assert.ok(!limitedRequests.includes('/api/donor/external-feeds/parish_blog'));
   assert.ok(!limitedRequests.includes('/api/donor/custom-news-feeds'));
   await page

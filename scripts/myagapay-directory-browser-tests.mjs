@@ -211,14 +211,18 @@ try {
 
     directoryEnabled = false;
     await page.goto('https://agapay.test/myagapay/directory');
-    await availability.getByRole('heading', { name: 'Get to know your parish family' }).waitFor();
-    await availability.getByText('Your parish directory isn’t open yet.', { exact: false }).waitFor();
+    await availability.getByText('Directory browsing is unavailable.', { exact: true }).waitFor();
+    const directoryHero = page.locator('#directoryHero');
+    await directoryHero.getByRole('heading', { name: 'Parish Directory' }).waitFor();
     await page.waitForFunction(
-      () => document.querySelector('#directoryAvailability .parish-feature-hero-art svg use')?.getBBox().width > 0
+      () => document.querySelector('#directoryHero .parish-feature-hero-art svg use')?.getBBox().width > 0
     );
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-    const setup = availability.getByRole('button', { name: 'Set up family information' });
-    assert.ok((await setup.boundingBox()).height >= 44);
+    assert.equal(await directoryHero.getByRole('button').count(), 0);
+    const heroBounds = await directoryHero.boundingBox();
+    const tabsBounds = await page.getByRole('tablist', { name: 'Directory sections' }).boundingBox();
+    assert.ok(tabsBounds.y >= heroBounds.y + heroBounds.height);
+    const setup = page.getByRole('tab', { name: 'Family Information' });
     if (process.env.AGAPAY_DIRECTORY_PREVIEW) {
       await mkdir('output', { recursive: true });
       await page.screenshot({ path: `output/directory-inactive-${width}.png` });

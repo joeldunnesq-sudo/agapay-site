@@ -500,12 +500,41 @@ try {
       postRead = false,
       offlineMedia = false;
     const feedUrl = 'https://feed.test/show.xml';
+    const longPodcastTitle =
+      'On the road to Emmaus: finding prayer, hope, and hospitality in the ordinary parts of our lives';
+    const longRadioTitle =
+      'Orthodoxy Live: a conversation about the liturgical year, parish life, and the habit of daily prayer';
+    const longParishTitle =
+      'Parish homily: learning to give thanks in everyday life through patience, hospitality, and prayer';
+    async function assertTitleScrolls(title) {
+      const text = title.locator('span');
+      await text.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
+      const positions = await text.evaluate((element) => {
+        const [animation] = element.getAnimations();
+        if (!animation) return null;
+        const duration = animation.effect.getComputedTiming().duration;
+        const frame = element.parentElement.getBoundingClientRect();
+        animation.pause();
+        animation.currentTime = 2_000;
+        const start = element.getBoundingClientRect();
+        animation.currentTime = duration - 3_000;
+        const moving = element.getBoundingClientRect();
+        animation.currentTime = duration - 1_000;
+        const end = element.getBoundingClientRect();
+        animation.play();
+        return { left: frame.left, right: frame.right, start: start.left, moving: moving.left, end: end.right };
+      });
+      assert.ok(positions, 'an overflowing title animates');
+      assert.ok(Math.abs(positions.start - positions.left) <= 1, 'the beginning pauses in view');
+      assert.ok(positions.moving < positions.start, 'the title moves right to left');
+      assert.ok(Math.abs(positions.end - positions.right) <= 2, 'the last words pause in view');
+    }
     const radioMetadata = new Map([
       [
         'https://ancientfaith.streamguys1.com/talk.xspf',
         {
           contentType: 'application/xspf+xml',
-          body: '<playlist xmlns="http://xspf.org/ns/0/"><title/><trackList><track><title>Fixture live program</title></track></trackList></playlist>',
+          body: `<playlist xmlns="http://xspf.org/ns/0/"><title/><trackList><track><title>${longRadioTitle}</title></track></trackList></playlist>`,
         },
       ],
       [
@@ -610,7 +639,7 @@ try {
                 bodyHtml: '<p>Safe reflection</p>',
                 read: postRead,
               },
-              { id: 'homily', title: 'Parish homily', audioUrl: 'https://media.test/homily.mp3', read: true },
+              { id: 'homily', title: longParishTitle, audioUrl: 'https://media.test/homily.mp3', read: true },
             ],
             unreadCount: postRead ? 0 : 1,
           },
@@ -662,6 +691,7 @@ try {
             <item><guid>episode-four</guid><title>Fourth episode</title><pubDate>2026-10-13</pubDate><enclosure url="https://media.test/four.mp3" /></item>
             <item><guid>episode-five</guid><title>Fifth episode</title><pubDate>2026-10-12</pubDate><enclosure url="https://media.test/five.mp3" /></item>
             <item><guid>episode-six</guid><title>Sixth episode</title><pubDate>2026-10-11</pubDate><enclosure url="https://media.test/six.mp3" /></item>
+            <item><guid>episode-long</guid><title>${longPodcastTitle}</title><pubDate>2026-10-10</pubDate><enclosure url="https://media.test/long.mp3" /></item>
           </channel></rss>`,
         });
       if (url.pathname === '/api/listen/audio')
@@ -678,6 +708,21 @@ try {
     await teachingPage.goto(origin + resumeUrl);
     await teachingPage.waitForFunction(() => navigator.mediaSession.metadata?.title === '<Episode>');
     assert.equal(await teachingPage.locator('#koinoniaPodcastPlayer.is-expanded').count(), 0);
+    const miniTitle = teachingPage.locator('#koinoniaPodcastPlayerTitle');
+    const fullTitle = teachingPage.locator('#koinoniaPodcastFullTitle');
+    assert.equal(await miniTitle.locator('span').evaluate((span) => span.getAnimations().length), 0);
+    await teachingPage.goto(origin + resumeUrl.replace('episode=episode-one', 'episode=episode-long'));
+    await miniTitle.getByText(longPodcastTitle, { exact: true }).waitFor();
+    await assertTitleScrolls(miniTitle);
+    await teachingPage.locator('#koinoniaPodcastExpand').click();
+    await assertTitleScrolls(fullTitle);
+    await teachingPage.emulateMedia({ reducedMotion: 'reduce' });
+    await teachingPage.waitForFunction(
+      () => !document.querySelector('#koinoniaPodcastFullTitle span').getAnimations().length
+    );
+    assert.equal(await fullTitle.textContent(), longPodcastTitle);
+    assert.ok(await fullTitle.evaluate((title) => title.scrollWidth <= title.clientWidth + 1));
+    await teachingPage.emulateMedia({ reducedMotion: 'no-preference' });
     await teachingPage.goto(origin + '/myagapay/teaching.html');
     await teachingPage.locator('[data-teaching-id="reflection"] .feed-card-summary').click();
     await teachingPage.waitForFunction(() => document.querySelector('#teachingUnreadSummary')?.hidden);
@@ -782,11 +827,14 @@ try {
       'Second episode',
     ]);
     await teachingPage.locator('[data-audio-library-mode="radio"]').click();
+    await teachingPage.emulateMedia({ reducedMotion: 'no-preference' });
     assert.equal(await teachingPage.locator('.audio-library-radio-icon').isVisible(), true);
     assert.equal(await teachingPage.locator('.audio-radio-card').count(), 3);
     assert.equal(await teachingPage.getByRole('heading', { name: 'Orthodox Christian Network' }).count(), 0);
     await teachingPage.getByRole('button', { name: 'Ancient Faith Radio · Talk' }).click();
     await teachingPage.locator('#koinoniaPodcastPlayer.is-live').waitFor();
+    await miniTitle.getByText(longRadioTitle, { exact: true }).waitFor();
+    await assertTitleScrolls(miniTitle);
     assert.equal(await teachingPage.locator('#koinoniaPodcastAudio').evaluate((audio) => audio.playbackRate), 1);
     assert.equal(await teachingPage.locator('#koinoniaPodcastProgress').isVisible(), false);
     assert.equal(
@@ -797,7 +845,8 @@ try {
     assert.equal(await upNext.isVisible(), false);
     const radioPlayer = teachingPage.getByRole('dialog', { name: 'Live Radio' });
     const onAir = radioPlayer.locator('#koinoniaRadioNowPlaying');
-    await onAir.getByText('Fixture live program', { exact: true }).waitFor();
+    await onAir.getByText(longRadioTitle, { exact: true }).waitFor();
+    await assertTitleScrolls(onAir.locator('#koinoniaRadioProgramTitle'));
     for (const viewport of [
       { width: 393, height: 873 },
       { width: 320, height: 568 },
@@ -833,8 +882,10 @@ try {
     }
     await teachingPage.locator('[data-audio-library-mode="parish"]').click();
     await teachingPage.getByRole('button', { name: /Play Parish homily/ }).click();
-    await teachingPage.waitForFunction(() => navigator.mediaSession.metadata?.title === 'Parish homily');
+    await teachingPage.waitForFunction((title) => navigator.mediaSession.metadata?.title === title, longParishTitle);
+    await assertTitleScrolls(miniTitle);
     await teachingPage.locator('#koinoniaPodcastExpand').click();
+    await assertTitleScrolls(fullTitle);
     assert.equal(await upNext.isVisible(), false);
     assert.equal(await teachingPage.locator('#koinoniaRadioNowPlaying').isVisible(), false);
     await teachingPage.setViewportSize({ width: 1024, height: 844 });
