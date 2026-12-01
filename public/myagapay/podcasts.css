@@ -905,7 +905,11 @@
 
 .podcast-mini-live { grid-area: live; white-space: nowrap; }
 .koinonia-podcast-player.is-live .koinonia-podcast-player-controls { grid-template-columns: 44px; }
-.koinonia-podcast-player.is-live .koinonia-full-controls { grid-template-columns: 66px; margin-top: 16px; }
+.koinonia-podcast-player.is-live .koinonia-full-controls {
+  grid-template-columns: 66px;
+  margin-top: auto;
+  padding-top: 16px;
+}
 .koinonia-podcast-player.is-live .koinonia-full-tools { grid-template-columns: .8fr 1.6fr .8fr; }
 .koinonia-podcast-player.is-live :is(.koinonia-podcast-player-art, .koinonia-full-art) img { object-position: 91% center; }
 .koinonia-full-tools #koinoniaRadioStationLink {
@@ -1010,6 +1014,28 @@
   color: #dbbd79;
   font-size: 11px;
   letter-spacing: .07em;
+}
+
+.radio-now-playing {
+  max-width: 38ch;
+  margin: 14px auto 0;
+}
+.radio-now-playing span {
+  display: block;
+  color: #dbbd79;
+  font: 700 10px/1.25 'DM Sans', sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.radio-now-playing strong {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 5px;
+  color: #fff7e9;
+  font: 600 15px/1.35 'DM Sans', sans-serif;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .koinonia-full-timeline {
@@ -1525,6 +1551,7 @@
   }
   .koinonia-podcast-player.is-expanded.is-live .koinonia-podcast-full-player {
     grid-template-areas: 'header header' 'art copy' 'art transport' 'art tools';
+    grid-template-rows: auto auto max-content max-content;
   }
 
   .koinonia-podcast-full-player > header { grid-area: header; margin-bottom: 24px; padding-inline: 0; }
@@ -1540,6 +1567,9 @@
   .koinonia-full-timeline { grid-area: timeline; margin-top: 0; padding-inline: 0; }
   .koinonia-full-controls { grid-area: transport; padding-inline: 0; }
   .koinonia-full-tools { grid-area: tools; width: 100%; margin: 0; }
+  .koinonia-podcast-player.is-live .koinonia-full-copy { align-self: start; }
+  .radio-now-playing { margin-inline: 0; }
+  .koinonia-podcast-player.is-live .koinonia-full-controls { margin-top: 0; }
 }
 
 @media (max-height: 730px) and (max-width: 819px) {
@@ -1551,6 +1581,7 @@
   .podcast-up-next { margin-top: auto; }
   .koinonia-full-copy { margin-bottom: 19px; }
   .koinonia-full-timeline { margin-top: auto; }
+  .koinonia-podcast-player.is-live .koinonia-full-art { width: min(100%, 78vw, 320px, 38dvh); }
 }
 
 @media (max-width: 365px) {

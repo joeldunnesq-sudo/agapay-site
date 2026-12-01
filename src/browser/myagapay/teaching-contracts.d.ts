@@ -90,6 +90,7 @@ export interface TeachingPodcastState {
   saveTimer: number | null;
   switchingEpisode: boolean;
   playbackRequest: number;
+  radioNowPlaying: { timer: number; cycle: number };
   subscriptions: TeachingSubscription[];
   subscriptionsLoaded: boolean;
   subscriptionsPromise: Promise<TeachingSubscription[]> | null;
