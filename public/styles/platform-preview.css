@@ -68,6 +68,17 @@ p { margin: 0; line-height: 1.7; }
 .op-hero-sub { margin-top: 1.35rem; font-size: 1.14rem; color: var(--muted); max-width: 46ch; line-height: 1.75; }
 .op-hero-actions { display: flex; flex-wrap: wrap; gap: 0.85rem; margin-top: 2rem; }
 .op-hero-note { margin-top: 1.5rem; font-size: 0.86rem; color: var(--muted); max-width: 48ch; }
+.op-hero-audio-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 44px;
+  margin-top: .35rem;
+  color: var(--navy);
+  font-weight: 700;
+  text-underline-offset: .22em;
+}
+.op-hero-audio-link:hover { color: #76511b; }
 
 /* Signature: single phone frame, tabbed "rooms" */
 .op-phone-stage { position: relative; display: flex; flex-direction: column; align-items: center; }
@@ -219,6 +230,67 @@ p { margin: 0; line-height: 1.7; }
 .op-connector-facts span {
   font-size: 0.82rem; font-weight: 600; color: var(--navy); background: rgba(201,162,91,.16);
   padding: 0.4rem 0.75rem; border-radius: 999px;
+}
+
+/* ── Audio Library ────────────────────────────────────────────── */
+.op-audio-library {
+  scroll-margin-top: 6rem;
+  background: var(--navy);
+  color: var(--cream);
+}
+.op-audio-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.35rem 2rem;
+  margin-bottom: clamp(1.75rem, 4vw, 3.25rem);
+  padding: clamp(1.4rem, 4vw, 3rem);
+  border: 1px solid rgba(201,162,91,.34);
+  border-radius: 18px;
+  background:
+    linear-gradient(90deg, #0b2130 10%, #0b2130f0 37%, #0b21305c),
+    #0b2130 url("/myagapay/images/home-audio-semantron.webp") right 60% / cover;
+}
+.op-audio-intro .op-eyebrow { color: #ecd199; }
+.op-audio-intro .op-eyebrow::before { background: #ecd199; }
+.op-audio-intro h2 {
+  color: var(--paper);
+  font-size: clamp(2.7rem, 5.4vw, 4.6rem);
+  line-height: 1;
+}
+.op-audio-description { max-width: 44ch; margin-top: .75rem; color: #f1e9db; }
+.op-audio-intro .op-btn { flex: 0 0 auto; }
+.op-audio-screens {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 268px));
+  justify-content: space-evenly;
+  gap: clamp(1rem, 3vw, 2.5rem);
+}
+.op-audio-screens figure { margin: 0; }
+.op-audio-screens figcaption { margin-top: 1rem; }
+.op-audio-screens h3 { color: var(--paper); font-size: 1.6rem; }
+.op-audio-screens p { margin-top: .35rem; color: #d4d9dc; font-size: .9rem; line-height: 1.6; }
+.op-audio-library :is(.op-btn, .op-audio-screens):focus-visible {
+  outline: 2px solid #ecd199;
+  outline-offset: 4px;
+}
+@media (max-width: 700px) {
+  .op-audio-intro {
+    background-image: linear-gradient(90deg, #0b2130fa, #0b2130b5), url("/myagapay/images/home-audio-semantron.webp");
+  }
+  .op-audio-screens {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: min(73vw, 268px);
+    justify-content: start;
+    overflow-x: auto;
+    padding-bottom: .9rem;
+    scroll-snap-type: x mandatory;
+    scrollbar-color: #c9a25b #263945;
+    scrollbar-width: thin;
+  }
+  .op-audio-screens figure { scroll-snap-align: start; }
 }
 
 /* ── Ministry oversight ───────────────────────────────────────── */
