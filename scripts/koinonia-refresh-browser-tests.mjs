@@ -19,6 +19,7 @@ const browser = await chromium.launch();
 try {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   let blocked = false;
+  let communicationsEnabled = true;
   let readingsConnected = true;
   let tone = 'Tone 8';
   const limitedRequests = [];
@@ -28,14 +29,16 @@ try {
     if (url.pathname.startsWith('/api/')) {
       let payload = {};
       if (blocked) limitedRequests.push(url.pathname);
-      if (url.pathname === '/api/donor/dashboard') payload = { donor, parish };
+      if (url.pathname === '/api/donor/dashboard') payload = { donor, parish: { ...parish, communicationsEnabled } };
       if (url.pathname === '/api/donor/koinonia-access' && blocked)
         return route.fulfill({
           status: 403,
           json: { code: 'household_verification_required', error: 'Verify your household.' },
         });
-      if (url.pathname === '/api/donor/teaching' && blocked)
-        return route.fulfill({ status: 403, json: { code: 'household_verification_required' } });
+      if (url.pathname === '/api/donor/teaching') {
+        if (!communicationsEnabled) return route.fulfill({ json: { available: false, parish } });
+        if (blocked) return route.fulfill({ status: 403, json: { code: 'household_verification_required' } });
+      }
       if (url.pathname === '/api/listen/progress')
         payload = {
           items: Array.from({ length: 5 }, (_, index) => ({
@@ -217,6 +220,10 @@ try {
   assert.equal(await page.locator('[aria-labelledby="yourMinistriesHeading"]').isVisible(), false);
   await page.evaluate(() => renderMinistries({ groups: [{ id: 'choir', name: 'Parish Choir', role: 'participant' }] }));
   assert.equal(await page.locator('[aria-labelledby="yourMinistriesHeading"]').isVisible(), true);
+  const audioLibrary = page.locator('.parish-life-audio-feature');
+  const audioToggle = audioLibrary.locator('summary');
+  const audioLinks = audioLibrary.getByRole('navigation', { name: 'Audio Library sections' });
+  const parishAudio = audioLinks.getByRole('link', { name: 'Parish Audio' });
   await mkdir('output', { recursive: true });
   for (const width of [320, 390, 1024]) {
     await page.setViewportSize({ width, height: 844 });
@@ -229,6 +236,16 @@ try {
       false,
       `No overflow at ${width}`
     );
+    assert.deepEqual(await audioLinks.getByRole('link').allTextContents(), [
+      'Podcasts',
+      'Parish Audio',
+      'Orthodox Radio',
+    ]);
+    await audioToggle.press('Enter');
+    assert.equal(await audioLinks.isVisible(), false);
+    assert.equal(await homeContinue.isVisible(), true);
+    await audioToggle.click();
+    assert.equal(await parishAudio.isVisible(), true);
     await page.screenshot({ path: `output/koinonia-refresh-${width}.png`, fullPage: true });
   }
   blocked = true;
@@ -269,7 +286,9 @@ try {
     .filter({ hasText: /Daily readings.*temporarily unavailable/ })
     .waitFor();
   assert.equal(await readingButton.count(), 0);
-  const audioLinks = page.getByRole('navigation', { name: 'Audio Library sections' });
+  await parishAudio.click();
+  await page.locator('#parishAudioPane').getByText('Parish audio is currently unavailable for your account.').waitFor();
+  await page.goBack();
   assert.equal(
     await audioLinks.getByRole('link', { name: 'Orthodox Radio' }).getAttribute('href'),
     '/myagapay/teaching?mode=radio'
@@ -293,6 +312,14 @@ try {
   await page.goBack();
   await page.getByRole('link', { name: 'All News' }).click();
   await page.locator('#newsArticleList').getByText('Story 0').waitFor();
+  communicationsEnabled = false;
+  await page.goto('https://agapay.test/myagapay/parish-life');
+  await page.locator('#parishLifeListenItems').getByText('A public episode').waitFor();
+  await parishAudio.click();
+  await page
+    .locator('#parishAudioPane')
+    .getByText('Parish Audio becomes available when your parish enables it.')
+    .waitFor();
   assert.deepEqual(errors, []);
   console.log(
     'PASS - Parish Life readings, responsive shortcuts, member content and unverified access to podcasts and curated news'

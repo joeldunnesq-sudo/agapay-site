@@ -618,12 +618,16 @@ function podcastPublisherUrl(episode) {
     return '';
   }
 }
+function isPodcastEpisode(episode) {
+  return Boolean(episode && !episode.live && !episode.episodeKey.startsWith('parish-audio:'));
+}
 function renderKoinoniaNowPlaying(episode) {
   const show = episode.show || 'Orthodox Podcast';
   const artwork = episode.image || '/listen/images/app/icon-192.png';
   const live = Boolean(episode.live);
   const player = document.getElementById('koinoniaPodcastPlayer');
   player.classList.toggle('is-live', live);
+  document.getElementById('podcastUpNext').hidden = !isPodcastEpisode(episode);
   player.querySelectorAll('[data-episode-only]').forEach((control) => {
     control.hidden = live;
     if (control instanceof HTMLOptionElement) control.disabled = live;

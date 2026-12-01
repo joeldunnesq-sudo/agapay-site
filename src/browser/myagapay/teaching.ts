@@ -15,6 +15,7 @@ declare const saveKoinoniaPodcastQueue: TeachingPresentation['saveKoinoniaPodcas
 declare const renderTeaching: TeachingPresentation['renderTeaching'];
 declare const toggleKoinoniaPodcastPlayerExpanded: TeachingPresentation['toggleKoinoniaPodcastPlayerExpanded'];
 declare const updateKoinoniaPodcastPlayer: TeachingPresentation['updateKoinoniaPodcastPlayer'];
+declare const isPodcastEpisode: TeachingPresentation['isPodcastEpisode'];
 declare const renderKoinoniaNowPlaying: TeachingPresentation['renderKoinoniaNowPlaying'];
 declare const setKoinoniaPlaybackNotice: TeachingPresentation['setKoinoniaPlaybackNotice'];
 declare const previewKoinoniaPodcastSeek: TeachingPresentation['previewKoinoniaPodcastSeek'];
@@ -911,6 +912,7 @@ function bindKoinoniaPodcastPlayer() {
       if (sleep) sleep.value = '0';
       return;
     }
+    if (!isPodcastEpisode(koinoniaPodcastState.currentEpisode)) return;
     const next = koinoniaPodcastState.queue.shift();
     if (next && saveKoinoniaPodcastQueue()) await playKoinoniaPodcast(next);
   });
@@ -1054,7 +1056,7 @@ async function openTeachingPost(teachingId: string) {
   }
 }
 
-async function loadTeaching() {
+async function loadTeaching(requestedMode: string | null) {
   const status = document.getElementById('teachingStatus');
   try {
     const response = await fetch('/api/donor/teaching', { headers: teachingHeaders(), cache: 'no-store' });
@@ -1062,8 +1064,12 @@ async function loadTeaching() {
     const data = (await response.json().catch(() => ({}))) as TeachingApiPayload;
     if (response.status === 403 || data.code === 'home_parish_required' || data.available === false) {
       status!.hidden = false;
-      status!.textContent = data.error || 'Parish audio is currently unavailable for your account.';
-      if (!document.getElementById('parishAudioPane')?.hidden) setAudioLibraryMode('podcasts');
+      status!.textContent =
+        data.error ||
+        (data.available === false
+          ? 'Parish Audio becomes available when your parish enables it.'
+          : 'Parish audio is currently unavailable for your account.');
+      if (!requestedMode && !document.getElementById('parishAudioPane')?.hidden) setAudioLibraryMode('podcasts');
       return;
     }
     if (!response.ok) throw new Error(data.error || 'Unable to load parish teaching.');
@@ -1129,7 +1135,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setKoinoniaPodcastLibraryView('latest');
   setAudioLibraryMode(requestedMode || 'parish');
   if (requestedMode === 'podcasts') void openRequestedKoinoniaPodcastEpisode();
-  void loadTeaching();
+  void loadTeaching(requestedMode);
 });
 
 export type TeachingWindowApi = {

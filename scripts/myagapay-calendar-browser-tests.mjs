@@ -348,7 +348,7 @@ try {
   const audioLinks = page.getByRole('navigation', { name: 'Audio Library sections' });
   assert.equal(await audioLinks.getByRole('link', { name: 'Podcasts' }).isVisible(), true);
   assert.equal(await audioLinks.getByRole('link', { name: 'Orthodox Radio' }).isVisible(), true);
-  assert.equal(await audioLinks.getByRole('link', { name: 'Parish Audio' }).count(), 0);
+  assert.equal(await audioLinks.getByRole('link', { name: 'Parish Audio' }).isVisible(), true);
   assert.equal(await page.locator('#parishLifeTierSections #parishLifeVideos, #parishLifeMinistries').count(), 0);
   const availability = page.getByRole('dialog', { name: 'Parish Directory' });
   await directoryShortcut.click();

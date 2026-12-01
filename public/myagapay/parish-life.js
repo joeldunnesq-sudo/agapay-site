@@ -178,6 +178,8 @@ function parishLifeApprovedServiceEvents(payload = {}) {
     });
 }
 function parishLifeTierSectionsHtml(communicationsEnabled) {
+  const audioLibrary = document.querySelector('.parish-life-audio-feature');
+  const audioLibraryOpen = audioLibrary?.open ?? true;
   return `
     ${
       communicationsEnabled
@@ -190,14 +192,17 @@ function parishLifeTierSectionsHtml(communicationsEnabled) {
     }
     <section class="parish-life-media" aria-labelledby="parishLifeMediaHeading">
       <h2 id="parishLifeMediaHeading">Media</h2>
-      <section class="parish-life-audio-feature" aria-labelledby="listenHeading">
-        <h3 id="listenHeading">Audio Library</h3>
+      <details class="parish-life-audio-feature" aria-labelledby="listenHeading"${audioLibraryOpen ? ' open' : ''}>
+        <summary class="parish-life-audio-summary">
+          <h3 id="listenHeading">Audio Library</h3>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </summary>
         <nav class="parish-life-audio-links" aria-label="Audio Library sections">
           <a href="/myagapay/teaching?mode=podcasts"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="11" r="3"/><path d="M7 11a5 5 0 0 1 10 0M4 11a8 8 0 0 1 16 0M9 16h6l1 5H8z"/></svg>Podcasts</a>
-          ${communicationsEnabled ? '<a href="/myagapay/teaching?mode=parish"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-2 4H6L4 5Zm4 4v11m8-11v11M6 20h12M12 11v6m-2-4h4"/></svg>Parish Audio</a>' : ''}
+          <a href="/myagapay/teaching?mode=parish"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-2 4H6L4 5Zm4 4v11m8-11v11M6 20h12M12 11v6m-2-4h4"/></svg>Parish Audio</a>
           <a href="/myagapay/teaching?mode=radio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 8 13-5M14 12h3m-3 4h3"/><rect x="3" y="8" width="18" height="12" rx="3"/><circle cx="8.5" cy="14" r="2"/></svg>Orthodox Radio</a>
         </nav>
-      </section>
+      </details>
       <div class="parish-life-media-grid">
     <div class="parish-life-home-section parish-life-listen-section">
       <section class="parish-life-listen-resume" id="parishLifeContinueListeningSection" aria-labelledby="continueListeningHeading" hidden>
