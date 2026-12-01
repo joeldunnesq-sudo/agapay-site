@@ -15,7 +15,7 @@
   <script src="/myagapay-shell.js?v=db9acd7aef76040b"></script>
   <script src="/donor/bookstore-presentation.js?v=d76ce3754db2ef2b" defer></script>
   <script src="/donor/controllers/calendar.js?v=d4a02be96ed24b8b" defer></script>
-  <script src="/donor/controllers/history.js?v=676ae215f7c3dd47" defer></script>
+  <script src="/donor/controllers/history.js?v=da947c6f77d5dd8b" defer></script>
   <script src="/donor/controllers/sacraments.js?v=0fcb331d33fa2cd0" defer></script>
   <script src="/donor/app.js?v=5a4606376dda074a" defer></script>
   <link rel="stylesheet" href="/styles/numbers.css" />
@@ -26,9 +26,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="My AGAPAY" />
 <link rel="stylesheet" href="/myagapay/app-header.css?v=7fb89be7cb2a9890" />
+<link rel="stylesheet" href="/myagapay/giving/manage.css?v=1f4971c25055b851" />
 <script src="/myagapay/app-header.js?v=829efec6b52c0dc6" defer></script>
 </head>
-<body class="donor-mobile-page donor-offerings-page">
+<body class="donor-mobile-page donor-offerings-page manage-giving-page">
   <div class="app">
     <aside class="sidebar">
       <div class="sidebar-scroll">
@@ -39,49 +40,72 @@
       <div class="sidebar-footer"><a class="sidebar-link" href="/myagapay/giving/give"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M14.5 9h-3.75a1.5 1.5 0 0 0 0 3h2.5a1.5 1.5 0 0 1 0 3H9.5"/></svg> Make another gift</a></div>
     </aside>
     <main class="content donor-mobile-content">
-      <div class="topbar"><div class="topbar-title">History</div><div class="topbar-actions"><button class="btn btn-ghost btn-sm" type="button" onclick="setHistoryProductFilter('all')">All products</button><button class="btn btn-ghost btn-sm" type="button" onclick="setHistoryProductFilter('give')">Give</button><button class="btn btn-ghost btn-sm" type="button" onclick="setHistoryProductFilter('bookstore')">Bookstore</button></div></div>
+      <div class="topbar"><div class="topbar-title">Manage giving</div></div>
       <div class="page">
         <div class="notice" id="donorStatus" style="display:none;margin-bottom:1rem;"></div>
         <section class="history-story-hero">
           <div class="history-story-copy">
-            <div class="eyebrow">Your giving story</div>
+            <div class="eyebrow">Giving</div>
             <h1>Manage giving</h1>
-            <p>Manage your recurring gifts and find your giving history, receipts, and annual statements.</p>
-            <div class="history-story-latest">Latest activity · <strong id="historyLatestActivity">None</strong></div>
+            <p>Manage your recurring gifts and find your receipts and annual statements.</p>
           </div>
           <div class="history-story-total">
             <span>Giving this year</span>
             <strong id="offeringsYtd">$0</strong>
-            <small>Completed parish gifts and offerings</small>
+            <small>Completed gifts</small>
           </div>
-          <div id="myHistoryTrend" class="history-story-chart" aria-label="Your monthly giving trend"></div>
         </section>
-        <section class="history-story-kpis section-gap" aria-label="Giving summary">
-          <article><span>Completed gifts</span><strong id="historyGiftCount">0</strong><small>Recorded for your household</small></article>
-          <article><span>Monthly average</span><strong id="historyMonthlyAverage">$0</strong><small>Across active giving months</small></article>
-          <article><span>Fees covered</span><strong id="historyFeesCovered">0</strong><small>Gifts where you covered fees</small></article>
-          <article><span>Products used</span><strong id="historyProductsCount">0</strong><small>AGAPAY areas with activity</small></article>
-        </section>
-        <section class="history-story-insights section-gap">
-          <article class="history-story-panel">
-            <header><div><span>Your impact</span><h2>Where you gave</h2></div><small>This year</small></header>
-            <div id="myHistoryFunds" class="history-story-funds"><p class="form-help">Loading giving destinations…</p></div>
-          </article>
-          <article class="history-story-panel history-story-next">
-            <header><div><span>At a glance</span><h2>Your giving rhythm</h2></div></header>
-            <div id="myHistoryRhythm"><p class="form-help">Loading your giving pattern…</p></div>
-          </article>
-        </section>
-        <section class="card section-gap" id="recurring-gifts" aria-labelledby="historyRecurringHomeTitle">
-          <div class="card-header"><h2 id="historyRecurringHomeTitle">Recurring gifts</h2><span id="recurringManageStatus" class="status-pill">Loading</span></div>
+        <nav class="manage-giving-nav" aria-label="On this page">
+          <a href="#recurring-gifts">Recurring gifts</a>
+          <a href="#giving-activity">Activity</a>
+          <a href="#giving-statements">Statements</a>
+          <a href="#giving-receipts">Receipts</a>
+        </nav>
+        <section class="card manage-giving-card manage-giving-trend" aria-labelledby="givingTrendTitle">
+          <header class="card-header">
+            <h2 id="givingTrendTitle">Giving over time</h2>
+            <span class="manage-giving-period">Last 6 months</span>
+          </header>
           <div class="card-body">
-            <div class="recurring-management-list" id="recurringManagementList"><p>Loading your recurring gifts…</p></div>
-            <a class="btn btn-gold btn-sm" href="/myagapay/giving/give?quick=1&amp;giftType=stewardship&amp;frequency=monthly">Start a recurring gift</a>
+            <div id="myHistoryTrend" class="history-story-chart manage-giving-chart" aria-label="Completed giving by month">
+              <p class="form-help">Loading monthly totals…</p>
+            </div>
           </div>
         </section>
-        <section class="card section-gap history-overview-card">
+                <section class="card manage-giving-card" id="recurring-gifts" aria-labelledby="historyRecurringHomeTitle">
+          <header class="card-header">
+            <div><h2 id="historyRecurringHomeTitle">Recurring gifts</h2><span id="recurringManageStatus" class="status-pill">Loading</span></div>
+            <a class="btn btn-gold btn-sm" href="/myagapay/giving/give?quick=1&amp;giftType=stewardship&amp;frequency=monthly">Start a recurring gift</a>
+          </header>
+          <div class="card-body">
+            <div class="recurring-management-list" id="recurringManagementList"><p class="form-help">Loading your recurring gifts…</p></div>
+          </div>
+        </section>
+<details class="manage-giving-summary manage-giving-card card">
+          <summary>Giving overview</summary>
+          <div class="card-body">
+            <div class="manage-giving-latest">Latest activity · <strong id="historyLatestActivity">None</strong></div>
+            <section class="history-story-kpis section-gap" aria-label="Giving summary">
+              <article><span>Completed gifts</span><strong id="historyGiftCount">0</strong><small>Recorded for your household</small></article>
+              <article><span>Monthly average</span><strong id="historyMonthlyAverage">$0</strong><small>Across active giving months</small></article>
+              <article><span>Fees covered</span><strong id="historyFeesCovered">0</strong><small>Gifts where you covered fees</small></article>
+              <article><span>Products used</span><strong id="historyProductsCount">0</strong><small>AGAPAY areas with activity</small></article>
+            </section>
+            <section class="history-story-insights section-gap">
+              <article class="history-story-panel">
+                <header><div><span>Your impact</span><h2>Where you gave</h2></div><small>This year</small></header>
+                <div id="myHistoryFunds" class="history-story-funds"><p class="form-help">Loading giving destinations…</p></div>
+              </article>
+              <article class="history-story-panel history-story-next">
+                <header><div><span>At a glance</span><h2>Your giving rhythm</h2></div></header>
+                <div id="myHistoryRhythm"><p class="form-help">Loading your giving pattern…</p></div>
+              </article>
+            </section>
+          </div>
+        </details>
+        <section class="card manage-giving-card history-overview-card" id="giving-activity" aria-labelledby="givingActivityTitle">
           <div class="card-header history-timeline-header">
-            <div class="card-title"><span class="card-icon"><svg viewBox="0 0 24 24"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/><path d="M8 3v4"/><path d="M16 10v4"/><path d="M12 17v4"/></svg></span> Activity Timeline</div>
+            <h2 id="givingActivityTitle">Activity Timeline</h2>
             <div class="history-timeline-meta"><span class="status-pill" id="historyTimelineCount">0 activities</span><span class="status-pill" id="offeringsStatus">Sign in</span></div>
           </div>
           <div class="card-body">
@@ -100,12 +124,12 @@
             </div>
           </div>
         </section>
-        <section class="card section-gap history-statements-card">
-          <div class="card-header"><div class="card-title"><span class="card-icon"><svg viewBox="0 0 24 24"><path d="M6 2h9l4 4v16H6z"/><path d="M14 2v5h5"/><path d="M9 12h7"/><path d="M9 16h7"/></svg></span> Annual Giving Statements</div><span class="status-pill">Tax records</span></div>
+        <section class="card manage-giving-card history-statements-card" id="giving-statements" aria-labelledby="givingStatementsTitle">
+          <header class="card-header"><h2 id="givingStatementsTitle">Annual giving statements</h2></header>
           <div class="card-body" id="givingStatementsList"><p class="form-help">Loading annual statements…</p></div>
         </section>
-        <section class="card section-gap">
-          <div class="card-header"><div class="card-title"><span class="card-icon"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/></svg></span> Giving Receipts</div><span class="status-pill" id="offeringsReceiptCount">0 receipts</span></div>
+        <section class="card manage-giving-card" id="giving-receipts" aria-labelledby="givingReceiptsTitle">
+          <header class="card-header"><h2 id="givingReceiptsTitle">Giving receipts</h2><span class="status-pill" id="offeringsReceiptCount">0 receipts</span></header>
           <div class="card-body">
             <div class="form-grid" style="margin-bottom: 1rem;">
               <div class="form-group"><label class="form-label" for="search">Search</label><input class="form-input" id="search" placeholder="Fund, parish, amount..." oninput="searchOfferings()" /></div>

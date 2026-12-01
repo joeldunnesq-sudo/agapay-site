@@ -177,12 +177,14 @@ function renderDonorGivingStory(offerings = []) {
   const maxMonth = Math.max(1, ...months.map((month) => month.cents));
   const trend = document.getElementById('myHistoryTrend');
   if (trend) {
+    const showTotals = trend.classList.contains('manage-giving-chart');
     trend.innerHTML = `<div class="history-story-bars">${months
       .map(
         (month) => `
-      <div title="${escapeHtml(month.label)} · ${money(month.cents)}">
-        <span><i style="height:${Math.max(month.cents ? 10 : 2, Math.round((month.cents / maxMonth) * 100))}%"></i></span>
+      <div title="${escapeHtml(month.label)} · ${money(month.cents, true)}">
+        <span><i style="height:${showTotals ? Math.max(0, (month.cents / maxMonth) * 78) : Math.max(month.cents ? 10 : 2, Math.round((month.cents / maxMonth) * 100))}%"></i></span>
         <small>${escapeHtml(month.label)}</small>
+        ${showTotals ? `<strong class="manage-giving-month-total">${money(month.cents, true)}</strong>` : ''}
       </div>`
       )
       .join('')}</div>`;

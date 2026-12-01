@@ -358,7 +358,7 @@ async function handleStewardshipGivingRecurring(request, env, parishId) {
   const year = parseInt(url.searchParams.get('year') || /* @__PURE__ */ new Date().getFullYear(), 10);
   const ninetyDaysAgo = new Date(Date.now() - 90 * 864e5).toISOString();
   const fortyFiveDaysAgo = new Date(Date.now() - 45 * 864e5).toISOString();
-  const [totalRow, recurringPaidRows, failedRow, canceledRow] = await Promise.all([
+  const [totalRow, recurringPaidRows, failedRow, canceledRow, changes] = await Promise.all([
     readStewardshipGivingMix(env, parishId, year),
     // Most recent successful charge per active recurring subscription —
     // used both to count active recurring donors and to build a
@@ -398,6 +398,13 @@ async function handleStewardshipGivingRecurring(request, env, parishId) {
     )
       .bind(parishId, ninetyDaysAgo)
       .first(),
+    env.AGAPAY_DB.prepare(
+      `SELECT donor_name, summary, effective_at, created_at
+       FROM recurring_gift_changes WHERE parish_id = ? AND created_at >= ?
+       ORDER BY created_at DESC, id DESC LIMIT 20`
+    )
+      .bind(parishId, ninetyDaysAgo)
+      .all(),
   ]);
   const monthlyEquivFor = (amountCents, frequency) => {
     const f = String(frequency || '').toLowerCase();
@@ -423,6 +430,7 @@ async function handleStewardshipGivingRecurring(request, env, parishId) {
     avg_recurring_gift_cents: avgRecurringGiftCents,
     failed_payments_90d: failedRow?.n || 0,
     canceled_gifts_90d: canceledRow?.n || 0,
+    recent_changes: changes.results || [],
     pct_of_total_giving_recurring: pctRecurringOfTotal,
     expiring_cards: null,
     // not tracked — see function comment

@@ -72,7 +72,7 @@ export const parishStaticAssetVersions = Object.freeze({
   '/parish/features/stewardship/financials-editor.js': '2c8491be913cca6c',
   '/parish/features/stewardship/financials.js': '1d2b40fd0db377c8',
   '/parish/features/stewardship/meetings.js': 'f38e5104308532f0',
-  '/parish/features/stewardship/metrics.js': 'd01d4bc1834fa3dd',
+  '/parish/features/stewardship/metrics.js': '6ba5eab144ae549f',
   '/parish/features/stewardship/nudges.js': '9ec3fd68bbca5eef',
   '/parish/features/stewardship/outside-giving.js': 'f9d15a8c5fd5c59e',
   '/parish/features/stewardship/reports.js': '4b361c1bf0175d0f',

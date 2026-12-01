@@ -594,29 +594,69 @@ function renderDonorConcentration(d: StewardshipInsight) {
 }
 
 // ── Recurring Giving Health Panel ───────────────────────────────────────
-async function loadRecurringGivingPanel(year?: number) {
+let recurringGivingRefresh: ReturnType<typeof setTimeout> | undefined;
+
+async function loadRecurringGivingPanel(year?: number, refreshing = false) {
+  clearTimeout(recurringGivingRefresh);
   const pane = document.getElementById('stewardshipRecurringPane') as HTMLElement;
   if (!pane || !currentParish) return;
+  const parishId = currentParish.parishId;
+  const y = year || givingMetricsState.year;
   if (!pane.querySelector<HTMLElement>('.sw-recurring-kpi-grid'))
     pane.innerHTML = '<p class="sw-tool-loading">Loading…</p>';
   try {
-    const y = year || givingMetricsState.year;
-    const res = await fetch(stewardshipApi('/giving/recurring?year=' + y), { headers: authHeaders() });
+    const res = await fetch(stewardshipApi('/giving/recurring?year=' + y), {
+      headers: authHeaders(),
+      cache: 'no-store',
+    });
     const data = (await res.json()) as StewardshipMetricsResponse;
+    if (!pane.isConnected || currentParish?.parishId !== parishId) return;
     if (!res.ok) throw new Error(data.error || 'Recurring giving data unavailable.');
     if (data.error && data.error.includes('not activated')) {
       pane.innerHTML = renderGivingMetricsUpgrade();
       return;
     }
-    pane.innerHTML = renderRecurringGiving(data);
+    const markup = renderRecurringGiving(data);
+    if (pane.innerHTML !== markup) pane.innerHTML = markup;
   } catch {
-    pane.innerHTML = '<p class="muted">Recurring giving data unavailable.</p>';
+    if (!refreshing) {
+      pane.innerHTML = '<p class="muted">Recurring giving data unavailable.</p>';
+      return;
+    }
   }
+  const refresh = () => {
+    if (!pane.isConnected || currentParish?.parishId !== parishId) return;
+    if (document.hidden || !pane.getClientRects().length) {
+      recurringGivingRefresh = setTimeout(refresh, 10000);
+      return;
+    }
+    void loadRecurringGivingPanel(y, true);
+  };
+  recurringGivingRefresh = setTimeout(refresh, 10000);
 }
 
 function renderRecurringGiving(d: StewardshipInsight) {
   const pct = swPercent(d.pct_of_total_giving_recurring);
+  const dateLabel = (value: string) => escapeHtml(new Date(value).toLocaleDateString());
+  const changes = d.recent_changes || [];
   return (
+    (changes.length
+      ? '<section><h3>Recent recurring gift changes</h3><ul>' +
+        changes
+          .map(
+            (change) =>
+              '<li><strong>' +
+              escapeHtml(change.donor_name) +
+              '</strong> · ' +
+              escapeHtml(change.summary) +
+              ' <small>· Recorded ' +
+              dateLabel(change.created_at) +
+              (change.effective_at ? ' · Effective ' + dateLabel(change.effective_at) : '') +
+              '</small></li>'
+          )
+          .join('') +
+        '</ul></section>'
+      : '') +
     swMetric(
       pct === null ? '—' : pct + '%',
       'of giving is recurring',

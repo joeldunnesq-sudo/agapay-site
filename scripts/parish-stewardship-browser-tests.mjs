@@ -464,6 +464,11 @@ try {
       assert.ok(
         (await page.locator('#stewardshipRecurringPane [role="img"]').getAttribute('aria-label')).includes('62%')
       );
+      await page
+        .locator('#stewardshipRecurringPane')
+        .getByRole('heading', { name: 'Recent recurring gift changes' })
+        .waitFor();
+      await page.locator('#stewardshipRecurringPane').getByText('Cancellation scheduled', { exact: false }).waitFor();
       await page.locator('.sw-health-details summary').click();
       assert.equal(await page.locator('.sw-health-chips').isVisible(), true);
       await page.locator('.sw-health-details summary').click();
@@ -548,6 +553,14 @@ try {
           pct_of_total_giving_recurring: 62,
           failed_payments_90d: 2,
           canceled_gifts_90d: 1,
+          recent_changes: [
+            {
+              donor_name: 'Test Donor',
+              summary: 'Cancellation scheduled',
+              effective_at: `${year}-12-29T12:00:00Z`,
+              created_at: `${year}-12-01T12:00:00Z`,
+            },
+          ],
         },
       },
     }

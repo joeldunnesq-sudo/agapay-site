@@ -93,6 +93,7 @@ interface StewardshipAttendanceData {
   range?: { startWeekOf?: string; endWeekOf?: string };
 }
 interface StewardshipInsight {
+  recent_changes?: { donor_name: string; summary: string; effective_at: string; created_at: string }[];
   error?: string;
   detail?: string;
   tiers?: { count: number; label: string }[];

@@ -83,6 +83,7 @@ async function fixture(environment = 'production') {
   db.sqlite.exec(readFileSync('migrations/0134_stripe_event_recovery.sql', 'utf8'));
   db.sqlite.exec(readFileSync('migrations/0140_giving_checkout_attempts.sql', 'utf8'));
   db.sqlite.exec(readFileSync('migrations/0141_giving_payout_gifts.sql', 'utf8'));
+  db.sqlite.exec(readFileSync('migrations/0142_recurring_gift_changes.sql', 'utf8'));
   db.sqlite.exec(readFileSync('migrations/0010_settlement_profiles.sql', 'utf8').split(/\r?\nALTER TABLE/)[0]);
   const ledger = database();
   for (const file of readdirSync('accounting-migrations')
@@ -953,6 +954,14 @@ try {
   assert.equal(stripeWrites.at(-1).get('default_payment_method'), 'pm_new');
   assert.equal((await act('cancel', { confirmCancel: true })).status, 200);
   assert.equal(stripeWrites.at(-1).get('cancel_at_period_end'), 'true');
+  assert.equal((await act('cancel', { confirmCancel: true })).status, 200);
+  const flags = env.AGAPAY_DB.sqlite
+    .prepare('SELECT action FROM recurring_gift_changes WHERE parish_id = ? ORDER BY rowid')
+    .all('parish-a');
+  assert.deepEqual(
+    flags.map(({ action }) => action),
+    ['edit', 'payment', 'cancel']
+  );
   console.log('PASS - donor recurring changes begin at renewal and management links use the verified subscription');
 } finally {
   globalThis.fetch = originalFetch;
