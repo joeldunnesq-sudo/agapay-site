@@ -261,13 +261,19 @@ button.koinonia-shortcut { width: 100%; border: 0; background: transparent; colo
 .parish-life-audio-summary:focus-visible { outline: 2px solid #f4d994; outline-offset: -4px; }
 :is(.parish-life-audio-links, .parish-life-video-links) {
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
-  padding: 0 clamp(16px, 3vw, 32px) clamp(16px, 3vw, 32px);
+  width: 100%;
+  max-width: 22rem;
+  margin-inline: auto;
+}
+.parish-life-audio-links {
+  width: calc(100% - 2 * clamp(16px, 3vw, 32px));
+  padding-bottom: clamp(16px, 3vw, 32px);
 }
 :is(.parish-life-audio-links, .parish-life-video-links) a {
   display: inline-flex;
+  flex-grow: 1;
   align-items: center;
   justify-content: center;
   gap: 5px;
@@ -280,6 +286,7 @@ button.koinonia-shortcut { width: 100%; border: 0; background: transparent; colo
   font: 700 clamp(10px, 2.8vw, 13px)/1.15 'DM Sans', system-ui, sans-serif;
   text-decoration: none;
 }
+.parish-life-video-links a { flex-basis: 0; }
 :is(.parish-life-audio-links, .parish-life-video-links) a:hover { color: #132b3b; background: #f0d596; }
 :is(.parish-life-audio-links, .parish-life-video-links) a:focus-visible { outline: 2px solid #f4d994; outline-offset: 2px; }
 :is(.parish-life-audio-links, .parish-life-video-links) svg {
