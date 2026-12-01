@@ -51,7 +51,7 @@ export function shellProducts(parishLife: { label: string; short: string }) {
     {
       id: 'history',
       href: '/myagapay/giving/history',
-      label: 'History',
+      label: 'Manage giving',
       short: 'Giving history',
       icon: icons.history,
       desktopHidden: true,

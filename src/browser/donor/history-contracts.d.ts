@@ -23,6 +23,7 @@ interface DonorOffering extends DonorDatedItem {
   parishId?: string;
   frequency?: string;
   stripeCustomerId?: string;
+  stripeSubscriptionId?: string;
 }
 interface DonorHistoryActivity {
   product: string;
