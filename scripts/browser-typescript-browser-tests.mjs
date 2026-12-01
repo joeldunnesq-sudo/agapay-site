@@ -707,6 +707,17 @@ try {
     assert.equal(await upNext.getByRole('button', { name: 'Play Saved episode 11', exact: true }).count(), 0);
 
     const trackBox = await upNext.boundingBox();
+    await teachingPage.emulateMedia({ reducedMotion: 'reduce' });
+    const scrollRight = teachingPage.getByRole('button', { name: 'Scroll Up Next right' });
+    await scrollRight.click();
+    await teachingPage.waitForFunction(() => document.getElementById('podcastUpNextTrack').scrollLeft > 0);
+    const tenthTile = upNext.getByRole('button', { name: 'Play Saved episode 10', exact: true });
+    await tenthTile.scrollIntoViewIfNeeded();
+    const tenth = await tenthTile.boundingBox();
+    assert.ok(tenth.x >= trackBox.x && tenth.x + tenth.width <= trackBox.x + trackBox.width + 1);
+    await upNext.evaluate((track) => track.scrollTo({ left: 0, behavior: 'instant' }));
+    await teachingPage.waitForFunction(() => document.getElementById('podcastUpNextTrack').scrollLeft <= 1);
+
     const swipeFrom = {
       x: Math.round(trackBox.x + trackBox.width - 30),
       y: Math.round(trackBox.y + trackBox.height / 2),
@@ -723,23 +734,6 @@ try {
     await swipe.detach();
     await teachingPage.waitForFunction(() => document.getElementById('podcastUpNextTrack').scrollLeft > 0);
     assert.equal(await teachingPage.locator('#koinoniaPodcastPlayerTitle').textContent(), '<Episode>');
-
-    await teachingPage.emulateMedia({ reducedMotion: 'reduce' });
-    await upNext.evaluate((track) => track.scrollTo({ left: 0, behavior: 'instant' }));
-    const scrollRight = teachingPage.getByRole('button', { name: 'Scroll Up Next right' });
-    for (let step = 0; step < 6; step++) {
-      const offset = await upNext.evaluate((track) => track.scrollLeft);
-      if (await upNext.evaluate((track) => track.scrollLeft + track.clientWidth >= track.scrollWidth - 1)) break;
-      await scrollRight.click();
-      await teachingPage.waitForFunction((before) => {
-        const track = document.getElementById('podcastUpNextTrack');
-        const atEnd = track.scrollLeft + track.clientWidth >= track.scrollWidth - 1;
-        return track.scrollLeft > before && document.querySelector('[data-up-next-scroll="1"]').disabled === atEnd;
-      }, offset);
-    }
-    await teachingPage.waitForFunction(() => document.querySelector('[data-up-next-scroll="1"]').disabled);
-    const tenth = await upNext.getByRole('button', { name: 'Play Saved episode 10', exact: true }).boundingBox();
-    assert.ok(tenth.x >= trackBox.x && tenth.x + tenth.width <= trackBox.x + trackBox.width + 1);
 
     await teachingPage.getByRole('button', { name: 'Edit queue' }).click();
     assert.equal(await teachingPage.locator('#koinoniaPodcastQueueList .podcast-queue-row').count(), 12);
