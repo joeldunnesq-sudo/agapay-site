@@ -28,8 +28,8 @@ for (const id of ["pricing", "security", "platform", "giving-app", "koinonia", "
   assert.match(overview, new RegExp(`href=["']#${id}["']`), `the in-page navigation must link to #${id}`);
 }
 
-assert.match(overview, /<title>Custom-Built Orthodox Church Management Software \| AGAPAY<\/title>/, "the page title must target the custom-built Orthodox CMS intent");
-assert.match(overview, /name="description" content="Custom-built Orthodox church management software[^\"]+Orthodox tithing app[^\"]+Plans start at \$9 per month\./, "the search description must connect tithing and parish management with actual pricing");
+assert.match(overview, /<title>Tithing App for Orthodox Parishes \| AGAPAY<\/title>/, "the page title must lead with tithing app search intent");
+assert.match(overview, /name="description" content="Use the AGAPAY tithing app to find your Orthodox parish, make one-time or recurring gifts, and track your giving in My AGAPAY\./, "the search description must explain how households can use the tithing app");
 assert.match(overview, /rel="canonical" href="https:\/\/agapay\.app\/give"/, "the consolidated page must be canonical");
 assert.match(overview, /hreflang="x-default"/, "the canonical page must provide a default language target");
 assert.match(overview, /fetchpriority="high"/, "the hero image must be prioritized for rendering");
