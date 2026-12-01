@@ -52,15 +52,15 @@ a { color: inherit; }
   opacity: .09; transform: translateY(-50%);
 }
 .give-hero-grid { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(340px, .88fr); gap: clamp(2rem, 6vw, 5.5rem); align-items: center; padding: 4.5rem 0; }
-.give-hero .give-eyebrow { color: #f0c96e; }
 .give-hero h1 { max-width: 760px; margin: 0; font: 500 clamp(3.25rem, 7vw, 6.4rem)/.89 var(--give-serif); letter-spacing: -.035em; text-wrap: balance; }
 .give-hero h1 em { display: block; color: var(--give-gold); font: italic 500 clamp(2.45rem,5.2vw,4.5rem)/.98 var(--give-serif); letter-spacing: -.025em; }
 .give-hero-lead { max-width: 720px; margin: 1.55rem 0 0; color: rgba(247,241,229,.8); font-size: clamp(1.02rem, 1.55vw, 1.2rem); line-height: 1.7; }
 .give-hero-actions, .give-council-actions, .give-final-actions { display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; }
 .give-hero-actions { margin-top: 1.8rem; }
+.give-hero-parish-links { display: flex; flex-wrap: wrap; gap: .35rem .9rem; align-items: baseline; margin-top: .95rem; color: rgba(247,241,229,.8); font-size: .82rem; line-height: 1.65; }
 .give-button { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; padding: 0 1.25rem; border: 1px solid transparent; border-radius: 9px; font-size: .9rem; font-weight: 800; text-decoration: none; transition: transform .18s ease, box-shadow .18s ease, background .18s ease; }
 .give-button:hover { transform: translateY(-2px); }
-.give-button:focus-visible, .give-section-links a:focus-visible, summary:focus-visible { outline: 3px solid rgba(214,175,91,.5); outline-offset: 3px; }
+.give-button:focus-visible, .give-text-link:focus-visible, .give-section-links a:focus-visible, summary:focus-visible { outline: 3px solid rgba(214,175,91,.5); outline-offset: 3px; }
 .give-button-gold { color: var(--give-navy); background: linear-gradient(135deg, #e7c570, #c58d2b); box-shadow: 0 12px 28px rgba(197,141,43,.22); }
 .give-button-light { color: var(--give-cream); border-color: rgba(246,241,232,.35); background: rgba(255,255,255,.05); }
 .give-button-outline { color: var(--give-ink); border-color: rgba(17,37,54,.25); background: transparent; }
@@ -359,7 +359,7 @@ a { color: inherit; }
   .give-hero-grid { grid-template-columns: 1fr; padding-top: 4rem; }
   .give-hero-copy { text-align: center; }
   .give-hero-lead, .give-hero-proof { margin-left: auto; margin-right: auto; }
-  .give-hero-actions { justify-content: center; }
+  .give-hero-actions, .give-hero-parish-links { justify-content: center; }
   .give-section-head-split, .give-koinonia-grid, .give-council-grid, .give-faq-grid { grid-template-columns: 1fr; }
   .give-plan-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .give-parish-plan { grid-column: 1/-1; }
