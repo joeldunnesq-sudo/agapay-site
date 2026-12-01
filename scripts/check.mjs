@@ -831,8 +831,8 @@ assert.ok(
 );
 const platformHome = await readFile("public/index.html", "utf8");
 assert.ok(platformHome.includes('rel="canonical" href="https://agapay.app/"') && platformHome.includes('property="og:url" content="https://agapay.app/"'), "platform homepage should publish the site root as its canonical and social URL");
-assert.ok(platformHome.includes("One platform for all of") && platformHome.includes("Orthodox parish life.") && platformHome.includes("One parish. One connected system."), "homepage should lead with the complete AGAPAY Orthodox parish platform and explain its shared system");
-assert.ok(platformHome.includes("Orthodox Tithing App") && platformHome.includes("custom-built Orthodox church management software platform"), "homepage SEO should position AGAPAY as the Orthodox tithing app and custom-built parish platform");
+assert.ok(platformHome.includes("Church management software <em>for Orthodox parishes.</em>") && platformHome.includes("One parish. One connected system."), "homepage should lead with church management software for Orthodox parishes and explain its shared system");
+assert.ok(platformHome.includes("<title>Church Management Software for Orthodox Parishes | AGAPAY</title>"), "homepage SEO should lead with church management software for Orthodox parishes");
 assert.ok(platformHome.includes("preview/home.jpg?v=") && platformHome.includes("data-src=\"/images/app/screenshots/preview/bookstore.jpg?v=") && platformHome.includes('width="720" height="1560"'), "homepage should use right-sized screenshots and defer inactive app rooms");
 assert.ok(platformHome.includes("Parish Life") && platformHome.includes("Sacraments") && platformHome.includes("Accounting"), "platform homepage should surface community, pastoral, and financial operations");
 assert.ok(platformHome.includes('src="' + appAssetUrl('/site-chrome.js') + '"'), "platform homepage should render the canonical navigation that routes giving-focused visitors to /give");
