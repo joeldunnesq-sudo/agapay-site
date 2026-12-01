@@ -132,8 +132,18 @@ try {
     { donor }
   );
   await page.goto('https://agapay.test/myagapay/parish-life');
+  const audioLibrary = page.locator('.parish-life-audio-feature');
+  const audioToggle = audioLibrary.getByRole('button', { name: 'Audio Library' });
+  const audioLinks = audioLibrary.getByRole('navigation', { name: 'Audio Library sections' });
+  const parishAudio = audioLinks.getByRole('link', { name: 'Parish Audio' });
+  const audioPreview = page.locator('#parishLifeAudioPreview');
   const homeContinue = page.locator('#parishLifeContinueListeningSection');
   const homeCards = homeContinue.locator('.parish-life-continue-card:visible');
+  await audioToggle.waitFor();
+  assert.equal(await audioToggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(await audioPreview.isVisible(), false);
+  assert.equal(await parishAudio.isVisible(), true);
+  await audioToggle.click();
   await homeCards.first().waitFor();
   assert.equal(await homeCards.count(), 1);
   assert.match(await homeCards.first().getAttribute('href'), /&episode=saved-1&player=full$/);
@@ -220,10 +230,6 @@ try {
   assert.equal(await page.locator('[aria-labelledby="yourMinistriesHeading"]').isVisible(), false);
   await page.evaluate(() => renderMinistries({ groups: [{ id: 'choir', name: 'Parish Choir', role: 'participant' }] }));
   assert.equal(await page.locator('[aria-labelledby="yourMinistriesHeading"]').isVisible(), true);
-  const audioLibrary = page.locator('.parish-life-audio-feature');
-  const audioToggle = audioLibrary.locator('summary');
-  const audioLinks = audioLibrary.getByRole('navigation', { name: 'Audio Library sections' });
-  const parishAudio = audioLinks.getByRole('link', { name: 'Parish Audio' });
   await mkdir('output', { recursive: true });
   for (const width of [320, 390, 1024]) {
     await page.setViewportSize({ width, height: 844 });
@@ -242,10 +248,15 @@ try {
       'Orthodox Radio',
     ]);
     await audioToggle.press('Enter');
-    assert.equal(await audioLinks.isVisible(), false);
-    assert.equal(await homeContinue.isVisible(), true);
-    await audioToggle.click();
+    assert.equal(await audioToggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await homeContinue.isVisible(), false);
+    assert.equal(await page.locator('#parishLifeListenItems').isVisible(), false);
     assert.equal(await parishAudio.isVisible(), true);
+    assert.equal(await page.getByText('Latest homily', { exact: true }).isVisible(), true);
+    await audioToggle.click();
+    assert.equal(await audioToggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(await homeContinue.isVisible(), true);
+    assert.equal(await page.locator('#parishLifeListenItems').isVisible(), true);
     await page.screenshot({ path: `output/koinonia-refresh-${width}.png`, fullPage: true });
   }
   blocked = true;
@@ -254,6 +265,7 @@ try {
   await page.reload();
   await toneChip.waitFor({ state: 'visible' });
   assert.equal(await page.locator('#koinoniaAccessRequest').isVisible(), false);
+  await audioToggle.click();
   await page.locator('#parishLifeListenItems').getByText('A public episode').waitFor();
   await page.locator('#parishLifeNewsMount').getByText('Story 0').waitFor();
   assert.ok(await shortcuts.isVisible());
@@ -314,6 +326,7 @@ try {
   await page.locator('#newsArticleList').getByText('Story 0').waitFor();
   communicationsEnabled = false;
   await page.goto('https://agapay.test/myagapay/parish-life');
+  await audioToggle.click();
   await page.locator('#parishLifeListenItems').getByText('A public episode').waitFor();
   await parishAudio.click();
   await page
