@@ -13,8 +13,13 @@ const [html, css, iconSprite, pwaInstall, installer, embed] = await Promise.all(
 
 assert.match(
   html,
-  /One platform for all of <em>Orthodox parish life\.<\/em>/,
-  'homepage should lead with the complete Orthodox parish platform position'
+  /Church management software <em>for Orthodox parishes\.<\/em>/,
+  'homepage should lead with church management software for Orthodox parishes'
+);
+assert.match(
+  html,
+  /class="op-hero-actions">\s*<a[^>]+href="\/register"[^>]*>Register your parish<\/a>/,
+  'homepage should offer parish registration as the first hero action'
 );
 assert.match(
   html,

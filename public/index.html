@@ -10,22 +10,22 @@
   <link rel="icon" type="image/png" sizes="512x512" href="/favicons/android-chrome-512x512.png" />
   <link rel="shortcut icon" href="/favicons/favicon.ico" />
 
-  <title>Orthodox Tithing App &amp; Church Management Software | AGAPAY</title>
-  <meta name="description" content="AGAPAY is the Orthodox tithing app and custom-built Orthodox church management software platform for giving, stewardship, and all of parish life." />
+  <title>Church Management Software for Orthodox Parishes | AGAPAY</title>
+  <meta name="description" content="Manage giving, households, ministries, sacraments, and parish finances with AGAPAY, church management software built for Orthodox parishes." />
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1" />
   <link rel="canonical" href="https://agapay.app/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="AGAPAY" />
-  <meta property="og:title" content="Orthodox Tithing App &amp; Church Management Software | AGAPAY" />
-  <meta property="og:description" content="AGAPAY is the Orthodox tithing app and custom-built Orthodox church management software platform for giving, stewardship, and all of parish life." />
+  <meta property="og:title" content="Church Management Software for Orthodox Parishes | AGAPAY" />
+  <meta property="og:description" content="Manage giving, households, ministries, sacraments, and parish finances with AGAPAY, church management software built for Orthodox parishes." />
   <meta property="og:url" content="https://agapay.app/" />
   <meta property="og:image" content="https://agapay.app/images/app/screenshots/preview/social.jpg?v=682acc9ed1ab" />
   <meta property="og:image:alt" content="AGAPAY Orthodox parish platform shown across Home, Giving, and Bookstore app screens" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Orthodox Tithing App &amp; Church Management Software | AGAPAY" />
-  <meta name="twitter:description" content="AGAPAY is the Orthodox tithing app and custom-built Orthodox church management software platform for giving, stewardship, and all of parish life." />
+  <meta name="twitter:title" content="Church Management Software for Orthodox Parishes | AGAPAY" />
+  <meta name="twitter:description" content="Manage giving, households, ministries, sacraments, and parish finances with AGAPAY, church management software built for Orthodox parishes." />
   <meta name="twitter:image" content="https://agapay.app/images/app/screenshots/preview/social.jpg?v=682acc9ed1ab" />
   <meta name="twitter:image:alt" content="AGAPAY Orthodox parish platform shown across Home, Giving, and Bookstore app screens" />
   <meta name="theme-color" content="#061522" />
@@ -107,11 +107,26 @@
       .op-hero::after { right: -13rem; top: 48%; width: 33rem; opacity: .04; }
       .op-hero-actions .op-btn { width: 100%; }
     }
+    @media (max-width: 420px) {
+      .site-header[data-shell="canonical"] .mobile-app-link.mobile-parish-register {
+        max-width: 7rem;
+        padding-inline: .5rem;
+        line-height: 1.15;
+        white-space: normal;
+        text-align: center;
+      }
+    }
+    @media (max-width: 360px) {
+      .site-header[data-shell="canonical"] .nav .brand-mark { flex: none; }
+      .site-header[data-shell="canonical"] .nav .brand-name strong { font-size: 1.3rem; }
+      .site-header[data-shell="canonical"] .mobile-app-link.mobile-parish-register { max-width: 6.5rem; }
+      .op-hero .op-hero-sub { font-size: 1rem; }
+    }
   </style>
 
   <!-- Canonical shared nav + footer -->
   <link rel="stylesheet" href="/site-chrome.css" />
-  <script src="/site-chrome.js?v=9141b62421bb2cac" defer></script>
+  <script src="/site-chrome.js?v=17908dbfcd4b1cd5" defer></script>
   <script src="/pwa-register.js?v=b41a4196ec973449" defer></script>
   <script src="/pwa-home-install.js?v=e5540428ecd32d90" defer></script>
 
@@ -144,8 +159,8 @@
         "@type": "WebPage",
         "@id": "https://agapay.app/#webpage",
         "url": "https://agapay.app/",
-        "name": "Orthodox Tithing App & Church Management Software | AGAPAY",
-        "description": "AGAPAY is the Orthodox tithing app and custom-built Orthodox church management software platform for giving, stewardship, and all of parish life.",
+        "name": "Church Management Software for Orthodox Parishes | AGAPAY",
+        "description": "Manage giving, households, ministries, sacraments, and parish finances with AGAPAY, church management software built for Orthodox parishes.",
         "isPartOf": {
           "@id": "https://agapay.app/#website"
         },
@@ -221,11 +236,10 @@
     <section class="op-hero">
       <div class="op-wrap op-hero-grid">
         <div class="op-hero-copy">
-          <div class="op-eyebrow">AGAPAY</div>
-          <h1>One platform for all of <em>Orthodox parish life.</em></h1>
-          <p class="op-hero-sub">AGAPAY is the Orthodox tithing app and custom-built Orthodox church management software platform. Giving, stewardship, households, ministries, sacraments, commerce, and accounting share one home, shaped by the liturgical calendar.</p>
+          <h1>Church management software <em>for Orthodox parishes.</em></h1>
+          <p class="op-hero-sub">Manage giving, households, ministries, sacraments, and parish finances in one platform built around the Orthodox liturgical calendar.</p>
           <div class="op-hero-actions">
-            <a class="op-btn op-btn-gold" href="/give" data-funnel-cta="hero-platform">See the whole platform</a>
+            <a class="op-btn op-btn-gold" href="/register" data-funnel-cta="hero-register">Register your parish</a>
             <a class="op-btn op-btn-outline" href="/give/request-demo" data-funnel-cta="hero-demo">Request a Parish Demo</a>
           </div>
           <div class="op-hero-note">Explore My AGAPAY with sample parish data. Choose a tab to see Home, Giving, the Bookstore, Directory, or Sacraments &amp; Services.</div>

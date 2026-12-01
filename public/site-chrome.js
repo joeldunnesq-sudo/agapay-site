@@ -6,6 +6,7 @@
   if (/^\/(?:admin|parish|donor|myagapay)(?:\/|$)/.test(path)) return;
   void import('/attribution.js').catch(() => {});
   const APP_LINK = { href: '/myagapay/install', label: 'Get the App', key: 'install' };
+  const registrationLabel = isHomepage ? 'Register your parish' : 'Start for free';
   const PRIMARY_LINKS = [
     { href: '/give', label: 'Platform', key: 'platform' },
     { href: '/about', label: 'About', key: 'about' },
@@ -90,6 +91,14 @@
     return `<svg aria-hidden="true"><use href="/images/icons/agapay-icons.svg#${id}"></use></svg>`;
   }
   function buildHeader(activeKey) {
+    const registrationAction = `
+      <div class="nav-actions">
+        <a class="btn-donate" href="/register"${isHomepage ? ' data-funnel-cta="header-register"' : ''}>${registrationLabel}</a>
+      </div>
+    `;
+    const mobileAction = isHomepage
+      ? `<a class="mobile-app-link mobile-parish-register" href="/register" data-funnel-cta="header-register">${registrationLabel}</a>`
+      : `<a class="mobile-app-link" href="${APP_LINK.href}">${APP_LINK.label}</a>`;
     return `
       <header class="site-header" data-shell="canonical">
         <nav class="nav" aria-label="Primary navigation">
@@ -105,11 +114,7 @@
             ${[...PRIMARY_LINKS, DEMO_LINK].map((item) => navLink(item, activeKey)).join('')}
           </div>
 
-          <div class="nav-actions">
-            <a class="btn-donate" href="/register">
-              Start for free
-            </a>
-          </div>
+          ${isHomepage ? '' : registrationAction}
 
           <div class="nav-signin" role="group" aria-label="Sign in">
             ${SIGN_IN_LINKS.map(
@@ -117,7 +122,8 @@
             ).join('')}
           </div>
 
-          <a class="mobile-app-link" href="${APP_LINK.href}">${APP_LINK.label}</a>
+          ${isHomepage ? registrationAction : ''}
+          ${mobileAction}
           <button class="mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="mobileDrawer">
             ${shellIcon('menu')}
           </button>
@@ -140,7 +146,7 @@
           </nav>
           <div class="drawer-actions">
             <a class="drawer-demo" href="${DEMO_LINK.href}">${DEMO_LINK.label}</a>
-            <a class="drawer-join" href="/register">Start for free</a>
+            <a class="drawer-join" href="/register">${registrationLabel}</a>
           </div>
         </div>
       </aside>
