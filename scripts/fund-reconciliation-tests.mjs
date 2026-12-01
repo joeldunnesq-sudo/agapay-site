@@ -49,6 +49,15 @@ await scenario('all-tier access, real SQL, actual signed fees/refunds and stable
   assert.equal((await f.report(f.month, 'invalid')).status, 401);
   assert.equal((await f.close({}, 'invalid')).status, 401);
   assert.equal((await f.report('not-a-month')).status, 422);
+  const links = f.db
+    .prepare('SELECT * FROM giving_payout_gifts WHERE parish_id=? AND report_month=?')
+    .all('synthetic-parish', f.month);
+  assert.equal(links.length, (await report(f)).transactions.length);
+  assert.ok(links.every((link) => link.gift_id && link.payout_id && link.balance_transaction_id));
+  assert.ok(
+    links.some((link) => link.net_cents < 0),
+    'a refund remains linked to its gift and payout'
+  );
 });
 
 await scenario('blank bank checks, mismatches, stale reports and concurrent closes cannot finalize', async (f) => {

@@ -503,7 +503,8 @@ export function normalizeCommunityType(value: unknown) {
 export async function findOrCreateDonorCustomer(
   env: Partial<Env> & { STRIPE_SECRET_KEY?: string },
   parish: { id: string; name?: string; stripeAccountId?: string },
-  body: { email: string; firstName?: string; lastName?: string }
+  body: { email: string; firstName?: string; lastName?: string },
+  idempotencyKey?: string
 ) {
   const email = String(body.email || '')
     .trim()
@@ -532,5 +533,5 @@ export async function findOrCreateDonorCustomer(
     'metadata[agapay_donor_last_name]': body.lastName || '',
   });
 
-  return stripeFormConnectedRequest(env, '/v1/customers', customerForm, stripeAccountId);
+  return stripeFormConnectedRequest(env, '/v1/customers', customerForm, stripeAccountId, 'POST', idempotencyKey);
 }

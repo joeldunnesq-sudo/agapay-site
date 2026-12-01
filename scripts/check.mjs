@@ -646,7 +646,12 @@ assert.ok(giveHtml.includes("/api/parishes"), "giving page should load registere
 assert.ok(giveHtml.includes("function renderCampaigns"), "giving page should render live parish campaigns from the Worker API");
 assert.ok(giveHtml.includes("applyGiftQueryParams"), "giving page should deep-link into specific gift types and campaigns");
 assert.ok(giveHtml.includes("/security.js") && giveHtml.includes("data-agapay-turnstile"), "public giving checkout should render Turnstile when configured");
-assert.ok(giveHtml.includes("agapaySecurityPayload"), "public giving checkout should send Turnstile tokens when configured");
+const checkoutAttemptScript = await readFile("public/give/checkout-attempt.js", "utf8");
+assert.ok(
+  giveHtml.includes("/give/checkout-attempt.js") && giveHtml.includes("givingCheckoutRequest") &&
+    checkoutAttemptScript.includes("agapaySecurityPayload"),
+  "public giving checkout should send Turnstile tokens through the shared checkout helper"
+);
 assert.match(
   giveHtml,
   /<h2>Secure Stripe checkout<\/h2>\s*<p id="stripeCheckoutNote">[^<]+<\/p>\s*<\/div>\s*<button[^>]+id="submitGiftBtn" aria-describedby="stripeCheckoutNote"/,

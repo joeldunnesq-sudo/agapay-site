@@ -43,11 +43,12 @@ async function sendDonationReceiptIfNeeded(env, offering = {}) {
 const unsettledOfferingStatuses = ['checkout_created', 'pending', 'failed', 'expired', 'cancelled'];
 const reversalOfferingStatuses = ['refunded', 'partially_refunded', 'disputed', 'dispute_closed'];
 const sqlStatuses = (statuses) => statuses.map((status) => `'${status}'`).join(',');
-async function storeDonorOffering(env, offering, { disputeResolution = false } = {}) {
+async function storeDonorOffering(env, offering, { disputeResolution = false, insertOnly = false } = {}) {
   if (!hasProductionStore(env) || !offering?.donorEmail) return null;
   const email = normalizeEmail(offering.donorEmail);
   const id = offering.id || crypto.randomUUID();
   const previous = await loadDonorOfferingById(env, id, email);
+  if (insertOnly && previous) return previous;
   if (
     ['refunded', 'partially_refunded'].includes(offering.status) &&
     Number(previous?.refundedCents || 0) > Number(offering.refundedCents || 0)
@@ -172,7 +173,7 @@ async function storeDonorOffering(env, offering, { disputeResolution = false } =
            AND COALESCE(json_extract(donor_offerings.data,'$.completedAt'),'')<>''
            THEN json_set(excluded.data,'$.completedAt',json_extract(donor_offerings.data,'$.completedAt'))
            ELSE excluded.data END
-       WHERE NOT (excluded.status IN (${sqlStatuses(unsettledOfferingStatuses)})
+       WHERE ?14=0 AND NOT (excluded.status IN (${sqlStatuses(unsettledOfferingStatuses)})
            AND (donor_offerings.status IN ('completed',${sqlStatuses(reversalOfferingStatuses)})
              OR donor_offerings.payment_status='paid'))
          AND NOT (donor_offerings.status IN (${sqlStatuses(reversalOfferingStatuses)})
@@ -194,7 +195,8 @@ async function storeDonorOffering(env, offering, { disputeResolution = false } =
       record.createdAt,
       record.updatedAt,
       JSON.stringify(record),
-      Number(disputeResolution)
+      Number(disputeResolution),
+      Number(insertOnly)
     );
     return loadDonorOfferingById(env, id, email);
   } else {

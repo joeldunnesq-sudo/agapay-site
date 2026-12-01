@@ -42,6 +42,7 @@ function renderAccountingBanking(pane) {
     return;
   }
   pane.innerHTML = `${tabs}<div class="acct-reconcile-intro"><span class="acct-kicker">Stripe payout review</span><p>Monthly reconciliation shows Stripe payouts, fund allocations, fees, refunds, and exceptions. Then use Bank reconciliation here to match the full parish bank statement to the accounting ledger.</p><button type="button" class="acct-primary" onclick="switchTab('reconcile')">Open Monthly reconciliation</button></div>`;
+  pane.insertAdjacentHTML('beforeend', accountingGiftTraceForm());
 }
 function setAccountingReconciliationView(view) {
   accountingReconciliationView = view;

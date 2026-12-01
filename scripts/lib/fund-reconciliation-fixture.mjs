@@ -2,6 +2,7 @@ import { memoryRateLimiter } from './memory-rate-limiter.mjs';
 // Local-only synthetic data. Real handlers and SQL, no Stripe or production data.
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
 import { issueParishDashboardSession } from '../../src/lib/core.js';
 import { entitlementsSummary } from '../../src/lib/entitlements.js';
 import { fundReportPeriod } from '../../src/lib/fund-reporting.js';
@@ -14,6 +15,7 @@ export async function createFundReconciliationFixture({
   month = fundReportPeriod({ timezone: 'America/Chicago' }).month,
 } = {}) {
   const db = new DatabaseSync(':memory:');
+  db.exec(readFileSync(new URL('../../migrations/0141_giving_payout_gifts.sql', import.meta.url), 'utf8'));
   db.exec(`CREATE TABLE app_settings(key TEXT PRIMARY KEY,value TEXT,updated_at TEXT);
     CREATE TABLE registrations(reference TEXT PRIMARY KEY,parish_id TEXT,data TEXT,updated_at TEXT,received_at TEXT);
     CREATE TABLE donor_offerings(id TEXT PRIMARY KEY,parish_id TEXT,payment_intent_id TEXT,status TEXT,payment_status TEXT,created_at TEXT,data TEXT);`);

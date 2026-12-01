@@ -42,6 +42,7 @@ try {
   let checkoutFails = true;
   let challengeFails = false;
   const checkoutBodies = [];
+  const checkoutKeys = [];
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/*', async (route) => {
@@ -60,6 +61,7 @@ try {
       });
     if (url.pathname === '/api/create-checkout-session') {
       checkoutBodies.push(route.request().postDataJSON());
+      checkoutKeys.push(route.request().headers()['idempotency-key']);
       return route.fulfill({
         status: checkoutFails ? 403 : 200,
         json: checkoutFails
@@ -196,11 +198,15 @@ try {
   assert.equal(checkoutBodies[0].fundId, 'building');
   assert.equal(checkoutBodies[0].parishId, 'synthetic-parish');
   assert.equal(await page.locator('#donorCheckoutStatus').isVisible(), true);
+  assert.match(checkoutKeys[0], /^[a-f0-9-]{36}$/);
+  await page.reload();
+  await page.waitForFunction(() => document.body?.classList.contains('quick-give-mode'));
   checkoutFails = false;
   await checkout.click();
   await page.getByRole('button', { name: 'Verify you are human', exact: true }).click();
   await page.waitForURL('https://fund.test/synthetic-checkout');
   assert.equal(checkoutBodies.length, 2);
+  assert.equal(checkoutKeys[1], checkoutKeys[0], 'an unchanged gift retries with the original key after reload');
   assert.equal(checkoutBodies[1].turnstileToken, 'synthetic-verified-token');
   assert.equal(checkoutBodies[1].fundId, 'building');
   challengeFails = true;

@@ -353,7 +353,6 @@
       paymentMethod: 'card',
       coverFees: el('coverFees').checked,
       source: 'embed',
-      ...(window.agapaySecurityPayload ? window.agapaySecurityPayload() : {}),
     };
   }
   function checkoutErrorMessage(result, fallback) {
@@ -373,14 +372,14 @@
     button.textContent = 'Preparing secure checkout…';
     try {
       await window.agapayWaitForSecurity?.();
-      const response = await fetch('/api/create-checkout-session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify(checkoutPayload()),
-      });
+      const response = await fetch(
+        '/api/create-checkout-session',
+        await givingCheckoutRequest('embed', checkoutPayload())
+      );
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(checkoutErrorMessage(result, 'Checkout could not be started.'));
       if (result.url) {
+        finishGivingCheckout('embed');
         if (window.top && window.top !== window) {
           try {
             window.top.location.href = result.url;
