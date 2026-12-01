@@ -37,7 +37,15 @@ try {
       let payload = {};
       if (url.pathname === '/api/donor/dashboard')
         payload = { donor, parish: { id: 'test-parish', name: 'Test Parish' } };
-      if (url.pathname === '/api/donor/offerings') payload = { offerings };
+      if (url.pathname === '/api/donor/offerings')
+        payload = {
+          offerings,
+          summary: {
+            ytdCents: offerings
+              .filter((gift) => new Date(gift.createdAt).getFullYear() === new Date().getFullYear())
+              .reduce((cents, gift) => cents + gift.amountCents, 0),
+          },
+        };
       if (url.pathname === '/api/donor/bookstore') payload = { orders };
       if (url.pathname === '/api/donor/subscription-portal') {
         const body = route.request().postDataJSON();
@@ -140,6 +148,18 @@ try {
     'No parish must not reuse another parish cache'
   );
   offline = false;
+  const now = new Date();
+  for (const [offset, amountCents] of [
+    [0, 17500],
+    [1, 13250],
+    [2, 21500],
+    [3, 8000],
+    [4, 12600],
+    [5, 9200],
+  ]) {
+    const month = new Date(now.getFullYear(), now.getMonth() - offset, 1, 12);
+    offerings.push({ ...offerings[0], id: 'gift-month-' + offset, amountCents, createdAt: month.toISOString() });
+  }
   offerings.push({
     ...offerings[0],
     frequency: 'monthly',
@@ -148,7 +168,23 @@ try {
   });
   await page.reload();
   await page.getByRole('heading', { name: 'Manage giving', exact: true }).waitFor();
+  assert.ok(await page.getByRole('heading', { name: 'Giving over time', exact: true }).isVisible());
   const recurring = page.locator('#recurring-gifts');
+  const sectionNav = page.getByRole('navigation', { name: 'On this page' });
+  assert.equal(
+    await sectionNav.getByRole('link', { name: 'Recurring gifts' }).getAttribute('href'),
+    '#recurring-gifts'
+  );
+  await sectionNav.getByRole('link', { name: 'Statements' }).click();
+  assert.equal(new URL(page.url()).hash, '#giving-statements');
+  assert.ok(await page.locator('#myHistoryTrend').isVisible());
+  assert.equal(await page.locator('#myHistoryTrend .manage-giving-month-total').count(), 6);
+  assert.match(await page.locator('#myHistoryTrend .manage-giving-month-total').last().textContent(), /175/);
+  await page.getByText('Giving overview', { exact: true }).click();
+  assert.ok(await page.locator('#historyGiftCount').isVisible());
+  await page.getByText('Giving overview', { exact: true }).click();
+  await sectionNav.getByRole('link', { name: 'Recurring gifts' }).click();
+  assert.ok(await recurring.getByRole('link', { name: 'Start a recurring gift' }).isVisible());
   await recurring.getByRole('button', { name: 'Edit gift' }).click();
   await recurring.getByLabel('Gift amount').fill('35');
   await recurring.getByLabel('Frequency').selectOption('weekly');
@@ -164,6 +200,11 @@ try {
   });
   for (const width of [412, 1280]) {
     await page.setViewportSize({ width, height: 915 });
+    assert.ok(
+      await page
+        .locator('.manage-giving-page .page')
+        .evaluate((element) => element.scrollWidth <= element.clientWidth + 1)
+    );
     assert.ok(await recurring.evaluate((section) => section.scrollWidth <= section.clientWidth + 1));
     assert.ok(await recurring.getByRole('button', { name: 'Change payment method' }).isVisible());
     assert.ok(await recurring.getByRole('button', { name: 'Cancel gift' }).isVisible());

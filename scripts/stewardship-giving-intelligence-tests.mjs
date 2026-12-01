@@ -30,6 +30,7 @@ const handler = runInNewContext(
   }
 );
 const db = new DatabaseSync(':memory:');
+db.exec(readFileSync(new URL('../migrations/0142_recurring_gift_changes.sql', import.meta.url), 'utf8'));
 db.exec(`CREATE TABLE donor_offerings (
   parish_id TEXT, donor_email TEXT, payment_status TEXT,
   stripe_subscription_id TEXT, created_at TEXT, data TEXT
@@ -66,6 +67,13 @@ async function result() {
   return (await handler(request, env, 'test')).json();
 }
 try {
+  const flag = db.prepare('INSERT INTO recurring_gift_changes VALUES (?, ?, ?, ?, ?, ?, ?)');
+  const now = new Date().toISOString();
+  flag.run('test', 'edit-1', 'Test Donor', 'edit', '$35.00 · weekly · Building', now, now);
+  flag.run('other-parish', 'edit-1', 'Other Donor', 'cancel', 'Cancellation scheduled', now, now);
+  assert.deepEqual((await result()).recent_changes, [
+    { donor_name: 'Test Donor', summary: '$35.00 · weekly · Building', effective_at: now, created_at: now },
+  ]);
   assert.equal((await result()).pct_of_total_giving_recurring, null, 'empty giving must not imply 0% recurring');
   gift(30000);
   assert.equal((await result()).pct_of_total_giving_recurring, 0);

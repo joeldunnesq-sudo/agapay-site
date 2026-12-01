@@ -16,6 +16,7 @@ export async function createFundReconciliationFixture({
 } = {}) {
   const db = new DatabaseSync(':memory:');
   db.exec(readFileSync(new URL('../../migrations/0141_giving_payout_gifts.sql', import.meta.url), 'utf8'));
+  db.exec(readFileSync(new URL('../../migrations/0142_recurring_gift_changes.sql', import.meta.url), 'utf8'));
   db.exec(`CREATE TABLE app_settings(key TEXT PRIMARY KEY,value TEXT,updated_at TEXT);
     CREATE TABLE registrations(reference TEXT PRIMARY KEY,parish_id TEXT,data TEXT,updated_at TEXT,received_at TEXT);
     CREATE TABLE donor_offerings(id TEXT PRIMARY KEY,parish_id TEXT,payment_intent_id TEXT,status TEXT,payment_status TEXT,created_at TEXT,data TEXT);`);

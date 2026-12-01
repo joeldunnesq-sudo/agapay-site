@@ -25,6 +25,24 @@ async function editRecurringGift(env, donorEmail, offerings, body) {
     return json({ error: 'Recurring gift unavailable.' }, { status: 404 });
   const items = subscription.items?.data || [];
   const action = body.recurringGiftAction;
+  async function flagChange(id, kind, summary, effectiveAt = '') {
+    const createdAt = /* @__PURE__ */ new Date().toISOString();
+    await env.AGAPAY_DB?.prepare(
+      `INSERT INTO recurring_gift_changes
+       (parish_id, id, donor_name, action, summary, effective_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(parish_id, id) DO NOTHING`
+    )
+      .bind(
+        current.parish_id,
+        await sha256Hex(id),
+        current.donor_name || donorEmail,
+        kind,
+        summary,
+        effectiveAt,
+        createdAt
+      )
+      .run();
+  }
   if (action === 'payment' || action === 'complete-payment') {
     if (!['active', 'past_due', 'trialing'].includes(subscription.status || ''))
       return json({ error: 'This gift is no longer accepting recurring payments.' }, { status: 409 });
@@ -99,9 +117,9 @@ async function editRecurringGift(env, donorEmail, offerings, body) {
       'POST',
       `gift-payment-${sessionId}`
     );
-    return result.ok
-      ? json({ ok: true })
-      : json({ error: 'Unable to save the payment method for this gift.' }, { status: 502 });
+    if (!result.ok) return json({ error: 'Unable to save the payment method for this gift.' }, { status: 502 });
+    await flagChange(`payment-${sessionId}`, 'payment', 'Payment method updated');
+    return json({ ok: true });
   }
   if (action === 'cancel' && !subscription.schedule) {
     const end2 = items[0]?.current_period_end || subscription.current_period_end;
@@ -115,9 +133,10 @@ async function editRecurringGift(env, donorEmail, offerings, body) {
       'POST',
       `gift-cancel-${subscriptionId}-${end2}`
     );
-    return canceled.ok
-      ? json({ canceledAt: new Date(end2 * 1e3).toISOString() })
-      : json({ error: 'Stripe could not cancel this recurring gift.' }, { status: 502 });
+    if (!canceled.ok) return json({ error: 'Stripe could not cancel this recurring gift.' }, { status: 502 });
+    const canceledAt = new Date(end2 * 1e3).toISOString();
+    await flagChange(`cancel-${subscriptionId}-${end2}`, 'cancel', 'Cancellation scheduled', canceledAt);
+    return json({ canceledAt });
   }
   const item = items[0];
   const price = item?.price;
@@ -168,9 +187,11 @@ async function editRecurringGift(env, donorEmail, offerings, body) {
       'POST',
       `gift-cancel-${existing.id}-${end}`
     );
-    return canceled.ok
-      ? json({ canceledAt: new Date(end * 1e3).toISOString() })
-      : json({ error: 'Could not schedule cancellation. Refresh before trying again.' }, { status: 502 });
+    if (!canceled.ok)
+      return json({ error: 'Could not schedule cancellation. Refresh before trying again.' }, { status: 502 });
+    const canceledAt = new Date(end * 1e3).toISOString();
+    await flagChange(`cancel-${subscriptionId}-${end}`, 'cancel', 'Cancellation scheduled', canceledAt);
+    return json({ canceledAt });
   }
   const pending = managed ? existing?.phases?.find((phase2) => phase2.start_date === end)?.metadata : void 0;
   const settings = pending || current;
@@ -198,6 +219,15 @@ async function editRecurringGift(env, donorEmail, offerings, body) {
   if (!amount || !cadence || !fund)
     return json({ error: 'Choose a valid amount, recurring frequency, and parish fund.' }, { status: 422 });
   const revision = await sha256Hex(JSON.stringify([subscriptionId, end, amount, frequency, fund.id]));
+  const changeId =
+    pending?.agapay_gift_revision === revision && pending.agapay_gift_change_id
+      ? pending.agapay_gift_change_id
+      : crypto.randomUUID();
+  const changeSummary = `$${(amount / 100).toFixed(2)} · ${frequency} · ${fund.name}`;
+  if (pending?.agapay_gift_change_id === changeId) {
+    await flagChange(changeId, 'edit', changeSummary, state.effectiveAt);
+    return json({ ...state, pending: true });
+  }
   const finances = checkoutFinancials(amount, current.cover_fees === 'true', true, current.payment_method);
   const priceForm = new URLSearchParams({
     currency: 'usd',
@@ -253,6 +283,8 @@ async function editRecurringGift(env, donorEmail, offerings, body) {
     'phases[1][proration_behavior]': 'none',
   });
   const metadata = {
+    agapay_gift_revision: revision,
+    agapay_gift_change_id: changeId,
     amount_cents: String(amount),
     charge_cents: String(finances.chargeCents),
     agapay_fee_cents: String(finances.agapayFeeCents),
@@ -273,10 +305,11 @@ async function editRecurringGift(env, donorEmail, offerings, body) {
     form,
     account,
     'POST',
-    `gift-edit-${crypto.randomUUID()}`
+    `gift-edit-${changeId}`
   );
   if (!updated.ok)
     return json({ error: 'Could not schedule the gift change. Refresh before trying again.' }, { status: 502 });
+  await flagChange(changeId, 'edit', changeSummary, state.effectiveAt);
   return json({ ...state, amount: amount / 100, frequency, fundId: fund.id, pending: true });
 }
 export { editRecurringGift };

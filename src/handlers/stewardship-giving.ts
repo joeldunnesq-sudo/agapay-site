@@ -500,7 +500,7 @@ export async function handleStewardshipGivingRecurring(request: Request, env: Mo
   const ninetyDaysAgo = new Date(Date.now() - 90 * 86400000).toISOString();
   const fortyFiveDaysAgo = new Date(Date.now() - 45 * 86400000).toISOString();
 
-  const [totalRow, recurringPaidRows, failedRow, canceledRow] = await Promise.all([
+  const [totalRow, recurringPaidRows, failedRow, canceledRow, changes] = await Promise.all([
     readStewardshipGivingMix(env as Pick<Env, 'AGAPAY_DB'>, parishId, year),
 
     // Most recent successful charge per active recurring subscription —
@@ -546,6 +546,14 @@ export async function handleStewardshipGivingRecurring(request: Request, env: Mo
       )
       .bind(parishId, ninetyDaysAgo)
       .first<ModuleRow>(),
+    env
+      .AGAPAY_DB!.prepare(
+        `SELECT donor_name, summary, effective_at, created_at
+       FROM recurring_gift_changes WHERE parish_id = ? AND created_at >= ?
+       ORDER BY created_at DESC, id DESC LIMIT 20`
+      )
+      .bind(parishId, ninetyDaysAgo)
+      .all<{ donor_name: string; summary: string; effective_at: string; created_at: string }>(),
   ]);
 
   const monthlyEquivFor = (amountCents: number, frequency: string) => {
@@ -576,6 +584,7 @@ export async function handleStewardshipGivingRecurring(request: Request, env: Mo
     avg_recurring_gift_cents: avgRecurringGiftCents,
     failed_payments_90d: failedRow?.n || 0,
     canceled_gifts_90d: canceledRow?.n || 0,
+    recent_changes: changes.results || [],
     pct_of_total_giving_recurring: pctRecurringOfTotal,
     expiring_cards: null, // not tracked — see function comment
   });

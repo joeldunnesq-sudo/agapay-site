@@ -208,6 +208,7 @@ const PORTABILITY_SCHEMA = Object.freeze({
   "privileged_mfa_transactions": ["attempts", "consumed_at", "created_at", "expires_at", "id", "metadata_json", "principal_id", "principal_type", "purpose", "selected_method", "token_hash", "token_salt", "webauthn_challenge"],
   "privileged_webauthn_credentials": ["backed_up", "counter", "created_at", "credential_id", "credential_public_key", "device_type", "label", "last_used_at", "principal_id", "principal_type", "transports_json"],
   "push_subscriptions": ["auth", "created_at", "donor_id", "endpoint", "id", "p256dh", "parish_id", "notify_updates", "notify_calendar", "notify_media"],
+  "recurring_gift_changes": ["action", "created_at", "donor_name", "effective_at", "id", "parish_id", "summary"],
   "registrations": ["community_type", "current_tax_exemption_id", "data", "parish_id", "parish_name", "received_at", "reference", "status", "stripe_account_id", "stripe_subscription_id", "tax_exemption_expiration_date", "tax_exemption_status", "updated_at"],
   "sacrament_baptism_details": ["candidate_dob", "candidate_is_adult", "candidate_name", "godparent_1_home_parish", "godparent_1_name", "godparent_1_orthodox_attested", "godparent_2_home_parish", "godparent_2_name", "godparent_2_orthodox_attested", "parent_names", "patron_saint", "request_id"],
   "sacrament_pastoral_contacts": ["contact_type", "contacted_at", "created_at", "followup_id", "id", "recorded_by", "summary"],
