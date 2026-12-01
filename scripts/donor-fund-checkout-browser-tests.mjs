@@ -134,6 +134,7 @@ try {
       Boolean(link.nextElementSibling?.matches('.quick-give-grid, .desktop-quick-grid'))
     ));
     await dashboard.getByRole('heading', { name: 'Nativity Alms' }).waitFor();
+    assert.equal(await dashboard.getByText('Home parish', { exact: true }).count(), 0);
     assert.deepEqual(
       await dashboard.locator('.mobile-section-head h2, .desktop-panel-head h2').allTextContents(),
       expectedSections
