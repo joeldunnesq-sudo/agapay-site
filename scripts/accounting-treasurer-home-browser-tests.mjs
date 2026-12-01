@@ -361,7 +361,8 @@ try {
     api['/accounting/integrations/give-stripe/overview'] = { body: { overview: {} } };
     api['/accounting/integrations/give-stripe/clearing'] = { body: { clearing: {} } };
     api['/accounting/ledger/gift-trace'] = (request) => {
-      assert.equal(new URL(request.url()).searchParams.get('reference'), 'pi_sunday_gift');
+      const reference = new URL(request.url()).searchParams.get('reference');
+      assert.ok(['pi_sunday_gift', 'pi_unlinked'].includes(reference));
       const journal = {
         journal_entry_id: 'sunday-gift',
         entry_number: 'JE-0042',
@@ -374,7 +375,7 @@ try {
             gifts: [
               {
                 id: 'cs_sunday_gift',
-                paymentIntentId: 'pi_sunday_gift',
+                paymentIntentId: reference,
                 amountCents: 2500,
                 fund: 'General Operating Fund',
                 date: '2026-10-05',
@@ -382,7 +383,7 @@ try {
                 ledgerEvents: [
                   { ...journal, source_type: 'donation_succeeded', source_event_id: 'give:cs_sunday_gift:succeeded' },
                 ],
-                payouts: [
+                payouts: reference === 'pi_unlinked' ? [] : [
                   {
                     payout_id: 'po_sunday_gift',
                     balance_transaction_id: 'txn_sunday_gift',
@@ -402,6 +403,18 @@ try {
           },
         },
       };
+    };
+    const backfillRequests = [];
+    api['/accounting/integrations/give-stripe/gift-payout-backfill'] = (request) => {
+      assert.equal(request.method(), 'POST');
+      assert.equal(request.headers()['x-agapay-accounting-token'], 'synthetic-token');
+      const { month } = request.postDataJSON();
+      const retried = backfillRequests.includes(month);
+      backfillRequests.push(month);
+      if (month === '2026-07') return { body: { complete: true, links: 4, alreadyComplete: retried } };
+      assert.equal(month, '2026-08');
+      if (!retried) return { status: 502, body: { error: 'Stripe temporarily unavailable.' } };
+      return { body: { complete: false, links: 2, issues: ['A payout still needs review.'] } };
     };
     api['/accounting/journals/sunday-gift'] = {
       body: {
@@ -748,7 +761,28 @@ try {
       await giftTrace.getByText('1030 · Stripe clearing · General Operating Fund', { exact: false }).waitFor();
       await page.setViewportSize({ width: 390, height: 844 });
       assert.ok(await giftTrace.evaluate((element) => element.scrollWidth <= element.clientWidth + 1));
+      await page.clock.setFixedTime(new Date('2026-12-08T12:00:00Z'));
+      await giftTrace.getByRole('textbox').fill('pi_unlinked');
+      await giftTrace.getByRole('button', { name: 'Look up gift' }).click();
+      await giftTrace.getByRole('button', { name: 'Check historical payouts' }).click();
+      const backfill = pane.locator('#accountingGiftPayoutBackfill');
+      const startMonth = backfill.getByLabel('Start month');
+      const endMonth = backfill.getByLabel('End month');
+      await startMonth.waitFor();
+      assert.equal(await startMonth.inputValue(), '2026-10');
+      assert.equal(await endMonth.inputValue(), '2026-11');
+      assert.ok(await backfill.evaluate((element) => element.scrollWidth <= element.clientWidth + 1));
+      await startMonth.fill('2026-07');
+      await endMonth.fill('2026-08');
+      await backfill.getByRole('button', { name: 'Check Stripe payouts' }).click();
+      await backfill.getByRole('status').filter({ hasText: 'Stopped at 2026-08' }).waitFor();
+      await backfill.getByRole('button', { name: 'Check Stripe payouts' }).click();
+      await backfill.getByRole('status').filter({ hasText: '1 of 2 months fully checked.' }).waitFor();
+      await backfill.getByText('2026-07 · Already checked · 4 verified payout links').waitFor();
+      await backfill.getByText('A payout still needs review.').waitFor();
+      assert.deepEqual(backfillRequests, ['2026-07', '2026-08', '2026-07', '2026-08']);
       await page.setViewportSize({ width: 1280, height: 720 });
+      assert.ok(await backfill.evaluate((element) => element.scrollWidth <= element.clientWidth + 1));
       await page.getByRole('button', { name: 'Accountant view' }).click();
       await page.getByRole('button', { name: 'Overview', exact: true }).click();
       await pane.locator('.acct-suite-stats').waitFor();

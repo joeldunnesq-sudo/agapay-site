@@ -1,5 +1,5 @@
 // Generated from src/handlers/parish-reconciliation-shared.ts by npm run build:server. Do not edit.
-import { recordGiftPayoutLinks } from '../accounting/ledger/gift-payouts.js';
+import { completedGiftPayoutMonth, recordGiftPayoutLinks } from '../accounting/ledger/gift-payouts.js';
 import {
   reconciliationPeriod,
   listStripePayoutsForPeriod,
@@ -114,7 +114,8 @@ async function paymentIntentForReconciliationTransaction(env, stripeAccountId, t
   lookupState.cache.set(sourceId, resolved);
   return resolved;
 }
-async function prepareReconciliationReport(env, parishId, registration, params) {
+async function prepareReconciliationReport(env, parishId, registration, params, purpose = 'monthly-report') {
+  const backfill = purpose === 'gift-payout-backfill';
   let period;
   try {
     period = reconciliationPeriod(
@@ -125,9 +126,19 @@ async function prepareReconciliationReport(env, parishId, registration, params) 
   } catch (error) {
     return json({ error: error.message }, { status: 422 });
   }
-  const closeRecord = await reconciliationCloseRecord(env, parishId, period.month);
-  const reviewHistory = await reconciliationReviewHistory(env, parishId, period.month);
   const stripeAccountId = registration.stripeAccountId || '';
+  const database = d1(env);
+  if (backfill) {
+    if (!period.month || period.inProgress) return json({ error: 'Choose a completed payout month.' }, { status: 422 });
+    if (!stripeAccountId)
+      return json({ error: 'Connect Stripe before filling in past gift payouts.' }, { status: 422 });
+    if (!database) return json({ error: 'The giving database is temporarily unavailable.' }, { status: 503 });
+    const completed = await completedGiftPayoutMonth(database, parishId, stripeAccountId, period.month);
+    if (completed)
+      return json({ month: period.month, links: completed.links, complete: true, alreadyComplete: true, issues: [] });
+  }
+  const closeRecord = backfill ? null : await reconciliationCloseRecord(env, parishId, period.month);
+  const reviewHistory = backfill ? [] : await reconciliationReviewHistory(env, parishId, period.month);
   if (!stripeAccountId) {
     return json({
       available: false,
@@ -140,6 +151,7 @@ async function prepareReconciliationReport(env, parishId, registration, params) 
   }
   const payoutsResult = await listStripePayoutsForPeriod(env, stripeAccountId, period, 100);
   if (!payoutsResult.ok) {
+    if (backfill) return json({ error: 'Could not verify payouts with Stripe. Try again.' }, { status: 502 });
     return json(
       { error: 'Unable to load Stripe payouts', detail: payoutsResult.body?.error?.message || 'Stripe request failed' },
       { status: 502 }
@@ -252,6 +264,7 @@ async function prepareReconciliationReport(env, parishId, registration, params) 
       });
     let payoutNet = 0;
     let payoutMatchedNet = 0;
+    let invalidTransactions = false;
     const payoutGiftLinks = [];
     for (const transaction of transactions) {
       if (
@@ -261,6 +274,7 @@ async function prepareReconciliationReport(env, parishId, registration, params) 
         ![transaction.amount, transaction.fee, transaction.net].every(Number.isSafeInteger) ||
         transaction.amount - transaction.fee !== transaction.net
       ) {
+        invalidTransactions = true;
         exceptions.push({
           severity: 'error',
           code: 'transaction_identity',
@@ -358,7 +372,8 @@ async function prepareReconciliationReport(env, parishId, registration, params) 
       });
     }
     const differenceCents = payoutAmount - payoutNet;
-    if (!balanceResult.body.truncated && differenceCents === 0) giftPayoutLinks.push(...payoutGiftLinks);
+    if (!balanceResult.body.truncated && !invalidTransactions && differenceCents === 0)
+      giftPayoutLinks.push(...payoutGiftLinks);
     if (payoutStatus === 'paid' && differenceCents !== 0) {
       exceptions.push({
         severity: 'warning',
@@ -416,6 +431,17 @@ async function prepareReconciliationReport(env, parishId, registration, params) 
       code: 'payout_limit',
       message: 'Only the first 100 payouts for this month are shown.',
     });
+  if (backfill && database && period.month) {
+    const complete2 = !exceptions.length && payoutRows.every(({ status }) => status === 'paid');
+    await recordGiftPayoutLinks(database, parishId, period.month, giftPayoutLinks, complete2 ? stripeAccountId : '');
+    return json({
+      month: period.month,
+      links: giftPayoutLinks.length,
+      complete: complete2,
+      alreadyComplete: false,
+      issues: Array.from(new Set(exceptions.map((item) => item.message))),
+    });
+  }
   const activity = await loadFundGiftActivity(env, parishId, period, registration).catch(() => ({
     available: false,
     complete: false,
@@ -469,7 +495,6 @@ async function prepareReconciliationReport(env, parishId, registration, params) 
     .map((value) => value.toString(16).padStart(2, '0'))
     .join('');
   const reviewCurrent = closeRecord?.status === 'closed' && closeRecord.fingerprint === fingerprint;
-  const database = d1(env);
   if (database && period.month)
     await recordGiftPayoutLinks(database, parishId, period.month, giftPayoutLinks).catch(() => {
       console.warn('Could not save gift payout links from the reconciliation report.');

@@ -103,6 +103,44 @@ console.log(
   'PASS - hostile request bodies cannot replace authenticated actors, service tiers, URL IDs, or posting transaction statements'
 );
 
+let backfillArguments;
+const stripeRegistration = { stripeAccountId: 'acct_authorized' };
+const bankingCapability = load('accounting-reconciliation-commerce.js', 'capability', {});
+const historicalPayouts = load('accounting-reconciliation-commerce.js', 'handleAccountingReconciliationCommerce', {
+  accountingContext: async (_request, _env, parishId, required) => {
+    assert.equal(parishId, 'parish-a');
+    assert.equal(required, 'accounting.integrations.backfill');
+    return { ...(await context()), registration: stripeRegistration };
+  },
+  reply,
+  capability: bankingCapability,
+  serviceTier: () => 'mission',
+  rateLimitByKey: async (_request, _env, _bucket, parishId) => assert.equal(parishId, 'parish-a'),
+  prepareReconciliationReport: async (...args) => {
+    backfillArguments = args;
+    return reply({ complete: true });
+  },
+});
+const backfillPath = '/integrations/give-stripe/gift-payout-backfill';
+const backfillEnv = {};
+const backfillReply = await historicalPayouts(
+  request(backfillPath, 'POST', { month: '2026-07', parishId: 'parish-b', stripeAccountId: 'acct_other' }),
+  backfillEnv,
+  'parish-a'
+);
+assert.equal(backfillReply.status, 200);
+assert.deepEqual(backfillArguments, [
+  backfillEnv,
+  'parish-a',
+  stripeRegistration,
+  new URLSearchParams({ month: '2026-07' }),
+  'gift-payout-backfill',
+]);
+assert.equal(
+  (await historicalPayouts(request(backfillPath, 'POST', { month: {} }), backfillEnv, 'parish-a')).status,
+  422
+);
+
 let periodCapability;
 const setup = load('accounting-setup-reports.js', 'handleAccountingSetupReports', {
   accountingContext: async (...args) => {

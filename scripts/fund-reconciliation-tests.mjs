@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { fundAllocation, fundReportPeriod, loadFundGiftActivity } from '../src/lib/fund-reporting.js';
 import { givingFeatureAccess } from '../src/lib/entitlements.js';
+import { prepareReconciliationReport } from '../src/handlers/parish-reconciliation-shared.js';
 import { createFundReconciliationFixture } from './lib/fund-reconciliation-fixture.mjs';
 
 let passed = 0;
@@ -58,6 +59,68 @@ await scenario('all-tier access, real SQL, actual signed fees/refunds and stable
     links.some((link) => link.net_cents < 0),
     'a refund remains linked to its gift and payout'
   );
+});
+
+await scenario('historical indexing resumes verified months and saves only verified payout links', async (f) => {
+  const fill = (month = f.month) =>
+    prepareReconciliationReport(
+      f.env,
+      f.registration.parishId,
+      f.registration,
+      new URLSearchParams({ month }),
+      'gift-payout-backfill'
+    );
+  const count = () => f.db.prepare('SELECT count(*) total FROM giving_payout_gifts').get().total;
+  const completeMonths = () =>
+    f.db.prepare("SELECT count(*) total FROM app_settings WHERE key LIKE 'giving-payout-backfill:%'").get().total;
+  assert.equal((await fill('bad-month')).status, 422);
+  assert.equal((await fill('2199-01')).status, 422);
+  assert.equal(f.stripeRequests.length, 0);
+  f.overrides.fail = true;
+  assert.equal((await fill()).status, 502);
+  assert.equal(completeMonths(), 0);
+  f.overrides.fail = false;
+
+  f.payouts[0].automatic = false;
+  const partial = await (await fill()).json();
+  assert.equal(partial.complete, false);
+  assert.ok(partial.issues.some((item) => item.includes('manual/instant')));
+  assert.ok(partial.links > 0);
+  assert.equal(count(), partial.links);
+  assert.equal(completeMonths(), 0);
+  assert.equal(
+    f.db.prepare('SELECT count(*) total FROM giving_payout_gifts WHERE payout_id=?').get(f.payouts[0].id).total,
+    0
+  );
+
+  f.payouts[0].automatic = true;
+  f.db.exec(`CREATE TRIGGER fail_backfill_checkpoint BEFORE INSERT ON app_settings
+    WHEN NEW.key LIKE 'giving-payout-backfill:%' BEGIN SELECT RAISE(ABORT, 'checkpoint unavailable'); END;`);
+  await assert.rejects(fill(), /checkpoint unavailable/);
+  assert.equal(count(), partial.links, 'a failed checkpoint rolls back new links for the month');
+  assert.equal(completeMonths(), 0);
+  f.db.exec('DROP TRIGGER fail_backfill_checkpoint');
+  const filled = await (await fill()).json();
+  assert.equal(filled.complete, true);
+  assert.ok(filled.links > partial.links);
+  assert.equal(count(), filled.links);
+  assert.equal(completeMonths(), 1);
+  assert.equal(
+    f.db.prepare("SELECT count(*) total FROM app_settings WHERE key LIKE 'reconciliation-close:%'").get().total,
+    0
+  );
+
+  const requestCount = f.stripeRequests.length;
+  assert.deepEqual(await (await fill()).json(), { ...filled, alreadyComplete: true });
+  assert.equal(f.stripeRequests.length, requestCount);
+  f.registration.stripeAccountId = 'acct_synthetic_reconnected';
+  assert.equal(
+    (await (await fill()).json()).alreadyComplete,
+    false,
+    'completed months are scoped to the Stripe account'
+  );
+  assert.ok(f.stripeRequests.length > requestCount);
+  assert.equal(count(), filled.links);
 });
 
 await scenario('blank bank checks, mismatches, stale reports and concurrent closes cannot finalize', async (f) => {

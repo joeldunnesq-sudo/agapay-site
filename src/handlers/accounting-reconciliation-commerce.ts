@@ -6,7 +6,9 @@ import {
   processAccountingSourceEvent,
 } from '../accounting/integrations/service.js';
 import { givingFeeCoverageBackfill } from '../accounting/integrations/fee-coverage.js';
-import { json } from '../lib/core.js';
+import { json, rateLimitByKey } from '../lib/core.js';
+import { prepareReconciliationReport } from './parish-reconciliation-shared.js';
+import type { ReconciliationRegistration } from './reconciliation-contracts.js';
 import { parishReportingTimezone } from '../lib/fund-reporting.js';
 import type { StripeRequestEnv } from '../lib/stripe-connect.js';
 import { listStripePayoutsForPeriod, reconciliationPeriod } from './parish-reconciliation.js';
@@ -352,6 +354,29 @@ export async function handleAccountingReconciliationCommerce(
           expectedAdditions: body.expectedAdditions as FeeCoverageBackfillOptions['expectedAdditions'],
         }),
       });
+    if (request.method === 'POST' && path === '/integrations/give-stripe/gift-payout-backfill') {
+      if (typeof body?.month !== 'string' || !body.month)
+        return reply({ error: 'Choose a completed payout month.' }, 422);
+      const limited = await rateLimitByKey(request, env, 'gift-payout-backfill', parishId, {
+        limit: 24,
+        windowSeconds: 300,
+      });
+      if (limited) return limited;
+      try {
+        return await prepareReconciliationReport(
+          env,
+          parishId,
+          ctx.registration as ReconciliationRegistration,
+          new URLSearchParams({ month: body.month }),
+          'gift-payout-backfill'
+        );
+      } catch {
+        return reply(
+          { error: 'The payout month could not be saved. Resume when Stripe and giving records are available.' },
+          503
+        );
+      }
+    }
     if (request.method === 'POST' && path === '/integrations/give-stripe/backfill-preview')
       return reply({
         ok: true,
