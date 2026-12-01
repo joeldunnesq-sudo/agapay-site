@@ -168,7 +168,7 @@ try {
     await fundList.evaluate((list) => list.clientWidth - 34)
   );
   await link.getByText('Building Fund', { exact: true }).click();
-  await page.waitForFunction(() => document.body.classList.contains('quick-give-mode'));
+  await page.waitForFunction(() => document.body?.classList.contains('quick-give-mode'));
   assert.equal(await page.locator('#fund').inputValue(), 'building');
   assert.equal(await page.locator('#fundFields').isVisible(), false);
   assert.match(await page.locator('#quickGiveContext').textContent(), /Building Fund/);
