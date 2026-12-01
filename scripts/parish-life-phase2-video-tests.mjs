@@ -333,6 +333,7 @@ assert.match(
   'privacy guidance must be permanent and appear before submission controls'
 );
 assert.match(sources['public/myagapay/media.html'], /href=['"]\/myagapay\/parish-life['"][^>]*>← Back</);
+assert.match(sources['public/myagapay/media.html'], /id="mediaHeading">Video Library</);
 assert.match(sources['public/myagapay/watch.html'], /href=['"]\/myagapay\/parish-life['"][^>]*>← Back</);
 assert.match(
   sources['public/myagapay/parish-life.js'],

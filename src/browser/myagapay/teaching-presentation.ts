@@ -661,6 +661,7 @@ function toggleKoinoniaPodcastPlayerExpanded(force?: boolean) {
     });
   }
   koinoniaPodcastState.expanded = expanded;
+  syncOrthodoxRadioNowPlaying();
   const button = document.getElementById('koinoniaPodcastExpand');
   button?.setAttribute('aria-expanded', String(expanded));
   if (expanded) full?.querySelector<HTMLElement>('header > button')?.focus();
@@ -731,6 +732,7 @@ function renderKoinoniaNowPlaying(episode: TeachingEpisode) {
     else link.removeAttribute('href');
   }
   document.getElementById('koinoniaPodcastDetailsDrawer')!.scrollTop = 0;
+  syncOrthodoxRadioNowPlaying();
   return artwork;
 }
 
@@ -743,8 +745,16 @@ function orthodoxRadioStations() {
       website: 'https://www.ancientfaith.com/radio/',
       glyph: '<path d="M5 9v6m4-10v14m6-14v14m4-10v6M12 3v18"/>',
       streams: [
-        { label: 'Music', url: 'https://ancientfaith.streamguys1.com/music' },
-        { label: 'Talk', url: 'https://ancientfaith.streamguys1.com/talk' },
+        {
+          label: 'Music',
+          url: 'https://ancientfaith.streamguys1.com/music',
+          metadataUrl: 'https://ancientfaith.streamguys1.com/music.xspf',
+        },
+        {
+          label: 'Talk',
+          url: 'https://ancientfaith.streamguys1.com/talk',
+          metadataUrl: 'https://ancientfaith.streamguys1.com/talk.xspf',
+        },
       ],
     },
     {
@@ -753,7 +763,13 @@ function orthodoxRadioStations() {
       description: 'Traditional chant, sermons, and lives of the saints.',
       website: 'https://www.radio.net/s/orthodoxsentinel',
       glyph: '<path d="M12 3 4 6v5c0 4 3 7 8 10 5-3 8-6 8-10V6zM12 7v8m-3-5h6"/>',
-      streams: [{ label: 'Listen live', url: 'https://s4.radio.co/s36b8a688f/listen' }],
+      streams: [
+        {
+          label: 'Listen live',
+          url: 'https://s4.radio.co/s36b8a688f/listen',
+          metadataUrl: 'https://public.radio.co/stations/s36b8a688f/status',
+        },
+      ],
     },
     {
       id: 'athos',
@@ -761,9 +777,68 @@ function orthodoxRadioStations() {
       description: 'Byzantine chant and classical music from Monastic Republic.',
       website: 'https://www.monasticrepublic.com/en/monastic-radio',
       glyph: '<path d="m3 19 6-10 3 5 4-8 5 13H3zM9 9l1.6 3M16 6l1.5 4"/>',
-      streams: [{ label: 'Listen live', url: 'https://stream.radiojar.com/1y3w7fpx892vv' }],
+      streams: [
+        {
+          label: 'Listen live',
+          url: 'https://stream.radiojar.com/1y3w7fpx892vv',
+          metadataUrl: 'https://www.radiojar.com/api/stations/1y3w7fpx892vv/now_playing/',
+        },
+      ],
     },
   ];
+}
+
+async function readOrthodoxRadioProgram(station: string, metadataUrl: string) {
+  const response = await fetch(metadataUrl, {
+    cache: 'no-cache',
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) return '';
+  if (station === 'ancient-faith') {
+    const playlist = new DOMParser().parseFromString(await response.text(), 'application/xml');
+    return playlist.querySelector('track title')?.textContent?.trim() || '';
+  }
+  const data = (await response.json()) as {
+    status?: string;
+    current_track?: { title?: unknown };
+    title?: unknown;
+    artist?: unknown;
+  };
+  if (station === 'sentinel') {
+    return data.status === 'online' && typeof data.current_track?.title === 'string' ? data.current_track.title : '';
+  }
+  const title = typeof data.title === 'string' ? data.title.trim() : '';
+  const artist = typeof data.artist === 'string' ? data.artist.trim() : '';
+  return title && artist && !title.toLowerCase().includes(artist.toLowerCase()) ? `${title} · ${artist}` : title;
+}
+
+function syncOrthodoxRadioNowPlaying() {
+  const polling = koinoniaPodcastState.radioNowPlaying;
+  const cycle = ++polling.cycle;
+  window.clearTimeout(polling.timer);
+  const panel = document.getElementById('koinoniaRadioNowPlaying');
+  const text = panel?.querySelector('strong');
+  if (!panel || !text) return;
+  panel.hidden = true;
+  text.textContent = '';
+  const episode = koinoniaPodcastState.currentEpisode;
+  if (!episode?.live || !koinoniaPodcastState.expanded || document.hidden) return;
+  const [, station, index] = episode.episodeKey.split(':');
+  const metadataUrl = orthodoxRadioStations().find(({ id }) => id === station)?.streams[Number(index)]?.metadataUrl;
+  if (!metadataUrl) return;
+  const refresh = async () => {
+    const title = (await readOrthodoxRadioProgram(station, metadataUrl).catch(() => ''))
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 240);
+    if (cycle !== polling.cycle) return;
+    if (text.textContent !== title) text.textContent = title;
+    panel.hidden = !title;
+    polling.timer = window.setTimeout(() => void refresh(), 30_000);
+  };
+  void refresh();
 }
 
 function radioStreamKey(station: string, index: number) {
@@ -773,6 +848,7 @@ function radioStreamKey(station: string, index: number) {
 function bindOrthodoxRadio() {
   const list = document.getElementById('orthodoxRadioStations');
   if (!list) return;
+  document.addEventListener('visibilitychange', syncOrthodoxRadioNowPlaying);
   const stations = orthodoxRadioStations();
   list.innerHTML = stations
     .map(
