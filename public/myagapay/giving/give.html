@@ -9,14 +9,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/htmx.org@1.9.12"></script>
-  <link rel="stylesheet" href="/donor/style.css?v=47d3a9f85bce0227" />
+  <link rel="stylesheet" href="/donor/style.css?v=65e89de88d61cea2" />
   <script src="/security.js?v=75eba12e9a4d5837"></script>
   <script src="/give/checkout-attempt.js?v=aa1c8753c5b95ee7" defer></script>
   <script src="/pwa-register.js?v=b41a4196ec973449" defer></script>
   <script src="/donor/session.js?v=c516cd6a6611e3be"></script>
-  <script src="/myagapay-shell.js?v=61879b83e75545fc"></script>
+  <script src="/myagapay-shell.js?v=db9acd7aef76040b"></script>
   <script src="/donor/controllers/calendar.js?v=d4a02be96ed24b8b" defer></script>
-  <script src="/donor/controllers/history.js?v=5634795bbdf2fb25" defer></script>
+  <script src="/donor/controllers/history.js?v=7760351b6634dd7f" defer></script>
   <script src="/donor/controllers/sacraments.js?v=0fcb331d33fa2cd0" defer></script>
   <script src="/donor/app.js?v=5a4606376dda074a" defer></script>
   <script src="/donor/pwa-install.js?v=7702a89df6bc6199" defer></script>
@@ -114,6 +114,7 @@
               <div class="card-header"><div class="card-title"><span class="card-icon"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M8 8h8"/></svg></span> <span id="giftDetailsTitle">Gift Details</span></div><a class="change-gift-link" id="changeGiftLink" href="/myagapay/giving/give" hidden>Change type</a></div>
           <div class="card-body">
             <div class="quick-give-context" id="quickGiveContext" hidden></div>
+            <a class="btn btn-sm" href="/myagapay/giving/history#recurring-gifts">Manage recurring gifts</a>
             <form id="donorCheckoutForm" onsubmit="startDonorCheckout(event)">
               <div class="form-grid">
                 <div class="form-group"><label class="form-label" for="parish">Parish</label><select class="form-select" id="parish" name="parish" onchange="toggleGiftDetailFields()"><option value="st-seraphim-mission">St. Seraphim of Sarov Mission</option><option value="holy-theotokos-skete">Holy Theotokos Skete</option></select></div>

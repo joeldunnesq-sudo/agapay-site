@@ -434,7 +434,7 @@ import { icons } from './myagapay/shell-icons.js';
         ${icons.menu}
       </button>
       <div class="donor-home-account-dropdown" role="menu" hidden>
-        <a href="/myagapay/giving/history" role="menuitem">History</a>
+        <a href="/myagapay/giving/history" role="menuitem">Manage giving</a>
         <a href="/myagapay/account" role="menuitem">Account Settings</a>
         <button type="button" data-donor-logout role="menuitem">Log out</button>
       </div>`;

@@ -359,6 +359,7 @@ async function loadDonorOfferingsPage() {
     renderOfferingsPayload(cachedOfferings || {}, cachedDashboard, 'Refreshing...');
   }
   loadGivingStatements();
+  void finishRecurringGiftPayment();
 
   try {
     const profileParishId = donorProfile()?.defaultParishId || '';
@@ -418,6 +419,26 @@ async function loadDonorOfferingsPage() {
   }
 }
 
+async function finishRecurringGiftPayment() {
+  const url = new URL(window.location.href);
+  const sessionId = url.searchParams.get('gift_payment_session');
+  const subscriptionId = url.searchParams.get('gift_subscription');
+  if (!sessionId || !subscriptionId) return;
+  try {
+    await donorApi('/api/donor/subscription-portal', {
+      method: 'POST',
+      body: JSON.stringify({ recurringGiftAction: 'complete-payment', sessionId, subscriptionId }),
+    });
+    url.searchParams.delete('gift_payment_session');
+    url.searchParams.delete('gift_subscription');
+    url.hash = 'recurring-gifts';
+    window.history.replaceState(null, '', url);
+    setDonorStatus('Payment method updated for this recurring gift.', 'success');
+  } catch (error) {
+    setDonorStatus((error as Error).message || 'Unable to confirm the payment method. Reload to try again.', 'error');
+  }
+}
+
 function renderDonorOfferings() {
   const list = document.getElementById('offeringList') as HTMLElement;
   if (!list) return;
@@ -441,6 +462,7 @@ function recurringManagementItems(offerings: DonorOffering[] = []) {
     .filter((item) => item.parishId && item.stripeCustomerId && item.frequency && item.frequency !== 'once')
     .map((item) => ({
       parishId: item.parishId!,
+      subscriptionId: item.stripeSubscriptionId || '',
       parishName: item.parishName || item.parishId || 'Parish',
       title: item.fund || item.campaign || item.title || item.giftType || 'Recurring gift',
       amountCents: Number(item.amountCents || 0),
@@ -448,7 +470,7 @@ function recurringManagementItems(offerings: DonorOffering[] = []) {
       createdAt: item.createdAt || '',
     }))
     .filter((item) => {
-      const key = item.parishId;
+      const key = item.subscriptionId || item.parishId;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -461,7 +483,7 @@ function renderRecurringManagement(offerings: DonorOffering[] = []) {
   const items = recurringManagementItems(offerings);
   setText(
     'recurringManageStatus',
-    items.length ? `${items.length} parish${items.length === 1 ? '' : 'es'}` : 'No recurring gifts'
+    items.length ? `${items.length} recurring gift${items.length === 1 ? '' : 's'}` : 'No recurring gifts'
   );
   if (!items.length) {
     list.innerHTML = `
@@ -483,10 +505,139 @@ function renderRecurringManagement(offerings: DonorOffering[] = []) {
         <span>${escapeHtml(item.title)} · ${money(item.amountCents)} · ${escapeHtml(item.frequency)}</span>
       </div>
       <button class="btn btn-gold btn-sm" type="button" onclick="openDonorRecurringPortal(decodeURIComponent('${encodedParishId}'), this)">Manage</button>
+      ${
+        item.subscriptionId
+          ? `<div class="recurring-gift-actions">
+        <button class="btn btn-sm" type="button" data-subscription="${escapeHtml(item.subscriptionId)}" data-gift-action="edit">Edit gift</button>
+        <button class="btn btn-sm" type="button" data-subscription="${escapeHtml(item.subscriptionId)}" data-gift-action="payment">Change payment method</button>
+        <button class="btn btn-sm" type="button" data-subscription="${escapeHtml(item.subscriptionId)}" data-gift-action="cancel">Cancel gift</button>
+      </div>`
+          : ''
+      }
     </article>
   `;
     })
     .join('');
+  list.querySelectorAll<HTMLButtonElement>('[data-subscription]').forEach((button) => {
+    button.onclick = () => {
+      if (button.dataset.giftAction === 'edit') void openRecurringGiftEditor(button);
+      else void manageRecurringGiftAction(button);
+    };
+  });
+}
+
+async function manageRecurringGiftAction(button: HTMLButtonElement) {
+  const action = button.dataset.giftAction;
+  if (action === 'cancel' && !window.confirm('Cancel this recurring gift before its next renewal?')) return;
+  button.disabled = true;
+  try {
+    const result = (await donorApi('/api/donor/subscription-portal', {
+      method: 'POST',
+      body: JSON.stringify({
+        subscriptionId: button.dataset.subscription,
+        recurringGiftAction: action,
+        confirmCancel: action === 'cancel',
+      }),
+    })) as { portalUrl?: string; canceledAt?: string };
+    if (result.portalUrl) window.location.assign(result.portalUrl);
+    else if (result.canceledAt) {
+      setDonorStatus(`Gift cancellation scheduled for ${new Date(result.canceledAt).toLocaleDateString()}.`, 'success');
+      button
+        .closest('article')
+        ?.querySelector<HTMLButtonElement>('[data-gift-action="edit"]')
+        ?.setAttribute('disabled', '');
+    }
+  } catch (error) {
+    setDonorStatus((error as Error).message || 'Unable to manage this recurring gift.', 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+interface RecurringGiftEditorState {
+  amount: number;
+  frequency: string;
+  fundId: string;
+  funds: { id: string; name: string }[];
+  effectiveAt: string;
+  pending: boolean;
+  error?: string;
+}
+
+async function openRecurringGiftEditor(button: HTMLButtonElement) {
+  const row = button.closest('article')!;
+  const subscriptionId = button.dataset.subscription;
+  const request = async (fields: Record<string, unknown>) => {
+    const response = await donorApi('/api/donor/subscription-portal', {
+      method: 'POST',
+      body: JSON.stringify({ subscriptionId, ...fields }),
+    });
+    return response as RecurringGiftEditorState;
+  };
+  button.disabled = true;
+  const form = document.createElement('form');
+  form.className = 'recurring-gift-edit';
+  form.innerHTML = '<p role="status">Loading recurring gift…</p>';
+  row.after(form);
+  try {
+    const gift = await request({ recurringGiftAction: 'read' });
+    if (!form.isConnected) return;
+    form.innerHTML = `<label>Gift amount<input type="number" name="amount" min="1" step=".01" required></label>
+      <label>Frequency<select name="frequency">${['weekly', 'biweekly', 'monthly', 'quarterly', 'yearly']
+        .map(
+          (value) =>
+            `<option value="${value}">${value === 'biweekly' ? 'Every two weeks' : value[0].toUpperCase() + value.slice(1)}</option>`
+        )
+        .join('')}</select></label>
+      <label>Fund<select name="fundId" required></select></label>
+      <p role="status"></p>
+      <button class="btn btn-gold btn-sm" type="submit">Save changes</button>
+      <button class="btn btn-sm" type="button">Close</button>`;
+    const amount = form.querySelector<HTMLInputElement>('[name="amount"]')!;
+    const frequency = form.querySelector<HTMLSelectElement>('[name="frequency"]')!;
+    const fund = form.querySelector<HTMLSelectElement>('[name="fundId"]')!;
+    const status = form.querySelector<HTMLElement>('[role="status"]')!;
+    const save = form.querySelector<HTMLButtonElement>('[type="submit"]')!;
+    const close = form.querySelector<HTMLButtonElement>('[type="button"]')!;
+    amount.value = String(gift.amount);
+    frequency.value = gift.frequency;
+    fund.add(new Option('Choose a fund', ''));
+    gift.funds.forEach((item) => fund.add(new Option(item.name, item.id)));
+    fund.value = gift.fundId;
+    const renewal = new Date(gift.effectiveAt).toLocaleDateString();
+    status.textContent = gift.pending
+      ? `Changes are scheduled for ${renewal}.`
+      : `Changes take effect at your next renewal on ${renewal}.`;
+    close.onclick = () => {
+      form.remove();
+      button.disabled = false;
+      button.focus();
+    };
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      if (save.disabled) return;
+      save.disabled = close.disabled = true;
+      status.textContent = 'Saving changes…';
+      try {
+        await request({
+          recurringGiftAction: 'save',
+          amount: amount.value,
+          frequency: frequency.value,
+          fundId: fund.value,
+        });
+        status.textContent = `Changes scheduled for ${renewal}.`;
+      } catch (error) {
+        status.textContent = (error as Error).message || 'Unable to save your changes.';
+      } finally {
+        save.disabled = close.disabled = false;
+      }
+    };
+    amount.focus();
+  } catch (error) {
+    form.remove();
+    button.disabled = false;
+    setDonorStatus((error as Error).message || 'Unable to load your recurring gift.', 'error');
+  }
 }
 
 async function openDonorRecurringPortal(parishId: string = '', button: HTMLButtonElement | null = null) {

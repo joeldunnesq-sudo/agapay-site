@@ -42,6 +42,7 @@ import '../lib/email.js';
 import '../lib/format.js';
 
 import { stripeFormConnectedRequest } from '../lib/stripe-connect.js';
+import { editRecurringGift } from '../payments/recurring-gift-edit.js';
 
 import '../lib/stripe-fees.js';
 
@@ -89,7 +90,22 @@ export async function handleDonorSubscriptionPortal(request: Request, env: Donor
     body = {};
   }
 
-  const requestedParishId = String(body.parishId || donor.defaultParishId || '').trim();
+  const action = (body as Record<string, unknown>)?.recurringGiftAction;
+  if (
+    action === 'read' ||
+    action === 'save' ||
+    action === 'payment' ||
+    action === 'complete-payment' ||
+    action === 'cancel'
+  )
+    return editRecurringGift(
+      env,
+      donor.email,
+      await loadDonorOfferings(env, donor.email, 100),
+      body as Record<string, unknown>
+    );
+
+  const requestedParishId = String(body?.parishId || donor.defaultParishId || '').trim();
   const offerings = await reconcilePendingDonorOfferings(env, await loadDonorOfferings(env, donor.email, 100));
   const recurringOfferings = offerings
     .filter(

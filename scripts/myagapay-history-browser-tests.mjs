@@ -28,6 +28,7 @@ const browser = await chromium.launch({ headless: true });
 try {
   const context = await browser.newContext({ viewport: { width: 412, height: 915 }, serviceWorkers: 'block' });
   let offline = false;
+  const edits = [];
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.hostname !== 'agapay.test') return route.fulfill({ status: 204, body: '' });
@@ -38,6 +39,21 @@ try {
         payload = { donor, parish: { id: 'test-parish', name: 'Test Parish' } };
       if (url.pathname === '/api/donor/offerings') payload = { offerings };
       if (url.pathname === '/api/donor/bookstore') payload = { orders };
+      if (url.pathname === '/api/donor/subscription-portal') {
+        const body = route.request().postDataJSON();
+        assert.equal(body.subscriptionId, 'sub_fixture');
+        edits.push(body);
+        payload = {
+          amount: 25,
+          frequency: 'monthly',
+          fundId: 'general',
+          effectiveAt: '2027-01-10T00:00:00Z',
+          funds: [
+            { id: 'general', name: 'General Operating Fund' },
+            { id: 'building', name: 'Building Fund' },
+          ],
+        };
+      }
       return route.fulfill({ json: payload });
     }
     let filename = url.pathname;
@@ -123,6 +139,35 @@ try {
     0,
     'No parish must not reuse another parish cache'
   );
+  offline = false;
+  offerings.push({
+    ...offerings[0],
+    frequency: 'monthly',
+    stripeCustomerId: 'cus_fixture',
+    stripeSubscriptionId: 'sub_fixture',
+  });
+  await page.reload();
+  await page.getByRole('heading', { name: 'Manage giving', exact: true }).waitFor();
+  const recurring = page.locator('#recurring-gifts');
+  await recurring.getByRole('button', { name: 'Edit gift' }).click();
+  await recurring.getByLabel('Gift amount').fill('35');
+  await recurring.getByLabel('Frequency').selectOption('weekly');
+  await recurring.getByLabel('Fund').selectOption('building');
+  await recurring.getByRole('button', { name: 'Save changes' }).click();
+  await recurring.getByRole('status').filter({ hasText: 'Changes scheduled' }).waitFor();
+  assert.deepEqual(edits.at(-1), {
+    subscriptionId: 'sub_fixture',
+    recurringGiftAction: 'save',
+    amount: '35',
+    frequency: 'weekly',
+    fundId: 'building',
+  });
+  for (const width of [412, 1280]) {
+    await page.setViewportSize({ width, height: 915 });
+    assert.ok(await recurring.evaluate((section) => section.scrollWidth <= section.clientWidth + 1));
+    assert.ok(await recurring.getByRole('button', { name: 'Change payment method' }).isVisible());
+    assert.ok(await recurring.getByRole('button', { name: 'Cancel gift' }).isVisible());
+  }
   errors.assertClean();
   console.log(
     'PASS - History renders Bookstore purchases, escapes titles, filters by product/year, and restores cached activity'

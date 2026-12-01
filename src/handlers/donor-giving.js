@@ -24,6 +24,7 @@ import '../lib/consumer-passkeys.js';
 import '../lib/email.js';
 import '../lib/format.js';
 import { stripeFormConnectedRequest } from '../lib/stripe-connect.js';
+import { editRecurringGift } from '../payments/recurring-gift-edit.js';
 import '../lib/stripe-fees.js';
 import {
   findRegistrationByParishId,
@@ -62,7 +63,16 @@ async function handleDonorSubscriptionPortal(request, env) {
   } catch {
     body = {};
   }
-  const requestedParishId = String(body.parishId || donor.defaultParishId || '').trim();
+  const action = body?.recurringGiftAction;
+  if (
+    action === 'read' ||
+    action === 'save' ||
+    action === 'payment' ||
+    action === 'complete-payment' ||
+    action === 'cancel'
+  )
+    return editRecurringGift(env, donor.email, await loadDonorOfferings(env, donor.email, 100), body);
+  const requestedParishId = String(body?.parishId || donor.defaultParishId || '').trim();
   const offerings = await reconcilePendingDonorOfferings(env, await loadDonorOfferings(env, donor.email, 100));
   const recurringOfferings = offerings
     .filter(

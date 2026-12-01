@@ -118,6 +118,7 @@ async function processStripeWebhookEvent(env, event) {
     }
   }
   if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
+    if (object.mode === 'setup' && object.metadata?.agapay_recurring_gift) return;
     if (object.metadata?.product === 'learn') {
       await persistLearnBillingFromStripe(env, {
         ...object,

@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>History | My AGAPAY</title>
+  <title>Manage giving | My AGAPAY</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/favicons/favicon-32x32.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/htmx.org@1.9.12"></script>
-  <link rel="stylesheet" href="/donor/style.css?v=47d3a9f85bce0227" />
+  <link rel="stylesheet" href="/donor/style.css?v=65e89de88d61cea2" />
   <script src="/pwa-register.js?v=b41a4196ec973449" defer></script>
   <script src="/donor/session.js?v=c516cd6a6611e3be"></script>
-  <script src="/myagapay-shell.js?v=61879b83e75545fc"></script>
+  <script src="/myagapay-shell.js?v=db9acd7aef76040b"></script>
   <script src="/donor/bookstore-presentation.js?v=d76ce3754db2ef2b" defer></script>
   <script src="/donor/controllers/calendar.js?v=d4a02be96ed24b8b" defer></script>
-  <script src="/donor/controllers/history.js?v=5634795bbdf2fb25" defer></script>
+  <script src="/donor/controllers/history.js?v=7760351b6634dd7f" defer></script>
   <script src="/donor/controllers/sacraments.js?v=0fcb331d33fa2cd0" defer></script>
   <script src="/donor/app.js?v=5a4606376dda074a" defer></script>
   <link rel="stylesheet" href="/styles/numbers.css" />
@@ -45,8 +45,8 @@
         <section class="history-story-hero">
           <div class="history-story-copy">
             <div class="eyebrow">Your giving story</div>
-            <h1>Your generosity, clearly remembered.</h1>
-            <p>See how your household has supported parish life, revisit every AGAPAY activity, and keep receipts and annual statements together.</p>
+            <h1>Manage giving</h1>
+            <p>Manage your recurring gifts and find your giving history, receipts, and annual statements.</p>
             <div class="history-story-latest">Latest activity · <strong id="historyLatestActivity">None</strong></div>
           </div>
           <div class="history-story-total">
@@ -72,14 +72,11 @@
             <div id="myHistoryRhythm"><p class="form-help">Loading your giving pattern…</p></div>
           </article>
         </section>
-        <section class="recurring-home-card recurring-home-card--history section-gap" aria-labelledby="historyRecurringHomeTitle">
-          <span class="recurring-home-icon" aria-hidden="true"><svg viewBox="0 0 28 28"><path d="M22 9V4l-2 2a9 9 0 1 0 2.2 9"/><path d="M22 4h-5"/><path d="M14 9v5l3 2"/></svg></span>
-          <div class="recurring-home-copy">
-            <span class="recurring-home-kicker">Your giving, your control</span>
-            <h2 id="historyRecurringHomeTitle">Manage recurring giving</h2>
-            <p id="historyRecurringHomeCopy">Review recurring offerings, update payment details, or make changes securely through Stripe.</p>
+        <section class="card section-gap" id="recurring-gifts" aria-labelledby="historyRecurringHomeTitle">
+          <div class="card-header"><h2 id="historyRecurringHomeTitle">Recurring gifts</h2><span id="recurringManageStatus" class="status-pill">Loading</span></div>
+          <div class="card-body">
+            <div class="recurring-management-list" id="recurringManagementList"><p>Loading your recurring gifts…</p></div>
           </div>
-          <button class="recurring-home-action" id="historyRecurringHomeAction" type="button" onclick="openDonorRecurringPortal('', this)">Manage recurring giving <span aria-hidden="true">→</span></button>
         </section>
         <section class="card section-gap history-overview-card">
           <div class="card-header history-timeline-header">

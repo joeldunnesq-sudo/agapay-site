@@ -11,6 +11,7 @@ import { initializeLedger, stripeClearingValidation } from '../src/accounting/in
 import { findStripePayoutLedgerAlerts } from '../src/accounting/integrations/service.js';
 import { recordGiftPayoutLinks } from '../src/accounting/ledger/gift-payouts.js';
 import { traceAccountingGift } from '../src/accounting/ledger/gift-trace.js';
+import { editRecurringGift } from '../src/payments/recurring-gift-edit.js';
 import { wireStripePayoutToAccounting } from '../src/accounting/source-wiring.js';
 import worker from '../src/worker.js';
 import { handleCheckout } from '../src/handlers/parish-checkout.js';
@@ -885,6 +886,74 @@ try {
     null
   );
   console.log('PASS - gift trace connects payment, journal, and verified payout and respects parish and staff scope');
+
+  const renewal = Math.floor(Date.now() / 1000) + 3600;
+  const recurring = {
+    status: 'active',
+    collection_method: 'charge_automatically',
+    customer: 'cus_recurring',
+    current_period_end: renewal,
+    metadata: {
+      parish_id: 'parish-a',
+      donor_email: base.donorEmail,
+      gift_type: 'general',
+      amount_cents: '1000',
+      frequency: 'monthly',
+      fund_id: 'general',
+      cover_fees: 'false',
+    },
+    items: { data: [{ quantity: 1, price: { id: 'price_current', currency: 'usd', product: 'prod_gift' } }] },
+  };
+  const stripeWrites = [];
+  globalThis.fetch = async (url, options) => {
+    assert.equal(options.headers['Stripe-Account'], 'acct_test');
+    if (url.endsWith('/v1/subscriptions/sub_gift') && (!options.method || options.method === 'GET'))
+      return Response.json(recurring);
+    if (url.includes('/v1/checkout/sessions/cs_test_setup'))
+      return Response.json({
+        mode: 'setup',
+        status: 'complete',
+        customer: 'cus_recurring',
+        created: 123,
+        metadata: { agapay_recurring_gift: 'sub_gift' },
+        setup_intent: { status: 'succeeded', payment_method: 'pm_new' },
+      });
+    stripeWrites.push(options.body);
+    if (url.endsWith('/v1/subscription_schedules'))
+      return Response.json({
+        id: 'sub_sched_gift',
+        current_phase: { start_date: renewal - 5000, end_date: renewal },
+      });
+    if (url.endsWith('/v1/prices')) return Response.json({ id: 'price_new' });
+    if (url.endsWith('/v1/billing_portal/sessions'))
+      return Response.json({ url: 'https://billing.stripe.com/session/test' });
+    if (url.endsWith('/v1/checkout/sessions')) return Response.json({ url: 'https://checkout.stripe.com/test' });
+    if (url.endsWith('/v1/subscriptions/sub_gift')) return Response.json(recurring);
+    assert.ok(url.endsWith('/v1/subscription_schedules/sub_sched_gift'));
+    return Response.json({ id: 'sub_sched_gift' });
+  };
+  const owned = [{ parishId: 'parish-a', stripeCustomerId: 'cus_recurring', stripeSubscriptionId: 'sub_gift' }];
+  const act = (recurringGiftAction, fields = {}, email = base.donorEmail) =>
+    editRecurringGift(env, email, owned, { recurringGiftAction, subscriptionId: 'sub_gift', ...fields });
+  assert.equal(
+    (await act('save', { amount: 13, frequency: 'weekly', fundId: 'general' }, 'other@example.invalid')).status,
+    404
+  );
+  assert.equal((await act('save', { amount: 13, frequency: 'once', fundId: 'general' })).status, 422);
+  assert.equal(stripeWrites.length, 0);
+  assert.equal((await (await act('read')).json()).amount, 10);
+  assert.equal((await act('save', { amount: 13, frequency: 'weekly', fundId: 'general' })).status, 200);
+  assert.equal(stripeWrites.at(-1).get('phases[0][items][0][price]'), 'price_current');
+  assert.equal(stripeWrites.at(-1).get('phases[1][start_date]'), String(renewal));
+  assert.equal(stripeWrites.at(-1).get('phases[1][metadata][amount_cents]'), '1300');
+  assert.equal(stripeWrites.at(-1).get('phases[1][metadata][frequency]'), 'weekly');
+  assert.equal((await act('payment')).status, 200);
+  assert.equal(stripeWrites.at(-1).get('mode'), 'setup');
+  assert.equal((await act('complete-payment', { sessionId: 'cs_test_setup' })).status, 200);
+  assert.equal(stripeWrites.at(-1).get('default_payment_method'), 'pm_new');
+  assert.equal((await act('cancel', { confirmCancel: true })).status, 200);
+  assert.equal(stripeWrites.at(-1).get('cancel_at_period_end'), 'true');
+  console.log('PASS - donor recurring changes begin at renewal and management links use the verified subscription');
 } finally {
   globalThis.fetch = originalFetch;
 }

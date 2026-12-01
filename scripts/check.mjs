@@ -418,9 +418,9 @@ assert.ok(
 const myAgapayHistory = await readFile("public/myagapay/giving/history.html", "utf8");
 assert.ok(
   !myAgapayGiveHome.includes("RecurringHomeAction")
-    && myAgapayHistory.includes("historyRecurringHomeAction")
-    && myAgapayHistory.includes("Manage recurring giving")
-    && myAgapayHistory.indexOf("historyRecurringHomeAction") < myAgapayHistory.indexOf("Activity Timeline")
+    && myAgapayHistory.includes("recurringManagementList")
+    && myAgapayHistory.includes("Manage giving")
+    && myAgapayHistory.indexOf("recurringManagementList") < myAgapayHistory.indexOf("Activity Timeline")
     && donorApp.includes("function renderRecurringHomeCard")
     && includesJavaScriptFragment(donorApp, 'openDonorRecurringPortal("", button)'),
   "My AGAPAY History should show recurring-giving management immediately above the activity timeline"
