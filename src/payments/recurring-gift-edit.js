@@ -32,7 +32,15 @@ async function editRecurringGift(env, donorEmail, offerings, body) {
        (parish_id, id, donor_name, action, summary, effective_at, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(parish_id, id) DO NOTHING`
     )
-      .bind(current.parish_id, id, current.donor_name || donorEmail, kind, summary, effectiveAt, createdAt)
+      .bind(
+        current.parish_id,
+        await sha256Hex(id),
+        current.donor_name || donorEmail,
+        kind,
+        summary,
+        effectiveAt,
+        createdAt
+      )
       .run();
   }
   if (action === 'payment' || action === 'complete-payment') {
