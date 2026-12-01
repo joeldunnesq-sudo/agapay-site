@@ -501,7 +501,7 @@ function accountingGiftTraceResult(gift) {
       </li>`
               )
               .join('')}</ul>`
-          : '<p>No verified payout link yet. Refresh Monthly reconciliation for the payout month to check.</p>'
+          : `<p>No verified payout link yet.</p><button type="button" class="acct-link" data-gift-month="${escapeAttr((gift.date || '').slice(0, 7))}" onclick="openAccountingGiftPayoutBackfill(this.dataset.giftMonth)">Check historical payouts</button>`
       }
       <button type="button" class="acct-link" onclick="switchTab('reconcile')">Open Monthly reconciliation</button>`
       }
@@ -553,4 +553,120 @@ async function loadAccountingGiftJournal(details) {
     panel.textContent = error.message || 'Unable to load the journal.';
   }
 }
-Object.assign(window, { accountingGiftTraceForm, lookupAccountingGift, loadAccountingGiftJournal });
+function accountingPayoutMonthLabel(value) {
+  return `${Math.floor(value / 12)}-${String((value % 12) + 1).padStart(2, '0')}`;
+}
+function accountingPayoutMonthNumber(value) {
+  if (typeof value !== 'string' || !/^(?:20|21)\d{2}-(?:0[1-9]|1[0-2])$/.test(value)) return NaN;
+  const [year, month] = value.split('-').map(Number);
+  return year * 12 + month - 1;
+}
+function accountingLastCompletedPayoutMonth() {
+  const now = /* @__PURE__ */ new Date();
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      year: 'numeric',
+      month: '2-digit',
+      timeZone: currentParish?.timezone || 'UTC',
+    }).formatToParts(now);
+    const year = Number(parts.find((part) => part.type === 'year')?.value);
+    const month = Number(parts.find((part) => part.type === 'month')?.value);
+    return year * 12 + month - 2;
+  } catch {
+    return now.getUTCFullYear() * 12 + now.getUTCMonth() - 1;
+  }
+}
+function accountingGiftPayoutBackfillForm() {
+  const last = accountingLastCompletedPayoutMonth();
+  const endMonth = accountingPayoutMonthLabel(last);
+  return `<details class="acct-card acct-gift-trace" id="accountingGiftPayoutBackfill">
+    <summary><strong>Backfill historical gift payouts</strong></summary>
+    <p>Check up to 12 completed payout months and save verified gift links for accounting lookup.</p>
+    <form class="acct-phase-form" onsubmit="submitAccountingGiftPayoutBackfill(event)">
+      <label>Start month<input type="month" name="start" placeholder="YYYY-MM" required max="${endMonth}" value="${accountingPayoutMonthLabel(last - 11)}"></label>
+      <label>End month<input type="month" name="end" placeholder="YYYY-MM" required max="${endMonth}" value="${endMonth}"></label>
+      <button type="submit" class="acct-primary">Check Stripe payouts</button>
+    </form>
+    <p class="acct-form-status" role="status"></p>
+    <ul data-gift-backfill-results></ul>
+  </details>`;
+}
+async function openAccountingGiftPayoutBackfill(giftMonth) {
+  await openAccountingGivingReconciliation();
+  const card = document.querySelector('#accountingGiftPayoutBackfill');
+  if (!card) return;
+  const first = accountingPayoutMonthNumber(giftMonth ?? null);
+  const last = accountingLastCompletedPayoutMonth();
+  if (Number.isFinite(first) && first <= last) {
+    card.querySelector('[name="start"]').value = accountingPayoutMonthLabel(first);
+    card.querySelector('[name="end"]').value = accountingPayoutMonthLabel(Math.min(first + 1, last));
+  }
+  card.open = true;
+  card.querySelector('summary')?.focus();
+}
+async function submitAccountingGiftPayoutBackfill(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const card = form.closest('details');
+  const status = card.querySelector('[role="status"]');
+  const results = card.querySelector('[data-gift-backfill-results]');
+  const button = form.querySelector('button');
+  if (button.disabled) return;
+  const fields = new FormData(form);
+  const start = accountingPayoutMonthNumber(fields.get('start'));
+  const end = accountingPayoutMonthNumber(fields.get('end'));
+  const count = end - start + 1;
+  if (!Number.isFinite(count) || count < 1 || count > 12 || end > accountingLastCompletedPayoutMonth()) {
+    status.textContent = 'Choose a range of 1 to 12 completed months.';
+    return;
+  }
+  const url = accountingApi('/integrations/give-stripe/gift-payout-backfill');
+  const headers = { ...authHeaders(), 'Content-Type': 'application/json' };
+  const inputs = form.querySelectorAll('input');
+  button.disabled = true;
+  inputs.forEach((input) => {
+    input.disabled = true;
+  });
+  results.replaceChildren();
+  let verified = 0;
+  let month = '';
+  try {
+    for (let current = start; current <= end && form.isConnected; current++) {
+      month = accountingPayoutMonthLabel(current);
+      status.textContent = `Checking ${month} (${current - start + 1} of ${count})…`;
+      const response = await fetch(url, { method: 'POST', headers, body: JSON.stringify({ month }) });
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 401 || response.status === 403)
+        throw new Error('Sign in with an Accounting profile that can backfill Stripe integrations.');
+      if (!response.ok) throw new Error(result.message || result.error || 'Unable to check payouts.');
+      const line = document.createElement('li');
+      if (result.complete) verified++;
+      const links = `${result.links || 0} verified payout link${result.links === 1 ? '' : 's'}`;
+      const state = result.alreadyComplete ? 'Already checked' : result.complete ? 'Checked' : 'Needs review';
+      line.textContent = `${month} · ${state} · ${links}`;
+      if (result.issues?.length) {
+        const issues = document.createElement('small');
+        issues.textContent = result.issues.slice(0, 2).join(' ');
+        line.append(issues);
+      }
+      results.append(line);
+    }
+    const review = count - verified;
+    status.textContent = `${verified} of ${count} months fully checked.${review ? ` ${review} need${review === 1 ? 's' : ''} review.` : ''}`;
+  } catch (error) {
+    status.textContent = `Stopped at ${month}. ${error.message} Submit the same range to resume.`;
+  } finally {
+    button.disabled = false;
+    inputs.forEach((input) => {
+      input.disabled = false;
+    });
+  }
+}
+Object.assign(window, {
+  accountingGiftTraceForm,
+  lookupAccountingGift,
+  loadAccountingGiftJournal,
+  accountingGiftPayoutBackfillForm,
+  openAccountingGiftPayoutBackfill,
+  submitAccountingGiftPayoutBackfill,
+});

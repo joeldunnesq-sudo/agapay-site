@@ -1,9 +1,20 @@
 // Generated from src/accounting/ledger/gift-payouts.ts by npm run build:server. Do not edit.
-async function recordGiftPayoutLinks(db, parishId, month, links) {
-  if (!links.length) return;
-  await db
-    .prepare(
-      `INSERT INTO giving_payout_gifts
+function giftPayoutMonthKey(parishId, stripeAccountId, month) {
+  return `giving-payout-backfill:${parishId}:${stripeAccountId}:${month}`;
+}
+async function completedGiftPayoutMonth(db, parishId, stripeAccountId, month) {
+  return db
+    .prepare(`SELECT json_extract(value,'$.links') links FROM app_settings WHERE key=?`)
+    .bind(giftPayoutMonthKey(parishId, stripeAccountId, month))
+    .first();
+}
+async function recordGiftPayoutLinks(db, parishId, month, links, completedStripeAccountId = '') {
+  const writes = [];
+  if (links.length) {
+    writes.push(
+      db
+        .prepare(
+          `INSERT INTO giving_payout_gifts
        (parish_id, gift_id, payout_id, balance_transaction_id, report_month, net_cents)
        SELECT ?1, json_extract(value,'$.giftId'), json_extract(value,'$.payoutId'),
               json_extract(value,'$.balanceTransactionId'), ?2, json_extract(value,'$.netCents')
@@ -11,8 +22,25 @@ async function recordGiftPayoutLinks(db, parishId, month, links) {
        ON CONFLICT(parish_id,gift_id,payout_id,balance_transaction_id) DO UPDATE SET
          report_month=excluded.report_month, net_cents=excluded.net_cents
        WHERE report_month<>excluded.report_month OR net_cents<>excluded.net_cents`
-    )
-    .bind(parishId, month, JSON.stringify(links))
-    .run();
+        )
+        .bind(parishId, month, JSON.stringify(links))
+    );
+  }
+  if (completedStripeAccountId) {
+    writes.push(
+      db
+        .prepare(
+          `INSERT INTO app_settings (key,value,updated_at) VALUES (?,?,?)
+       ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at`
+        )
+        .bind(
+          giftPayoutMonthKey(parishId, completedStripeAccountId, month),
+          JSON.stringify({ parishId, links: links.length }),
+          /* @__PURE__ */ new Date().toISOString()
+        )
+    );
+  }
+  if (writes.length === 1) await writes[0].run();
+  else if (writes.length > 1) await db.batch(writes);
 }
-export { recordGiftPayoutLinks };
+export { completedGiftPayoutMonth, recordGiftPayoutLinks };
