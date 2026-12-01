@@ -99,4 +99,10 @@
     <path d="M8 13l2 2a2 2 0 0 0 3 0l4-4"/>
     <path d="m8 13-2 2"/>
   </symbol>
+  <symbol id="community" viewBox="0 0 24 24">
+    <circle cx="12" cy="7" r="2.8"/>
+    <circle cx="5" cy="9.5" r="2"/>
+    <circle cx="19" cy="9.5" r="2"/>
+    <path d="M7.5 20v-1.4a4.5 4.5 0 0 1 9 0V20M2 19v-1.3a3.3 3.3 0 0 1 4.5-3.1M22 19v-1.3a3.3 3.3 0 0 0-4.5-3.1"/>
+  </symbol>
 </svg>

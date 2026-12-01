@@ -189,7 +189,7 @@ assert.match(shell, /pathname\.startsWith\("\/myagapay\/library"\)/);
 assert.match(donorPage, /<h1[^>]*>A place to read and reflect<\/h1>/);
 assert.match(donorPage, /class="koinonia-mobile-appbar"/);
 assert.match(donorPage, /class="page koinonia-inner-shell library-page"/);
-assert.match(donorPage, /class="library-hero"/);
+assert.match(donorPage, /class="library-hero parish-feature-hero"/);
 assert.match(donorPage, /id="libraryStarterNote"/);
 assert.match(donorPage, /koinonia-inner\.css\?v=20260915spacing1/);
 assert.ok(

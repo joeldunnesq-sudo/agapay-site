@@ -11,7 +11,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/donor/style.css?v=47d3a9f85bce0227" />
   <link rel="stylesheet" href="/myagapay/koinonia-inner.css?v=20260915spacing1" />
-  <link rel="stylesheet" href="/myagapay/library.css?v=e55707c55f18e340" />
+  <link rel="stylesheet" href="/myagapay/library.css?v=837c94c1e7f7311e" />
+  <link rel="stylesheet" href="/myagapay/parish-feature-hero.css?v=10c38c2f8abbb135" />
   <script src="/pwa-register.js?v=b41a4196ec973449" defer></script>
   <script src="/donor/session.js?v=c516cd6a6611e3be"></script>
   <script src="/myagapay-shell.js?v=61879b83e75545fc"></script>
@@ -37,13 +38,18 @@
       <header class="koinonia-mobile-appbar"><a class="koinonia-mobile-brand" href="/myagapay/" aria-label="Open My AGAPAY"><span class="koinonia-mobile-mark" aria-hidden="true"><img src="/mark.png" alt="" /></span><span><strong>MY AGAPAY</strong><small>Parish Library</small></span></a><button class="koinonia-mobile-menu-toggle" type="button" data-myagapay-app-menu-toggle aria-label="Open My AGAPAY navigation"><span class="koinonia-mobile-menu-icon" aria-hidden="true"><span></span><span></span><span></span></span></button></header>
       <div class="topbar"><div class="topbar-title">Parish Library</div></div>
       <div class="page koinonia-inner-shell library-page">
-        <section class="library-hero" aria-labelledby="libraryHeading">
-          <div class="library-hero-art">
-            <img src="/images/app/bookstore-still-life.png" alt="" class="library-hero-image" />
+        <section class="library-hero parish-feature-hero" aria-labelledby="libraryHeading">
+          <div class="parish-feature-hero-art" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M6.5 3.5H19v13H6.5a2 2 0 0 0 0 4H19M6.5 3.5A2.5 2.5 0 0 0 4 6v12.5M17.5 16.5v4M11.75 6.5v7m-2.5-4.5h5"/></svg>
           </div>
-          <div class="library-hero-copy">
+          <div class="parish-feature-hero-copy">
+            <p class="parish-feature-hero-eyebrow">Parish Library</p>
             <h1 id="libraryHeading">A place to read and reflect</h1>
             <p>Prayers, service texts, and guides for life in the Church.</p>
+            <figure class="parish-feature-hero-quote">
+              <blockquote cite="https://www.newadvent.org/fathers/230309.htm"><p>“Procure books that will be medicines for the soul.”</p></blockquote>
+              <figcaption>St. John Chrysostom · <cite><a href="https://www.newadvent.org/fathers/230309.htm" target="_blank" rel="noopener noreferrer">Homily 9 on Colossians</a></cite></figcaption>
+            </figure>
           </div>
         </section>
         <div class="library-collection">

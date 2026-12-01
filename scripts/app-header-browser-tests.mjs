@@ -130,7 +130,9 @@ try {
             ? 'text/css'
             : filename.endsWith('.html')
               ? 'text/html'
-              : 'application/octet-stream',
+              : filename.endsWith('.svg')
+                ? 'image/svg+xml'
+                : 'application/octet-stream',
       });
     } catch {
       return route.fulfill({ status: 404, body: '' });
@@ -503,8 +505,9 @@ try {
     .locator('#directoryAvailability')
     .getByText('Your parish directory isn’t open yet.', { exact: false })
     .waitFor();
-  await page.getByRole('img', { name: /Holy Trinity icon by Saint Andrei Rublev/ }).waitFor();
-  await page.waitForFunction(() => document.querySelector('#directoryAvailability img')?.naturalWidth > 0);
+  await page.waitForFunction(
+    () => document.querySelector('#directoryAvailability .parish-feature-hero-art svg use')?.getBBox().width > 0
+  );
   assert.equal(await page.locator('#memberDirectory').isVisible(), false);
   await page.getByRole('button', { name: 'Set up family information' }).click();
   await page.getByRole('button', { name: 'Create a new household' }).click();
