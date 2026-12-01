@@ -314,7 +314,7 @@ assert.match(serviceWorker, /addEventListener\(['"]push['"]/);
 assert.match(serviceWorker, /addEventListener\(['"]notificationclick['"]/);
 assert.match(
   pushUi,
-  /enable\?\.addEventListener\(["']click["'], async \(\) => \{[\s\S]*Notification\.requestPermission\(\)/,
+  /async function enableNotifications\(button\) \{[\s\S]*Notification\.requestPermission\(\)[\s\S]*enable\.addEventListener\(["']click["'], \(\) => void enableNotifications\(enable\)\)/,
   'notification permission must only be requested from the explicit enable click'
 );
 assert.match(pushUi, /isIosDevice\(\) && !isStandalone\(\)/);

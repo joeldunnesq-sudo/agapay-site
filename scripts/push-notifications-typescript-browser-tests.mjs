@@ -10,13 +10,18 @@ try {
   async function setup(options = {}) {
     const page = await browser.newPage({ viewport: { width: 393, height: 873 } });
     page.on('pageerror', (error) => errors.push(error.message));
+    const account = options.withToggle
+      ? await readFile(new URL('../public/myagapay/account.html', import.meta.url), 'utf8')
+      : '';
     await page.setContent(
-      options.withPreferences
-        ? markup.replace(
-            '<p data-push-status>',
-            '<fieldset data-push-preferences hidden><input type="checkbox" data-push-preference="updates" checked /><input type="checkbox" data-push-preference="calendar" checked /><input type="checkbox" data-push-preference="media" checked /></fieldset><button data-push-save hidden>Save preferences</button><p data-push-status>'
-          )
-        : markup
+      account
+        ? account.match(/<section class="account-panel" id="notifications"[\s\S]*?<\/section>/)[0]
+        : options.withPreferences
+          ? markup.replace(
+              '<p data-push-status>',
+              '<fieldset data-push-preferences hidden><input type="checkbox" data-push-preference="updates" checked /><input type="checkbox" data-push-preference="calendar" checked /><input type="checkbox" data-push-preference="media" checked /></fieldset><button data-push-save hidden>Save preferences</button><p data-push-status>'
+            )
+          : markup
     );
     await page.evaluate((options) => {
       const state = (window.pushTest = {
@@ -113,7 +118,11 @@ try {
     await page.addScriptTag({ content: script });
     await page.evaluate(() => document.dispatchEvent(new Event('DOMContentLoaded')));
     if (options.unauthorized) await page.waitForFunction(() => window.pushTest.unauthorized === 1);
-    else await page.waitForFunction(() => document.querySelector('[data-push-status]').textContent !== '');
+    else
+      await page.waitForFunction(() => {
+        const text = document.querySelector('[data-push-status]').textContent.trim();
+        return text && text !== 'Checking this device…';
+      });
     return page;
   }
   const preferences = await setup({
@@ -134,6 +143,48 @@ try {
   });
   assert.equal(await preferences.evaluate(() => window.pushTest.permissions), 0);
   await preferences.close();
+  for (const width of [393, 1280]) {
+    const account = await setup({
+      withToggle: true,
+      existing: true,
+      savedPreferences: { updates: true, calendar: false, media: true },
+    });
+    await account.setViewportSize({ width, height: 873 });
+    const accountCss = await readFile(new URL('../public/myagapay/account.css', import.meta.url), 'utf8');
+    await account.addStyleTag({ content: accountCss });
+    const toggle = account.getByRole('switch', { name: 'Push notifications' });
+    assert.equal(await toggle.getAttribute('aria-checked'), 'true');
+    await toggle.press('Space');
+    await account.getByText('Notifications are off on this device.').waitFor();
+    assert.equal(await toggle.getAttribute('aria-checked'), 'false');
+    assert.deepEqual(await account.evaluate(() => window.pushTest.requests.at(-1).body.preferences), {
+      updates: false,
+      calendar: false,
+      media: false,
+    });
+    await toggle.click();
+    await account.getByText('Notifications are enabled on this device.').waitFor();
+    assert.equal(await toggle.getAttribute('aria-checked'), 'true');
+    assert.deepEqual(await account.evaluate(() => window.pushTest.requests.at(-1).body.preferences), {
+      updates: true,
+      calendar: true,
+      media: true,
+    });
+    assert.equal(await account.evaluate(() => window.pushTest.permissions), 0);
+    assert.ok(await account.locator('#notifications').evaluate((card) => card.scrollWidth <= card.clientWidth));
+    await account.evaluate(() => {
+      window.pushTest.fail = '/subscribe';
+    });
+    await toggle.click();
+    await account.getByText('Please retry push').waitFor();
+    assert.equal(await toggle.getAttribute('aria-checked'), 'true');
+    await account.close();
+  }
+  const firstEnable = await setup({ withToggle: true });
+  await firstEnable.getByRole('switch', { name: 'Push notifications' }).click();
+  await firstEnable.getByText('Notifications are enabled on this device.').waitFor();
+  assert.equal(await firstEnable.evaluate(() => window.pushTest.permissions), 1);
+  await firstEnable.close();
   for (const options of [
     { ios: true },
     { ipad: true },
