@@ -251,7 +251,10 @@ for await (const pagePath of glob("**/*.html", { cwd: "public" })) {
 assert.ok(includesJavaScriptFragment(pwaHomeInstall, 'isLegacyHomepageLaunch()') && includesJavaScriptFragment(pwaHomeInstall, 'window.location.replace("/myagapay/login?source=pwa")'), "existing homepage-installed My AGAPAY icons should be repaired to open the login page");
 assert.ok(rootManifest.includes('"orientation": "portrait-primary"'), "root PWA manifest should prefer the phone-first portrait orientation");
 assert.ok(givingOverviewPage.includes('/pwa-register.js') && givingOverviewPage.includes('/myagapay/manifest.webmanifest'), "Give homepage should remain installable without carrying a separate marketing-page installer");
-assert.ok(/class="give-hero-actions"[\s\S]{0,500}href="#pricing"[\s\S]{0,80}>See plans and pricing<\/a>/.test(givingOverviewPage), "Give homepage hero should link directly to the consolidated pricing section");
+const giveHeroActions = givingOverviewPage.match(/<div class="give-hero-actions">([\s\S]*?)<\/div>/)?.[1] || "";
+assert.match(giveHeroActions, /href="\/myagapay\/signup">Create My AGAPAY account<\/a>[\s\S]*href="\/give\/find-parish">Find your parish<\/a>/, "Give homepage hero should lead with account creation and parish discovery");
+const giveHeroParishLinks = givingOverviewPage.match(/<div class="give-hero-parish-links">([\s\S]*?)<\/div>/)?.[1] || "";
+assert.match(giveHeroParishLinks, /href="#pricing">See plans and pricing<\/a>[\s\S]*href="\/give\/request-demo">Request a parish demo<\/a>/, "Give homepage hero should still offer pricing and a demo to parish teams");
 assert.ok(!givingOverviewPage.includes("three.module.js") && !givingOverviewPage.includes("gsap@"), "the consolidated Give page should not load the retired animation runtime");
 assert.ok(adminHtml.includes('/admin/manifest.webmanifest') && adminLoginHtml.includes('/admin/manifest.webmanifest'), "admin console should install with the dedicated AGAPAY Admin manifest");
 assert.ok(adminHtml.includes('/images/app/agapay-admin.png') && adminLoginHtml.includes('/images/app/agapay-admin.png') && adminManifest.includes('/images/app/agapay-admin.png'), "admin PWA should use the dedicated admin app icon");
@@ -804,10 +807,10 @@ assert.ok(donorApp.includes("priestName: slot.priestName") && includesJavaScript
 assert.ok(donorApp.includes("handleDonorCheckoutReturn"), "donor dashboard should confirm returned Stripe checkout sessions");
 const givingOverview = await readFile("public/give/index.html", "utf8");
 const giveStyles = await readFile("public/styles/give.css", "utf8");
-assert.ok(givingOverview.includes("Custom-Built Orthodox Church Management Software") && givingOverview.includes("Orthodox tithing app"), "Giving overview should target Orthodox church management and tithing search intent");
+assert.ok(givingOverview.includes("<title>Tithing App for Orthodox Parishes | AGAPAY</title>"), "Giving overview should lead with the tithing app in search results");
 assert.ok(givingOverview.includes('"SoftwareApplication"') && givingOverview.includes('"@type": "FAQPage"'), "Giving overview should include software and FAQ structured data");
 assert.ok(givingOverview.includes('"@type": "WebSite"') && givingOverview.includes('"@type": "WebPage"'), "Giving overview should connect WebSite and WebPage structured data to the app");
-assert.ok(givingOverview.includes("The Orthodox Giving App <em>for all of parish life.</em>") && givingOverview.includes("One system, not six"), "Giving overview should present one connected Orthodox platform");
+assert.ok(givingOverview.includes("One system, not six"), "Giving overview should present one connected Orthodox platform");
 for (const pillar of ["Giving &amp; Stewardship", "Parish Life", "Directory &amp; Households", "Sacraments &amp; Services", "Parish Bookstore", "Accounting"]) {
   assert.ok(givingOverview.includes(pillar), `Giving overview should include the live ${pillar} pillar`);
 }
@@ -833,7 +836,7 @@ assert.ok(platformHome.includes("Orthodox Tithing App") && platformHome.includes
 assert.ok(platformHome.includes("preview/home.jpg?v=") && platformHome.includes("data-src=\"/images/app/screenshots/preview/bookstore.jpg?v=") && platformHome.includes('width="720" height="1560"'), "homepage should use right-sized screenshots and defer inactive app rooms");
 assert.ok(platformHome.includes("Parish Life") && platformHome.includes("Sacraments") && platformHome.includes("Accounting"), "platform homepage should surface community, pastoral, and financial operations");
 assert.ok(platformHome.includes('src="' + appAssetUrl('/site-chrome.js') + '"'), "platform homepage should render the canonical navigation that routes giving-focused visitors to /give");
-assert.ok(givingOverview.includes('rel="canonical" href="https://agapay.app/give"') && givingOverview.includes("The Orthodox Giving App <em>for all of parish life.</em>"), "the consolidated Give page should publish one canonical URL and the approved Orthodox giving headline");
+assert.ok(givingOverview.includes('rel="canonical" href="https://agapay.app/give"') && givingOverview.includes("Tithing app <em>for Orthodox parishes.</em>"), "the consolidated Give page should publish one canonical URL and the tithing app headline");
 assert.ok(
   giveStyles.includes(".give-hero h1 em { display: block;")
     && giveStyles.includes("font: italic 500 clamp(2.45rem,5.2vw,4.5rem)/.98 var(--give-serif)")
