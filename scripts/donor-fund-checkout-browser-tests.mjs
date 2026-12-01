@@ -121,6 +121,18 @@ try {
     'Active Campaigns',
     'Prayer & Remembrance',
   ];
+  const fitsOnOneLine = (link) => {
+    const label = link.querySelector('strong');
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const text = range.getBoundingClientRect();
+    const arrow = link.querySelector('.giving-recurring-arrow').getBoundingClientRect();
+    return range.getClientRects().length === 1 && text.right <= arrow.left;
+  };
+  await page.setViewportSize({ width: 320, height: 844 });
+  const narrowButton = page.locator('.donor-phone .giving-recurring-bar');
+  assert.ok(await narrowButton.isVisible());
+  assert.ok(await narrowButton.evaluate(fitsOnOneLine), 'The full button label fits at 320px');
   for (const [layout, width] of [
     ['.donor-phone', 390],
     ['#giving-dashboard', 1280],
@@ -129,10 +141,13 @@ try {
     const dashboard = page.locator(layout);
     const manageGifts = dashboard.getByRole('link', { name: 'Start or manage a recurring gift', exact: true });
     await manageGifts.waitFor({ state: 'visible' });
+    assert.ok(await manageGifts.evaluate(fitsOnOneLine), 'The label fits without overlapping the arrow');
     assert.equal(await manageGifts.getAttribute('href'), '/myagapay/giving/history#recurring-gifts');
-    assert.ok(await manageGifts.evaluate((link) =>
-      Boolean(link.nextElementSibling?.matches('.quick-give-grid, .desktop-quick-grid'))
-    ));
+    assert.ok(
+      await manageGifts.evaluate((link) =>
+        Boolean(link.nextElementSibling?.matches('.quick-give-grid, .desktop-quick-grid'))
+      )
+    );
     await dashboard.getByRole('heading', { name: 'Nativity Alms' }).waitFor();
     assert.equal(await dashboard.getByText('Home parish', { exact: true }).count(), 0);
     assert.deepEqual(
