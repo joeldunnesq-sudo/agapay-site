@@ -212,9 +212,7 @@ function parishLifeTierSectionsHtml(communicationsEnabled) {
         <div class="parish-life-recording-list" id="parishLifeListenItems"${communicationsEnabled ? '' : ' data-podcasts-only'}><p class="sw-tool-loading parish-life-section-loading" role="status">Loading audio…</p></div>
       </section>
     </div>
-    ${
-      communicationsEnabled
-        ? `<section class="parish-life-home-section parish-life-video-library" aria-labelledby="recentVideosHeading">
+    <section class="parish-life-home-section parish-life-video-library" aria-labelledby="recentVideosHeading">
       <div class="parish-video-feature parish-video-feature--home">
         <h3 id="recentVideosHeading"><a href="/myagapay/media">Video Library</a></h3>
         <nav class="parish-life-video-links" aria-label="Video Library sections">
@@ -222,13 +220,15 @@ function parishLifeTierSectionsHtml(communicationsEnabled) {
           <a href="/myagapay/media?view=teachings"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3V9Z"/></svg>Teachings</a>
         </nav>
       </div>
-      <div class="parish-life-video-preview">
+      ${
+        communicationsEnabled
+          ? `<div class="parish-life-video-preview" hidden>
         <h4>Latest video</h4>
         <div class="parish-life-video-grid" id="parishLifeVideos"><p class="sw-tool-loading parish-life-section-loading" role="status">Loading videos…</p></div>
-      </div>
-    </section>`
-        : ''
-    }
+      </div>`
+          : ''
+      }
+    </section>
       </div>
     </section>
     <div id="parishLifeNewsMount">
@@ -468,7 +468,8 @@ function renderParishLifeListenItems() {
 }
 function renderRecentVideos(media = {}) {
   const target = document.getElementById('parishLifeVideos');
-  if (!target) return;
+  if (!target || media.available !== true) return;
+  target.closest('.parish-life-video-preview').hidden = false;
   const nativeVideos = (media.videos || []).filter((video) => !video.status || video.status === 'published');
   const curatedYouTube = (media.youtube || []).map((video) => ({ ...video, youtubeVideo: true }));
   const latestYouTube = media.youtubeLatest ? { ...media.youtubeLatest, youtubeVideo: true } : null;

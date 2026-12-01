@@ -20,12 +20,12 @@ interface DonorYouTubeChannel {
   channelTitle?: string;
 }
 interface DonorMediaPayload {
+  available?: boolean;
   parish?: { name?: string };
   videos?: DonorMediaVideo[];
   youtube?: DonorYouTubeVideo[];
   youtubeChannel?: DonorYouTubeChannel | null;
   youtubeLatest?: DonorYouTubeVideo | null;
-  error?: string;
 }
 interface YouTubeMediaTrigger {
   dataset: { youtubeVideoId?: string; youtubeTitle?: string };
@@ -232,23 +232,42 @@ function initializeVideoLibraryTabs() {
   select(videoLibraryViewFromUrl());
 }
 
+function renderIntroductoryTeachings(note?: string) {
+  if (note) document.getElementById('mediaIntroductoryNote')!.textContent = note;
+  document.getElementById('mediaIntroductoryGrid')!.innerHTML = INTRODUCTORY_ORTHODOX_VIDEOS.map(
+    ({ id, title, publisher }) =>
+      youtubeCard({
+        title,
+        publisher,
+        youtubeUrl: `https://youtu.be/${id}`,
+        thumbnailUrl: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+      })
+  ).join('');
+  document.getElementById('mediaIntroductoryTeachings')!.hidden = false;
+}
+
 async function loadMedia() {
   const status = document.getElementById('mediaStatus')!;
+  const skeleton = document.getElementById('mediaSkeleton')!;
   try {
     const response = await fetch('/api/donor/videos', {
       headers: window.MyAgapayShell?.authHeaders() || {},
       cache: 'no-store',
     });
     if (window.MyAgapayShell?.handleUnauthorized(response)) return;
+    status.hidden = true;
+    skeleton.hidden = true;
+    if (!response.ok && response.status !== 403) throw new Error('Parish videos unavailable');
+    const accessNote =
+      'You can watch these introductory videos now. Your parish’s videos will appear here when Parish Life is active and your membership is approved.';
+    if (response.status === 403) return renderIntroductoryTeachings(accessNote);
     const data: DonorMediaPayload = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Unable to load Media.');
+    if (data.available !== true) return renderIntroductoryTeachings(accessNote);
     document.getElementById('mediaParishName')!.textContent = data.parish?.name || 'Your parish';
     const videos = data.videos || [];
     const youtube = data.youtube || [];
     const youtubeChannel = data.youtubeChannel || null;
     const youtubeLatest = data.youtubeLatest || null;
-    document.getElementById('mediaSkeleton')!.hidden = true;
-    status.hidden = true;
     if (videos.length) {
       document.getElementById('nativeMediaSection')!.hidden = false;
       document.getElementById('mediaFeatured')!.innerHTML = nativeCard(videos[0]!, true);
@@ -258,16 +277,7 @@ async function loadMedia() {
           .map((item) => nativeCard(item))
           .join('') || '<p class="media-empty">More parish video will appear here.</p>';
     } else if (!youtube.length && !youtubeChannel) {
-      document.getElementById('mediaIntroductoryGrid')!.innerHTML = INTRODUCTORY_ORTHODOX_VIDEOS.map(
-        ({ id, title, publisher }) =>
-          youtubeCard({
-            title,
-            publisher,
-            youtubeUrl: `https://youtu.be/${id}`,
-            thumbnailUrl: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
-          })
-      ).join('');
-      document.getElementById('mediaIntroductoryTeachings')!.hidden = false;
+      renderIntroductoryTeachings();
     }
     if (youtube.length || youtubeChannel) {
       document.getElementById('youtubeMediaSection')!.hidden = false;
@@ -294,10 +304,12 @@ async function loadMedia() {
           dataset: { youtubeVideoId: requestedYouTubeId, youtubeTitle: requested.title || 'YouTube video' },
         });
     }
-  } catch (error) {
-    document.getElementById('mediaSkeleton')!.hidden = true;
-    status.hidden = false;
-    status.textContent = (error as Error).message || 'Unable to load Media.';
+  } catch {
+    skeleton.hidden = true;
+    status.hidden = true;
+    renderIntroductoryTeachings(
+      'Parish videos are temporarily unavailable. You can still watch these introductory videos.'
+    );
   }
 }
 
