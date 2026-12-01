@@ -265,6 +265,11 @@ try {
       'Parish Audio',
       'Orthodox Radio',
     ]);
+    assert.equal(
+      await audioLinks.getByRole('link').evaluateAll((links) => new Set(links.map((link) => link.offsetTop)).size),
+      1,
+      `The three audio shortcuts stay in one row at ${width}px`
+    );
     for (const navigation of [audioLinks, videoLinks]) {
       assert.ok(
         await navigation.evaluate((element) => {
@@ -279,6 +284,22 @@ try {
     }
     await audioToggle.press('Enter');
     assert.equal(await audioToggle.getAttribute('aria-expanded'), 'false');
+    const audioRow = await audioLinks.boundingBox();
+    const videoRow = await videoLinks.boundingBox();
+    assert.ok(
+      audioRow && videoRow && Math.abs(audioRow.x - videoRow.x) <= 1 && Math.abs(audioRow.width - videoRow.width) <= 1,
+      `The two libraries' shortcut rows align at ${width}px`
+    );
+    const [streamsButton, teachingsButton] = await videoLinks.getByRole('link').all();
+    const streamsBounds = await streamsButton.boundingBox();
+    const teachingsBounds = await teachingsButton.boundingBox();
+    assert.ok(
+      streamsBounds &&
+        teachingsBounds &&
+        Math.abs(streamsBounds.width - teachingsBounds.width) <= 1 &&
+        Math.abs(streamsBounds.width + teachingsBounds.width + 6 - videoRow.width) <= 1,
+      `The two video buttons evenly fill their row at ${width}px`
+    );
     assert.equal(await homeContinue.isVisible(), false);
     assert.equal(await page.locator('#parishLifeListenItems').isVisible(), false);
     assert.equal(await parishAudio.isVisible(), true);
@@ -301,6 +322,10 @@ try {
   const streamsTab = page.getByRole('tab', { name: 'Streams', exact: true });
   const teachingsTab = page.getByRole('tab', { name: 'Teachings', exact: true });
   await page.getByRole('tab', { name: 'Streams', selected: true }).waitFor();
+  const streamsNote = page.getByText(
+    'You can watch St. Jonah’s broadcasts here until your church can add its own stream.'
+  );
+  await streamsNote.waitFor();
   const streamsGrid = page.locator('#mediaStreamsGrid');
   const firstStream = streamsGrid.getByRole('button', { name: /Fixture service 1/ });
   await firstStream.waitFor();
@@ -315,6 +340,7 @@ try {
   await page.waitForURL('**/myagapay/media?view=teachings');
   assert.equal(await teachingsTab.getAttribute('aria-selected'), 'true');
   assert.equal(await streamsGrid.isVisible(), false);
+  assert.equal(await streamsNote.isVisible(), false);
   await page.locator('#mediaFeatured').getByText('Older pinned video', { exact: true }).waitFor();
   await page.goBack();
   await page.getByRole('tab', { name: 'Streams', selected: true }).waitFor();
