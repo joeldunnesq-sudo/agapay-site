@@ -4,6 +4,12 @@ import { chromium } from 'playwright';
 
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext();
+await context.addInitScript(() => {
+  if (!location.pathname.startsWith('/give/embed/')) return;
+  Object.defineProperty(window, 'isSecureContext', { value: false });
+  Object.defineProperty(crypto, 'subtle', { value: undefined });
+  Object.defineProperty(crypto, 'randomUUID', { value: undefined });
+});
 const page = await context.newPage();
 const errors = [];
 page.on('pageerror', (error) => errors.push(error.message));
@@ -13,6 +19,7 @@ const files = new Map([
   ['/give/embed/general-only', ['public/give/embed.html', 'text/html']],
   ['/give/embed.css', ['public/give/embed.css', 'text/css']],
   ['/give/embed.js', ['public/give/embed.js', 'text/javascript']],
+  ['/give/checkout-attempt.js', ['public/give/checkout-attempt.js', 'text/javascript']],
 ]);
 await context.route('**/*', async (route) => {
   const url = new URL(route.request().url());
@@ -141,12 +148,18 @@ try {
       custom.locator('#checkoutButton').click(),
     ]);
     const payload = request.postDataJSON();
+    assert.match(request.headers()['idempotency-key'], /^[a-f0-9-]{36}$/);
     assert.equal(payload.giftType, fundId ? 'fund' : 'stewardship');
     assert.equal(payload.fundId, fundId);
     assert.equal(payload.fund, fundId ? fundName : '');
     assert.equal(payload.frequency, frequency);
     assert.equal(payload.source, 'embed');
     await custom.getByText('Checkout intercepted by test.').waitFor();
+    assert.equal(
+      await custom.locator('#checkoutButton').evaluate(() => sessionStorage.getItem('agapay.giving.checkout.embed')),
+      null,
+      'a context without SubtleCrypto keeps gift details out of browser storage'
+    );
   }
 
   // Exercise the actual dashboard dialog and copied snippet without backend fixtures.

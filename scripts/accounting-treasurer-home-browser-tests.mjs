@@ -360,6 +360,65 @@ try {
     api['/accounting/integrations/give-stripe/settings'] = { body: { settings: {} } };
     api['/accounting/integrations/give-stripe/overview'] = { body: { overview: {} } };
     api['/accounting/integrations/give-stripe/clearing'] = { body: { clearing: {} } };
+    api['/accounting/ledger/gift-trace'] = (request) => {
+      assert.equal(new URL(request.url()).searchParams.get('reference'), 'pi_sunday_gift');
+      const journal = {
+        journal_entry_id: 'sunday-gift',
+        entry_number: 'JE-0042',
+        journal_status: 'posted',
+        status: 'posted',
+      };
+      return {
+        body: {
+          trace: {
+            gifts: [
+              {
+                id: 'cs_sunday_gift',
+                paymentIntentId: 'pi_sunday_gift',
+                amountCents: 2500,
+                fund: 'General Operating Fund',
+                date: '2026-10-05',
+                paymentStatus: 'paid',
+                ledgerEvents: [
+                  { ...journal, source_type: 'donation_succeeded', source_event_id: 'give:cs_sunday_gift:succeeded' },
+                ],
+                payouts: [
+                  {
+                    payout_id: 'po_sunday_gift',
+                    balance_transaction_id: 'txn_sunday_gift',
+                    report_month: '2026-10',
+                    net_cents: 2400,
+                    journals: [
+                      {
+                        ...journal,
+                        source_type: 'stripe_payout_paid',
+                        bankMatches: [{ status: 'completed', end_date: '2026-10-31' }],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      };
+    };
+    api['/accounting/journals/sunday-gift'] = {
+      body: {
+        entry: {
+          postingDate: '2026-10-05',
+          lines: [
+            {
+              accountNumber: '1030',
+              accountName: 'Stripe clearing',
+              fundName: 'General Operating Fund',
+              debitAmount: 2500,
+              creditAmount: 0,
+            },
+          ],
+        },
+      },
+    };
     api['/accounting/commerce/overview'] = { body: { overview: {} } };
     api['/accounting/integrations/give-stripe/payout-alerts'] = (request) => {
       assert.equal(new URL(request.url()).searchParams.get('month'), '2026-10');
@@ -681,6 +740,15 @@ try {
       await workspaceNav.getByRole('button', { name: 'Money in & out' }).click();
       await page.locator('[data-accounting-view="ledger"]').click();
       await pane.locator('.acct-register-hero').waitFor();
+      const giftTrace = pane.getByRole('region', { name: 'Trace an online gift' });
+      await giftTrace.getByRole('textbox').fill('pi_sunday_gift');
+      await giftTrace.getByRole('button', { name: 'Look up gift' }).click();
+      await giftTrace.getByText('po_sunday_gift', { exact: true }).waitFor();
+      await giftTrace.getByText('Gift received · Posted · JE-0042').click();
+      await giftTrace.getByText('1030 · Stripe clearing · General Operating Fund', { exact: false }).waitFor();
+      await page.setViewportSize({ width: 390, height: 844 });
+      assert.ok(await giftTrace.evaluate((element) => element.scrollWidth <= element.clientWidth + 1));
+      await page.setViewportSize({ width: 1280, height: 720 });
       await page.getByRole('button', { name: 'Accountant view' }).click();
       await page.getByRole('button', { name: 'Overview', exact: true }).click();
       await pane.locator('.acct-suite-stats').waitFor();

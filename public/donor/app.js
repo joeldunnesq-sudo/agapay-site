@@ -2032,24 +2032,20 @@ async function submitCommemoration(event) {
       return;
     }
     setDonorStatus('Preparing commemoration checkout...');
-    const data = await donorApi('/api/create-checkout-session', {
-      method: 'POST',
-      body: JSON.stringify({
-        parishId,
-        giftType: 'commemoration',
-        amount,
-        frequency: 'once',
-        firstName: firstName || 'AGAPAY',
-        lastName: rest.join(' '),
-        email: session.email,
-        namesLiving: living.join('\n'),
-        namesDeparted: departed.join('\n'),
-        commemorationKind,
-        inMemoriam: note,
-        paymentMethod: selectedDonorPaymentMethod('once'),
-        coverFees: document.getElementById('coverFees')?.checked !== false,
-        ...(window.agapaySecurityPayload ? window.agapaySecurityPayload() : {}),
-      }),
+    const data = await submitDonorGivingCheckout('commemoration', {
+      parishId,
+      giftType: 'commemoration',
+      amount,
+      frequency: 'once',
+      firstName: firstName || 'AGAPAY',
+      lastName: rest.join(' '),
+      email: session.email,
+      namesLiving: living.join('\n'),
+      namesDeparted: departed.join('\n'),
+      commemorationKind,
+      inMemoriam: note,
+      paymentMethod: selectedDonorPaymentMethod('once'),
+      coverFees: document.getElementById('coverFees')?.checked !== false,
     });
     if (data.url) window.location.href = data.url;
     else setDonorStatus(data.message || 'Checkout is not available yet.', 'error');
@@ -2131,10 +2127,9 @@ async function startDonorCheckout(event) {
     timeout = window.setTimeout(() => controller.abort(), 2e4);
     const frequency = document.getElementById('frequency')?.value || 'once';
     const paymentMethod = selectedDonorPaymentMethod(frequency);
-    const data = await donorApi('/api/create-checkout-session', {
-      method: 'POST',
-      signal: controller.signal,
-      body: JSON.stringify({
+    const data = await submitDonorGivingCheckout(
+      'donor',
+      {
         parishId: document.getElementById('parish')?.value,
         giftType,
         amount: document.getElementById('amount')?.value,
@@ -2167,9 +2162,9 @@ async function startDonorCheckout(event) {
         publicComment,
         paymentMethod,
         coverFees: document.getElementById('coverFees')?.checked !== false,
-        ...(window.agapaySecurityPayload ? window.agapaySecurityPayload() : {}),
-      }),
-    });
+      },
+      controller.signal
+    );
     if (data.url) window.location.href = data.url;
     else setDonorStatus(data.message || 'Checkout is not available yet.', 'error');
   } catch (err) {

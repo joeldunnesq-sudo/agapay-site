@@ -1,6 +1,7 @@
 // Generated from src/handlers/accounting-ledger.ts by npm run build:server. Do not edit.
 import { postServiceInvoices } from '../accounting/service-costs.js';
-import { json } from '../lib/core.js';
+import { d1, json } from '../lib/core.js';
+import { traceAccountingGift } from '../accounting/ledger/gift-trace.js';
 import { authorize } from '../lib/authorization.js';
 import { requireAccountingStaffProfile } from '../lib/accounting-staff.js';
 import { accountingEnabledFor, accountingTierFor } from '../lib/entitlements.js';
@@ -151,6 +152,23 @@ async function handleAccountingLedger(request, env, parishId) {
     const ctx = await accountingContext(request, env, parishId, capability);
     if (!ctx) return reply({ error: 'Unauthorized' }, 401);
     if (ctx.error) return ctx.error;
+    if (request.method === 'GET' && path === '/ledger/gift-trace') {
+      const reference = url.searchParams.get('reference')?.trim() || '';
+      if (!/^[a-z0-9_-]{1,150}$/i.test(reference))
+        return reply({ error: 'Enter a gift, checkout, or payment reference.' }, 422);
+      const platform = d1(env);
+      if (!platform) return reply({ error: 'Gift lookup is temporarily unavailable.' }, 503);
+      const trace = await traceAccountingGift(
+        platform,
+        ctx.db,
+        parishId,
+        reference,
+        ctx.actor.capabilities.includes('accounting.reconciliation.view')
+      );
+      return trace
+        ? reply({ ok: true, trace })
+        : reply({ error: 'No gift with that reference was found for this parish.' }, 404);
+    }
     const data = await request.json().catch(() => ({}));
     if (request.method === 'POST' && path === '/simple/deposits')
       return reply({ ok: true, entry: await recordSimpleDeposit(ctx.db, { ...data, actor: ctx.actor }) }, 201);

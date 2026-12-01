@@ -1,4 +1,5 @@
 // Generated from src/handlers/parish-reconciliation-shared.ts by npm run build:server. Do not edit.
+import { recordGiftPayoutLinks } from '../accounting/ledger/gift-payouts.js';
 import {
   reconciliationPeriod,
   listStripePayoutsForPeriod,
@@ -152,6 +153,7 @@ async function prepareReconciliationReport(env, parishId, registration, params) 
   const exceptions = [];
   const payoutRows = [];
   const transactionRows = [];
+  const giftPayoutLinks = [];
   let depositedCents = 0;
   let inTransitCents = 0;
   let failedPayoutCents = 0;
@@ -250,6 +252,7 @@ async function prepareReconciliationReport(env, parishId, registration, params) 
       });
     let payoutNet = 0;
     let payoutMatchedNet = 0;
+    const payoutGiftLinks = [];
     for (const transaction of transactions) {
       if (
         !transaction.id ||
@@ -291,6 +294,13 @@ async function prepareReconciliationReport(env, parishId, registration, params) 
       const isRefund = transactionAmount < 0 || /refund|dispute|chargeback/.test(reportingCategory);
       const includedInDeposits = payoutStatus === 'paid';
       const allocation = offering ? resolveFund(offering) : null;
+      if (offering?.id && allocation)
+        payoutGiftLinks.push({
+          giftId: offering.id,
+          payoutId: payout.id,
+          balanceTransactionId: transaction.id,
+          netCents: transactionNet,
+        });
       payoutNet += transactionNet;
       if (includedInDeposits) {
         payoutCompositionNetCents += transactionNet;
@@ -348,6 +358,7 @@ async function prepareReconciliationReport(env, parishId, registration, params) 
       });
     }
     const differenceCents = payoutAmount - payoutNet;
+    if (!balanceResult.body.truncated && differenceCents === 0) giftPayoutLinks.push(...payoutGiftLinks);
     if (payoutStatus === 'paid' && differenceCents !== 0) {
       exceptions.push({
         severity: 'warning',
@@ -458,6 +469,11 @@ async function prepareReconciliationReport(env, parishId, registration, params) 
     .map((value) => value.toString(16).padStart(2, '0'))
     .join('');
   const reviewCurrent = closeRecord?.status === 'closed' && closeRecord.fingerprint === fingerprint;
+  const database = d1(env);
+  if (database && period.month)
+    await recordGiftPayoutLinks(database, parishId, period.month, giftPayoutLinks).catch(() => {
+      console.warn('Could not save gift payout links from the reconciliation report.');
+    });
   return json({
     available: true,
     complete,

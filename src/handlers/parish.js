@@ -338,7 +338,7 @@ function normalizeCommunityType(value) {
   if (normalized.includes('mission')) return 'mission';
   return 'parish';
 }
-async function findOrCreateDonorCustomer(env, parish, body) {
+async function findOrCreateDonorCustomer(env, parish, body, idempotencyKey) {
   const email = String(body.email || '')
     .trim()
     .toLowerCase();
@@ -359,7 +359,7 @@ async function findOrCreateDonorCustomer(env, parish, body) {
     'metadata[agapay_donor_first_name]': body.firstName || '',
     'metadata[agapay_donor_last_name]': body.lastName || '',
   });
-  return stripeFormConnectedRequest(env, '/v1/customers', customerForm, stripeAccountId);
+  return stripeFormConnectedRequest(env, '/v1/customers', customerForm, stripeAccountId, 'POST', idempotencyKey);
 }
 export {
   absoluteWebsiteUrl,

@@ -9,6 +9,9 @@ export const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 
 // Authoritative sources. Runtime consumers retain the adjacent .js import paths.
 export const serverTypeScriptSources = Object.freeze([
+  'src/payments/checkout-attempts.ts',
+  'src/accounting/ledger/gift-payouts.ts',
+  'src/accounting/ledger/gift-trace.ts',
   'src/operations/scheduled-d1-retries.ts',
   'src/lib/support-policy.ts',
   'src/accounting/onboarding/evidence.ts',

@@ -77,6 +77,7 @@ const INDEPENDENT = new Set(
 );
 const SECRET_TABLES = /* @__PURE__ */ new Set([
   'consumer_email_codes',
+  'giving_checkout_attempts',
   'parish_email_credentials',
   'accounting_staff_sessions',
   'directory_import_leases',

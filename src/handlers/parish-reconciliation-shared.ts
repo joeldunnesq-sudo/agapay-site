@@ -1,4 +1,5 @@
 import type { ResolvedFundAllocation } from '../lib/fund-allocation.js';
+import { recordGiftPayoutLinks, type GiftPayoutLink } from '../accounting/ledger/gift-payouts.js';
 import {
   reconciliationPeriod,
   listStripePayoutsForPeriod,
@@ -244,6 +245,7 @@ export async function prepareReconciliationReport(
   const exceptions = [];
   const payoutRows = [];
   const transactionRows = [];
+  const giftPayoutLinks: GiftPayoutLink[] = [];
   let depositedCents = 0;
   let inTransitCents = 0;
   let failedPayoutCents = 0;
@@ -345,6 +347,7 @@ export async function prepareReconciliationReport(
       });
     let payoutNet = 0;
     let payoutMatchedNet = 0;
+    const payoutGiftLinks: GiftPayoutLink[] = [];
     for (const transaction of transactions) {
       if (
         !transaction.id ||
@@ -386,6 +389,13 @@ export async function prepareReconciliationReport(
       const isRefund = transactionAmount < 0 || /refund|dispute|chargeback/.test(reportingCategory);
       const includedInDeposits = payoutStatus === 'paid';
       const allocation = offering ? resolveFund(offering) : null;
+      if (offering?.id && allocation)
+        payoutGiftLinks.push({
+          giftId: offering.id,
+          payoutId: payout.id,
+          balanceTransactionId: transaction.id,
+          netCents: transactionNet,
+        });
 
       payoutNet += transactionNet;
       if (includedInDeposits) {
@@ -446,6 +456,7 @@ export async function prepareReconciliationReport(
     }
 
     const differenceCents = payoutAmount - payoutNet;
+    if (!balanceResult.body.truncated && differenceCents === 0) giftPayoutLinks.push(...payoutGiftLinks);
     if (payoutStatus === 'paid' && differenceCents !== 0) {
       exceptions.push({
         severity: 'warning',
@@ -573,6 +584,11 @@ export async function prepareReconciliationReport(
     .map((value) => value.toString(16).padStart(2, '0'))
     .join('');
   const reviewCurrent = closeRecord?.status === 'closed' && closeRecord.fingerprint === fingerprint;
+  const database = d1(env);
+  if (database && period.month)
+    await recordGiftPayoutLinks(database, parishId, period.month, giftPayoutLinks).catch(() => {
+      console.warn('Could not save gift payout links from the reconciliation report.');
+    });
   return json({
     available: true,
     complete,

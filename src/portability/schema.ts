@@ -94,6 +94,8 @@ export const PORTABILITY_SCHEMA: Readonly<Partial<Record<string, readonly string
   "donor_podcast_progress": ["donor_id","duration_seconds","episode_key","episode_title","feed_url","position_seconds","show_title","updated_at"],
   "donor_podcast_subscriptions": ["artwork_url","author","donor_id","feed_url","show_title","subscribed_at","updated_at","website_url"],
   "donors": ["created_at","data","default_parish_id","email","email_verified_at","updated_at"],
+  "giving_checkout_attempts": ["checkout_session_id","created_at","customer_id","id","parish_id","request_hash"],
+  "giving_payout_gifts": ["balance_transaction_id","gift_id","net_cents","parish_id","payout_id","report_month"],
   "giving_statement_jobs": ["completed_at","created_at","error","failed_count","fiscal_year","id","parish_id","processed_donors","sent_count","status","total_donors","triggered_by","updated_at"],
   "giving_statements": ["donor_email","email_error","email_status","fiscal_year","generated_at","gift_count","id","job_id","parish_id","sent_at","storage_key","total_cents"],
   "grades_and_progress": ["attendance_days","course_id","created_at","id","letter_grade","numeric_score","teacher_notes","term_index","updated_at"],
