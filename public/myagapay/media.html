@@ -13,7 +13,7 @@
   <script src="/pwa-register.js?v=b41a4196ec973449" defer></script>
   <script src="/donor/session.js?v=c516cd6a6611e3be"></script>
   <script src="/myagapay-shell.js?v=61879b83e75545fc"></script>
-  <script src="/myagapay/media.js?v=b4e71660ab2810e2" defer></script>
+  <script src="/myagapay/media.js?v=768874fe1466f9ff" defer></script>
   <meta name="theme-color" content="#061522" />
   <link rel="stylesheet" href="/myagapay/koinonia-subpages.css?v=2770ac979c51f0f6" />
   <link rel="stylesheet" href="/myagapay/video-library.css?v=d9251d9604903bf4" />
@@ -46,10 +46,10 @@
           </section>
         </div>
         <div id="videoTeachingsPanel" role="tabpanel" aria-labelledby="videoTeachingsTab" tabindex="0">
-        <div class="media-status" id="mediaStatus">Loading private parish video…</div>
+        <div class="media-status" id="mediaStatus" role="status">Loading teachings…</div>
         <section id="mediaSkeleton" aria-label="Loading videos"><div class="media-feature-skeleton media-skeleton"></div><div class="media-grid"><i class="media-card-skeleton media-skeleton"></i><i class="media-card-skeleton media-skeleton"></i><i class="media-card-skeleton media-skeleton"></i></div></section>
         <section id="mediaIntroductoryTeachings" aria-labelledby="mediaIntroductoryHeading" hidden>
-          <div class="media-section-head"><div><h2 id="mediaIntroductoryHeading">Explore the Orthodox faith</h2><p>Your parish recordings will appear here when they’re published.</p></div></div>
+          <div class="media-section-head"><div><h2 id="mediaIntroductoryHeading">Explore the Orthodox faith</h2><p id="mediaIntroductoryNote">Your parish recordings will appear here when they’re published.</p></div></div>
           <div class="media-grid youtube-grid" id="mediaIntroductoryGrid"></div>
         </section>
         <section id="nativeMediaSection" hidden><div id="mediaFeatured"></div><div class="media-section-head"><div><span class="eyebrow">Parish library</span><h2>More to watch</h2></div><span class="media-private-pill">Private · Parish members</span></div><div class="media-grid" id="mediaGrid"></div></section>

@@ -56,9 +56,9 @@ try {
             durationSeconds: 90,
           })),
         };
-      if (url.pathname === '/api/listen/subscriptions' && blocked)
+      if (url.pathname === '/api/listen/subscriptions' && (blocked || !communicationsEnabled))
         payload = { subscriptions: [{ feedUrl: 'https://example.test/podcast.xml' }] };
-      if (url.pathname === '/api/listen/rss' && blocked)
+      if (url.pathname === '/api/listen/rss' && (blocked || !communicationsEnabled))
         return route.fulfill({
           contentType: 'application/rss+xml',
           body: '<rss><channel><title>Orthodox podcast</title><item><title>A public episode</title><guid>public-episode</guid><pubDate>Mon, 14 Sep 2026 12:00:00 GMT</pubDate><enclosure url="https://example.test/episode.mp3"/></item></channel></rss>',
@@ -89,13 +89,17 @@ try {
         payload = { groups: [{ id: 'choir', name: 'Parish Choir', role: 'participant' }] };
       if (url.pathname === '/api/donor/videos/public-streams')
         return streamsAvailable ? route.fulfill({ json: { videos: broadcasts } }) : route.fulfill({ status: 503 });
-      if (url.pathname === '/api/donor/videos')
+      if (url.pathname === '/api/donor/videos') {
+        if (!communicationsEnabled) return route.fulfill({ json: { available: false, parish } });
+        if (blocked) return route.fulfill({ status: 403, json: { code: 'household_verification_required' } });
         payload = {
+          available: true,
           videos: [
             { id: 'old', title: 'Older pinned video', pinned: true, publishedAt: '2026-09-01' },
             { id: 'new', title: 'Latest homily', publishedAt: '2026-09-13' },
           ],
         };
+      }
       if (url.pathname.includes('/external-feeds/'))
         payload = {
           available: true,
@@ -358,7 +362,8 @@ try {
   await approvalDialog.getByRole('button', { name: 'OK', exact: true }).click();
   assert.equal(page.url(), previousUrl);
   assert.equal(await page.locator('#parishLifeMinistries, #parishLifeVideos').count(), 0);
-  assert.equal(await videoLibrary.isVisible(), false);
+  assert.equal(await videoLibrary.isVisible(), true);
+  assert.ok(!limitedRequests.includes('/api/donor/videos'), 'Home should skip the members-only preview request');
   assert.ok(!limitedRequests.includes('/api/donor/external-feeds/parish_blog'));
   assert.ok(!limitedRequests.includes('/api/donor/custom-news-feeds'));
   await page
@@ -366,6 +371,27 @@ try {
     .filter({ hasText: /Daily readings.*temporarily unavailable/ })
     .waitFor();
   assert.equal(await readingButton.count(), 0);
+  await teachingsLink.click();
+  await page
+    .locator('#mediaIntroductoryNote')
+    .getByText(/Parish Life is active and your membership is approved/)
+    .waitFor();
+  assert.equal(await page.locator('#mediaIntroductoryGrid .youtube-card:visible').count(), 3);
+  assert.equal(await page.locator('#nativeMediaSection, #youtubeMediaSection').filter({ visible: true }).count(), 0);
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const note = await page.locator('#mediaIntroductoryNote').boundingBox();
+    assert.ok(note && note.y >= 0 && note.y + note.height < 844);
+    await page.screenshot({
+      path: `output/video-teachings-access-${width}.png`,
+      clip: { x: 0, y: 0, width, height: Math.ceil(note.y + note.height) + 8 },
+    });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await streamsTab.click();
+  await page.locator('#mediaStreamsGrid').getByText('Fixture service 5').waitFor();
+  assert.equal(await page.locator('#mediaStreamsGrid .youtube-card:visible').count(), 5);
+  await page.goto('https://agapay.test/myagapay/');
   await parishAudio.click();
   await page.locator('#parishAudioPane').getByText('Parish audio is currently unavailable for your account.').waitFor();
   await page.goBack();
@@ -393,9 +419,19 @@ try {
   await page.getByRole('link', { name: 'All News' }).click();
   await page.locator('#newsArticleList').getByText('Story 0').waitFor();
   communicationsEnabled = false;
+  blocked = false;
   await page.goto('https://agapay.test/myagapay/parish-life');
   await audioToggle.click();
   await page.locator('#parishLifeListenItems').getByText('A public episode').waitFor();
+  assert.equal(await videoLibrary.isVisible(), true);
+  assert.equal(await page.locator('#parishLifeVideos').count(), 0);
+  await teachingsLink.click();
+  await page
+    .locator('#mediaIntroductoryNote')
+    .getByText(/Parish Life is active and your membership is approved/)
+    .waitFor();
+  assert.equal(await page.locator('#mediaIntroductoryGrid .youtube-card:visible').count(), 3);
+  await page.goBack();
   await parishAudio.click();
   await page
     .locator('#parishAudioPane')

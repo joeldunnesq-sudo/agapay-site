@@ -102,6 +102,7 @@ try {
   };
   const youtube = { title: '<YouTube & title>', youtubeUrl: 'https://youtu.be/abcdef12345', thumbnailUrl: '/thumb' };
   let page = await fixture('media', {
+    available: true,
     parish: { name: '<Parish>' },
     videos: [video],
     youtube: [youtube, { ...youtube, youtubeUrl: 'https://youtu.be/bad!' }],
@@ -199,7 +200,7 @@ try {
   );
   await page.close();
 
-  page = await fixture('media', {});
+  page = await fixture('media', { available: true });
   const introductions = page.locator('#mediaIntroductoryTeachings');
   assert.equal(await introductions.isVisible(), true);
   assert.deepEqual(await introductions.locator('.youtube-card strong').allTextContents(), [
@@ -210,16 +211,31 @@ try {
   await introductions.getByRole('button', { name: /Introduction to Icons.*Patristix/ }).click();
   assert.match(await page.locator('#youtubePlayerFrame').getAttribute('src'), /\/embed\/iCixfrMY5ME\?/);
   await page.close();
-  page = await fixture('media', { error: 'Media access unavailable' }, { status: 403 });
-  assert.equal(await page.locator('#mediaStatus').textContent(), 'Media access unavailable');
-  assert.equal(await page.locator('#mediaStatus').isVisible(), true);
-  assert.equal(await page.locator('#mediaIntroductoryTeachings').isVisible(), false);
-  assert.equal(await page.locator('#mediaSkeleton').evaluate((el) => el.hidden), true);
-  await page.close();
+  for (const [status, available] of [
+    [403, true],
+    [200, false],
+    [503, false],
+  ]) {
+    page = await fixture(
+      'media',
+      { available, videos: [video], youtube: [youtube], youtubeLatest: youtube },
+      { status, search: '?view=teachings&youtube=abcdef12345' }
+    );
+    assert.equal(await page.locator('#mediaStatus').isVisible(), false);
+    assert.equal(await page.locator('#mediaSkeleton').isVisible(), false);
+    assert.equal(await page.locator('#mediaIntroductoryTeachings .youtube-card:visible').count(), 3);
+    assert.match(
+      await page.locator('#mediaIntroductoryNote').textContent(),
+      status === 503 ? /temporarily unavailable/ : /Parish Life is active and your membership is approved/
+    );
+    assert.equal(await page.locator('#nativeMediaSection a, #youtubeMediaSection .youtube-card').count(), 0);
+    assert.equal(await page.locator('#youtubePlayerModal').isVisible(), false);
+    await page.close();
+  }
   page = await fixture('media', { error: 'Sign in' }, { status: 401, unauthorized: true });
   assert.equal(await page.locator('#mediaSkeleton').evaluate((el) => el.hidden), false);
   await page.close();
-  page = await fixture('media', { youtubeLatest: youtube }, { search: '?youtube=abcdef12345' });
+  page = await fixture('media', { available: true, youtubeLatest: youtube }, { search: '?youtube=abcdef12345' });
   assert.equal(
     await page.locator('#youtubePlayerModal').evaluate((el) => el.hidden),
     false,

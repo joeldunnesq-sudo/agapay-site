@@ -271,7 +271,8 @@ assert.match(
   /id="listenHeading">[\s\S]*?>Audio Library[\s\S]*mode=podcasts[\s\S]*mode=parish[\s\S]*mode=radio/
 );
 assert.match(lowerTierMarkup, /id="recentNewsHeading">Recent news/);
-assert.doesNotMatch(lowerTierMarkup, /Video Library/);
+assert.match(lowerTierMarkup, /Video Library/);
+assert.doesNotMatch(lowerTierMarkup, /id="parishLifeVideos"/);
 assert.doesNotMatch(lowerTierMarkup, /Announcements|Recordings|Ministries/);
 const parishTierMarkup = sandbox.window.parishLifeTierSectionsHtml(true, {
   signupsEnabled: true,
@@ -397,7 +398,8 @@ assert.equal(tierLabel.textContent, 'Koinonia');
 sandbox.window.MyAgapayShell.parishLifeExperience = () => ({ communicationsEnabled: false, label: 'Today' });
 sandbox.window.initializeParishLifeStructure();
 assert.match(tierMount.innerHTML, /id="listenHeading">[\s\S]*?>Audio Library/);
-assert.doesNotMatch(tierMount.innerHTML, /Your Ministries|Video Library/);
+assert.match(tierMount.innerHTML, /Video Library/);
+assert.doesNotMatch(tierMount.innerHTML, /Your Ministries|id="parishLifeVideos"/);
 assert.equal(inboxMount.innerHTML, '', 'a cached lower-tier decision must never render the Community Inbox shell');
 
 sandbox.window.MyAgapayShell.capabilitiesLoaded = () => false;
