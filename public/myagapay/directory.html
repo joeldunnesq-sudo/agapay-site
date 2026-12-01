@@ -228,7 +228,8 @@
 
     /* Browse directory */
     .member-directory-intro { padding:26px 26px 0; }
-    .member-directory-intro .edit-directory-profile { width:auto; min-height:44px; margin-top:12px; }
+    .edit-profile-action { margin-top:14px; text-align:center; }
+    .edit-profile-action .btn { width:auto; min-height:44px; }
     .directory-filter-card { margin:18px 26px 14px; overflow:hidden; border:1px solid rgba(200,162,74,.32); border-radius:16px; background:linear-gradient(145deg,#fffdf8,#faf5e9); box-shadow:0 8px 22px rgba(6,21,34,.06); }
     .directory-filter-card > summary { display:flex; align-items:center; gap:12px; min-height:68px; padding:12px 14px; cursor:pointer; list-style:none; user-select:none; }
     .directory-filter-card > summary::-webkit-details-marker { display:none; }
@@ -965,6 +966,9 @@
           </nav>
           <label id="directoryHouseholdPicker" for="directoryHouseholdSelect" hidden>Household<select id="directoryHouseholdSelect"></select></label>
           <p class="edit-wizard-help" id="editWizardHelp">Start with your name. Everything else is optional and can be added later.</p>
+          <div class="edit-profile-action" data-wizard-step="2" hidden>
+            <button class="btn primary" id="editDirectoryProfile" type="button" data-go-to-step="1">Edit my information</button>
+          </div>
           <p class="edit-wizard-status" id="editWizardStatus" role="status" aria-live="polite" hidden></p>
         </div>
       <section class="directory-grid" aria-live="polite">
@@ -1199,7 +1203,6 @@
               </figure>
             </div>
           </div>
-          <button class="btn primary edit-directory-profile" id="editDirectoryProfile" type="button" onclick="openPersonalDirectorySettings()">Edit my information</button>
           <p id="memberDirectoryPrivacy" class="privacy-reminder">This directory is private to authorized members of your parish. Please use contact information respectfully and do not copy or distribute it outside the parish.</p>
         </div>
         <div class="directory-nameday-spotlight" id="directoryNamedaySpotlight" hidden></div>
@@ -2958,7 +2961,7 @@
     document.getElementById("editWizardNext").addEventListener("click", () => {
       navigateWizard(editWizardStep + 1);
     });
-    document.getElementById("editWizardSteps").addEventListener("click", (event) => {
+    document.getElementById("personalDirectorySettings").addEventListener("click", (event) => {
       const button = event.target.closest("[data-go-to-step]");
       if (button && Number(button.dataset.goToStep) !== editWizardStep) navigateWizard(button.dataset.goToStep);
     });

@@ -157,11 +157,24 @@ try {
     });
     await page.goto('https://agapay.test/myagapay/directory.html');
     const availability = page.locator('#directoryAvailability');
+    const editInfo = page.getByRole('button', { name: 'Edit my information' });
+    assert.equal(await editInfo.isVisible(), false);
     await page.getByRole('tab', { name: 'Family Information' }).click();
     await page.getByRole('button', { name: 'Create a new household' }).click();
     const starter = page.locator('#startProfileForm');
     await starter.locator('[name="preferredName"]').fill(person.preferredName);
     await starter.getByRole('button', { name: 'Create my private profile' }).click();
+    await editInfo.waitFor();
+    const centered = await editInfo.evaluate((button) => {
+      const bounds = button.getBoundingClientRect();
+      const row = button.parentElement.getBoundingClientRect();
+      return Math.abs(bounds.x + bounds.width / 2 - (row.x + row.width / 2)) < 2;
+    });
+    assert.equal(centered, true);
+    await editInfo.click();
+    await page.locator('#profileForm').waitFor();
+    assert.equal(await editInfo.isVisible(), false);
+    await page.locator('#editWizardSteps [data-go-to-step="2"]').click();
     await page.getByRole('button', { name: 'Invite Test Spouse' }).click();
     const copiedLink = await page.getByLabel('Household review link for Test Spouse').inputValue();
     assert.equal(copiedLink, `https://agapay.test${invitePath}`);
@@ -200,8 +213,9 @@ try {
     await page.goto('https://agapay.test/myagapay/directory');
     await availability.getByRole('heading', { name: 'Get to know your parish family' }).waitFor();
     await availability.getByText('Your parish directory isn’t open yet.', { exact: false }).waitFor();
-    const icon = availability.getByRole('img', { name: /Holy Trinity/ });
-    await icon.evaluate((image) => image.decode());
+    await page.waitForFunction(
+      () => document.querySelector('#directoryAvailability .parish-feature-hero-art svg use')?.getBBox().width > 0
+    );
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     const setup = availability.getByRole('button', { name: 'Set up family information' });
     assert.ok((await setup.boundingBox()).height >= 44);
