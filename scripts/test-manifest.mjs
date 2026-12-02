@@ -68,6 +68,7 @@ const core = [
   'scripts/prelaunch-checks.mjs',
   'scripts/app-asset-version-tests.mjs',
   'scripts/myagapay-session-tests.mjs',
+  'scripts/myagapay-app-session-browser-tests.mjs',
   'scripts/payment-integrity-tests.mjs',
   'scripts/parish-portability-tests.mjs',
   'scripts/parish-backup-tests.mjs',

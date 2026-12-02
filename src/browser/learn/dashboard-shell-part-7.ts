@@ -302,10 +302,14 @@ function collapsibleSetupPanel(panelId: string, title: string, content: string, 
 }
 
 function simpleSetupDraftKey() {
-  let identity = localStorage.getItem('agapayDonorEmail') || 'household';
+  const sessionStore = window.AGAPAYDonorSession;
+  let identity =
+    (sessionStore ? sessionStore.session().email : localStorage.getItem('agapayDonorEmail')) || 'household';
   try {
-    const profile = JSON.parse(localStorage.getItem('agapayDonorProfile') || '{}') as { email?: string };
-    identity = profile.email || identity;
+    const profile = sessionStore
+      ? sessionStore.profile()
+      : (JSON.parse(localStorage.getItem('agapayDonorProfile') || '{}') as { email?: string });
+    identity = profile?.email || identity;
   } catch {
     // A malformed cached profile should not block local wizard progress.
   }

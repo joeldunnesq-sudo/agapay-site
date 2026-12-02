@@ -1,6 +1,7 @@
 // Shared contract for the existing classic-script shell; no runtime module is emitted.
 interface Window {
   AGAPAYDonorSession: {
+    readonly installedApp: boolean;
     storageKeys: Readonly<{
       email: string;
       token: string;

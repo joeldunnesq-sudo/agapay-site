@@ -453,10 +453,13 @@ document.addEventListener('click', async (event) => {
     });
   }
   if ((event.target as HTMLElement).closest<HTMLElement>('[data-learn-logout]')) {
-    localStorage.removeItem('agapayDonorToken');
-    localStorage.removeItem('agapayDonorProfile');
-    localStorage.removeItem('agapayDonorEmail');
-    localStorage.removeItem('agapay.learn.plan');
+    if (window.AGAPAYDonorSession) window.AGAPAYDonorSession.clearSession();
+    else {
+      localStorage.removeItem('agapayDonorToken');
+      localStorage.removeItem('agapayDonorProfile');
+      localStorage.removeItem('agapayDonorEmail');
+      localStorage.removeItem('agapay.learn.plan');
+    }
     window.location.href = isOdysseyLearnContext() ? '/learn/odyssey/dashboard/login' : '/myagapay/login';
     return;
   }

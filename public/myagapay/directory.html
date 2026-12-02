@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/donor/style.css?v=4467fee9928701de" />
   <link rel="stylesheet" href="/myagapay/koinonia-inner.css?v=20260915spacing1" />
   <script src="/pwa-register.js?v=b41a4196ec973449" defer></script>
-  <script src="/donor/session.js?v=c516cd6a6611e3be"></script>
+  <script src="/donor/session.js?v=e479b54f91c85d66"></script>
   <script src="/myagapay-shell.js?v=4bfd665fbbcbe582"></script>
   <link rel="manifest" href="/myagapay/manifest.webmanifest?v=e964b08b0ddac3d9" />
   <link rel="apple-touch-icon" sizes="180x180" href="/images/app/apple-touch-icon-blue.png" />
@@ -1249,9 +1249,11 @@
   </div>
 
   <script>
-    const token = localStorage.getItem("agapayDonorToken") || localStorage.getItem("agapayUserToken") || localStorage.getItem("agapayPlatformToken") || "";
-    const email = localStorage.getItem("agapayDonorEmail") || localStorage.getItem("agapayUserEmail") || localStorage.getItem("agapayPlatformEmail") || "";
-    const donorEmail = localStorage.getItem("agapayDonorEmail") || email;
+    const directorySession = window.AGAPAYDonorSession;
+    const donorSession = directorySession.session();
+    const token = donorSession.token || (!directorySession.installedApp && (localStorage.getItem("agapayUserToken") || localStorage.getItem("agapayPlatformToken"))) || "";
+    const email = donorSession.email || (!directorySession.installedApp && (localStorage.getItem("agapayUserEmail") || localStorage.getItem("agapayPlatformEmail"))) || "";
+    const donorEmail = donorSession.email || email;
     let profileState = null;
     let homeParish;
     let householdDetailState = null;
@@ -1319,8 +1321,7 @@
       document.title = `${title} | My AGAPAY`;
     }
     function donorProfile() {
-      try { return JSON.parse(localStorage.getItem("agapayDonorProfile") || "{}"); }
-      catch { return {}; }
+      return directorySession.profile() || {};
     }
     function accountDirectoryDefaults() {
       const profile = donorProfile();
@@ -3286,7 +3287,7 @@
             method: "PATCH",
             body: JSON.stringify({ householdName: displayName })
           }).then((payload) => {
-            if (payload.donor) localStorage.setItem("agapayDonorProfile", JSON.stringify(payload.donor));
+            if (payload.donor) directorySession.setProfile(payload.donor);
           }).catch(() => null);
         }
         form.dataset.dirty = "";

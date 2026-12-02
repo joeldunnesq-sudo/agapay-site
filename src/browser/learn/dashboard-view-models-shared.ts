@@ -217,8 +217,12 @@ export function groupRowsByForm(rows: LearnViewEntity[] = [], dayIndex: number |
 }
 export function donorAccountFromStorage() {
   try {
-    const donor = JSON.parse(localStorage.getItem('agapayDonorProfile') || '{}');
-    const email = localStorage.getItem('agapayDonorEmail') || donor.email || '';
+    const sessionStore = window.AGAPAYDonorSession;
+    const donor = sessionStore
+      ? sessionStore.profile() || {}
+      : JSON.parse(localStorage.getItem('agapayDonorProfile') || '{}');
+    const email =
+      (sessionStore ? sessionStore.session().email : localStorage.getItem('agapayDonorEmail')) || donor.email || '';
     const name = text(donor.donorName || email.split('@')[0], 'Faithful Member');
     const words = name.trim().split(/\s+/).filter(Boolean);
     const initials = words.length

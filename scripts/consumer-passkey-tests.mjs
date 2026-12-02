@@ -166,10 +166,9 @@ await test('My AGAPAY automatically unlocks the installed app and keeps email re
 await test('installed app starts one automatic required passkey request with email fallback', async () => {
   const login = readFileSync(path.join(root, 'public', 'myagapay', 'login.html'), 'utf8');
   const client = readFileSync(path.join(root, 'public', 'scripts', 'consumer-passkeys.js'), 'utf8');
-  assert.match(login, /function isInstalledApp\(\)/);
   assert.match(
     login,
-    /if \(isInstalledApp\(\)\) \{[\s\S]*clearSession\(\)[\s\S]*signInWithPasskey\(\{ signal:[\s\S]*await conditionalPasskeyPromise;[\s\S]*return;/
+    /if \(donorSession\.installedApp\) \{[\s\S]*if \(email && token\) return openDestination\(\);[\s\S]*signInWithPasskey\(\{ signal:[\s\S]*await conditionalPasskeyPromise;[\s\S]*return;/
   );
   assert.doesNotMatch(login, /passkeyLoginButton|donorPasskeyLogin/);
   assert.match(login, /await stopConditionalPasskey\(\)/);
@@ -192,6 +191,12 @@ await test('switching apps preserves the session while unauthorized responses st
       ['agapayDonorEmail', 'member@example.com'],
       ['agapayDonorToken', 'valid-session'],
     ]);
+    const empty = new Map();
+    const store = (data) => ({
+      getItem: (key) => data.get(key) || null,
+      setItem: (key, value) => data.set(key, value),
+      removeItem: (key) => data.delete(key),
+    });
     const listeners = new Map();
     const redirects = [];
     const document = {
@@ -206,6 +211,7 @@ await test('switching apps preserves the session while unauthorized responses st
       fetch: async () => ({ ok: true }),
       navigator: { standalone: installed },
       matchMedia: () => ({ matches: installed }),
+      sessionStorage: store(installed ? values : empty),
       location: {
         pathname: '/myagapay/parish-life',
         search: '?week=2026-09-11',
@@ -221,10 +227,7 @@ await test('switching apps preserves the session while unauthorized responses st
       document,
       URL,
       Date: { now: () => now },
-      localStorage: {
-        getItem: (key) => values.get(key) || null,
-        removeItem: (key) => values.delete(key),
-      },
+      localStorage: store(installed ? empty : values),
     });
     for (const awayMs of [5000, 31000, 5 * 60 * 1000, 60 * 60 * 1000]) {
       document.visibilityState = 'hidden';

@@ -205,7 +205,7 @@ async function renderShell({
     location,
     localStorage: storage,
     navigator: { userAgent: 'test', platform: 'Win32', maxTouchPoints: 0 },
-    matchMedia: () => ({ matches: true, addEventListener() {} }),
+    matchMedia: (query) => ({ matches: query !== '(display-mode: standalone)', addEventListener() {} }),
     requestAnimationFrame(callback) {
       callback();
     },
