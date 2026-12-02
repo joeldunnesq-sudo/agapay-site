@@ -1,6 +1,6 @@
 // Generated from src/lib/stripe-volume.ts by npm run build:server. Do not edit.
 import { d1All, d1Batch, d1First, d1Run } from './core.js';
-import { stripeGetConnectedRequest } from './stripe-connect.js';
+import { stripeGetConnectedRequest, stripeObjectId } from './stripe-connect.js';
 import { classifyStripeCharge, STRIPE_PAYMENT_CLASSES } from './payment-classification.js';
 import {
   classifyStripeCharge as classifyStripeCharge2,
@@ -28,15 +28,44 @@ function stripeChargeVolumeRecord(parishId, stripeAccountId, charge = {}) {
     occurredAt: new Date((Number(charge.created) || Math.floor(Date.now() / 1e3)) * 1e3).toISOString(),
   };
 }
+const LINKED_DONATION_SOURCE = 'linked_agapay_donation';
+const KEEP_KNOWN_CLASS = `
+  excluded.parish_id = stripe_payment_volume_records.parish_id
+  AND stripe_payment_volume_records.payment_class <> 'unclassified'
+  AND (excluded.payment_class = 'unclassified' OR excluded.classification_source = '${LINKED_DONATION_SOURCE}')
+`;
 const UPSERT_VOLUME_SQL = `
+  WITH charge (
+    stripe_account_id, stripe_charge_id, parish_id, payment_class, classification_source,
+    currency, gross_cents, refunded_cents, net_cents, charge_status, occurred_at, updated_at, payment_intent_id
+  ) AS (VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)),
+  classified AS (
+    SELECT charge.*, CASE
+      WHEN charge.payment_class = 'unclassified' AND charge.charge_status = 'succeeded'
+        AND charge.payment_intent_id <> ''
+      THEN EXISTS (
+        SELECT 1 FROM donor_offerings offering
+         WHERE offering.payment_intent_id = charge.payment_intent_id AND offering.parish_id = charge.parish_id
+           AND offering.payment_status IN ('paid', 'succeeded', 'refunded', 'partially_refunded', 'disputed', 'dispute_closed')
+      )
+      ELSE 0
+    END AS linked_donation
+    FROM charge
+  )
   INSERT INTO stripe_payment_volume_records
     (stripe_account_id, stripe_charge_id, parish_id, payment_class, classification_source,
      currency, gross_cents, refunded_cents, net_cents, charge_status, occurred_at, updated_at)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  SELECT stripe_account_id, stripe_charge_id, parish_id,
+         CASE WHEN linked_donation THEN 'qualifying_donation' ELSE payment_class END,
+         CASE WHEN linked_donation THEN '${LINKED_DONATION_SOURCE}' ELSE classification_source END,
+         currency, gross_cents, refunded_cents, net_cents, charge_status, occurred_at, updated_at
+    FROM classified WHERE true
   ON CONFLICT(stripe_account_id, stripe_charge_id) DO UPDATE SET
     parish_id = excluded.parish_id,
-    payment_class = excluded.payment_class,
-    classification_source = excluded.classification_source,
+    payment_class = CASE WHEN ${KEEP_KNOWN_CLASS}
+      THEN stripe_payment_volume_records.payment_class ELSE excluded.payment_class END,
+    classification_source = CASE WHEN ${KEEP_KNOWN_CLASS}
+      THEN stripe_payment_volume_records.classification_source ELSE excluded.classification_source END,
     currency = excluded.currency,
     gross_cents = excluded.gross_cents,
     refunded_cents = excluded.refunded_cents,
@@ -45,51 +74,57 @@ const UPSERT_VOLUME_SQL = `
     occurred_at = excluded.occurred_at,
     updated_at = excluded.updated_at
 `;
+function stripeVolumeWrite(parishId, stripeAccountId, charge, now) {
+  const record = stripeChargeVolumeRecord(parishId, stripeAccountId, charge);
+  return {
+    sql: UPSERT_VOLUME_SQL,
+    params: [
+      record.stripeAccountId,
+      record.stripeChargeId,
+      record.parishId,
+      record.paymentClass,
+      record.classificationSource,
+      record.currency,
+      record.grossCents,
+      record.refundedCents,
+      record.netCents,
+      record.chargeStatus,
+      record.occurredAt,
+      now,
+      stripeObjectId(charge.payment_intent),
+    ],
+  };
+}
 async function upsertStripeChargeVolumeRecord(env, parishId, stripeAccountId, charge) {
   if (!parishId || !stripeAccountId || !charge?.id) return null;
-  const record = stripeChargeVolumeRecord(parishId, stripeAccountId, charge);
-  const now = /* @__PURE__ */ new Date().toISOString();
+  const { sql, params } = stripeVolumeWrite(
+    parishId,
+    stripeAccountId,
+    charge,
+    /* @__PURE__ */ new Date().toISOString()
+  );
+  return d1Run(env, sql, ...params);
+}
+async function linkStripeVolumeToPaidDonation(env, parishId, stripeAccountId, stripeChargeId) {
+  if (!parishId || !stripeAccountId || !stripeChargeId) return;
   return d1Run(
     env,
-    UPSERT_VOLUME_SQL,
-    record.stripeAccountId,
-    record.stripeChargeId,
-    record.parishId,
-    record.paymentClass,
-    record.classificationSource,
-    record.currency,
-    record.grossCents,
-    record.refundedCents,
-    record.netCents,
-    record.chargeStatus,
-    record.occurredAt,
-    now
+    `UPDATE stripe_payment_volume_records
+        SET payment_class = 'qualifying_donation', classification_source = ?, updated_at = ?
+      WHERE stripe_account_id = ? AND stripe_charge_id = ? AND parish_id = ?
+        AND charge_status = 'succeeded' AND payment_class = 'unclassified'`,
+    LINKED_DONATION_SOURCE,
+    /* @__PURE__ */ new Date().toISOString(),
+    stripeAccountId,
+    stripeChargeId,
+    parishId
   );
 }
 async function upsertChargePage(env, parishId, stripeAccountId, charges) {
   const now = /* @__PURE__ */ new Date().toISOString();
   const statements = charges
     .filter((charge) => charge?.id)
-    .map((charge) => {
-      const record = stripeChargeVolumeRecord(parishId, stripeAccountId, charge);
-      return {
-        sql: UPSERT_VOLUME_SQL,
-        params: [
-          record.stripeAccountId,
-          record.stripeChargeId,
-          record.parishId,
-          record.paymentClass,
-          record.classificationSource,
-          record.currency,
-          record.grossCents,
-          record.refundedCents,
-          record.netCents,
-          record.chargeStatus,
-          record.occurredAt,
-          now,
-        ],
-      };
-    });
+    .map((charge) => stripeVolumeWrite(parishId, stripeAccountId, charge, now));
   if (statements.length) await d1Batch(env, statements);
 }
 function startOfCurrentYearIso(date = /* @__PURE__ */ new Date()) {
@@ -258,6 +293,7 @@ function summarizeStripeVolumeRows(rows = [], scan = null, periodStart = startOf
 export {
   STRIPE_PAYMENT_CLASSES2 as STRIPE_PAYMENT_CLASSES,
   classifyStripeCharge2 as classifyStripeCharge,
+  linkStripeVolumeToPaidDonation,
   refreshStripeVolume,
   startOfCurrentYearIso,
   stripeChargeVolumeRecord,

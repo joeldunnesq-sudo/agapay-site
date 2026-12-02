@@ -5,7 +5,7 @@ export interface StripeInvoiceMetadata {
 }
 export interface StripeChargeClassificationInput {
   invoice?: string | StripeInvoiceMetadata | null;
-  payment_intent?: string | { metadata?: PaymentMetadata | null } | null;
+  payment_intent?: string | { id?: string | null; metadata?: PaymentMetadata | null } | null;
   metadata?: PaymentMetadata | null;
 }
 
