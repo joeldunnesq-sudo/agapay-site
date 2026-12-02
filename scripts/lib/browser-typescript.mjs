@@ -523,7 +523,12 @@ export const browserTypeScriptEntries = Object.freeze([
   { source: 'src/browser/admin/metrics.ts', output: 'public/admin/metrics.js' },
   { source: 'src/browser/admin/giving-impact.ts', output: 'public/admin/giving-impact.js' },
   { source: 'src/browser/admin/presentation.ts', output: 'public/admin/presentation.js' },
-  { source: 'src/browser/support-push.ts', output: 'public/scripts/support-push.js', module: true },
+  {
+    source: 'src/browser/support-push.ts',
+    output: 'public/scripts/support-push.js',
+    module: true,
+    delivery: 'native-module',
+  },
   { source: 'src/browser/donor/bookstore-presentation.ts', output: 'public/donor/bookstore-presentation.js' },
 ]);
 
