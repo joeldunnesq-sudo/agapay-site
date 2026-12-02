@@ -311,9 +311,18 @@ export default [
       'public/parish/features/stewardship/**/*.js',
       'public/parish/features/giving.js',
       'public/parish/features/giving/**/*.js',
+      'public/parish/features/feature-guide.js',
     ],
     languageOptions: { sourceType: 'script', globals: globals.browser },
     rules: recommendedRules,
+  },
+  {
+    files: ['public/parish/features/giving/fast-reminders.js'],
+    languageOptions: { globals: { currentParish: 'readonly', authHeaders: 'readonly' } },
+  },
+  {
+    files: ['public/parish/features/feature-guide.js'],
+    languageOptions: { globals: { activeTab: 'readonly', switchTab: 'readonly' } },
   },
   {
     files: ['public/parish/features/giving/insights.js'],
