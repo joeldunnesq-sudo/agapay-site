@@ -232,7 +232,7 @@ p { margin: 0; line-height: 1.7; }
   padding: 0.4rem 0.75rem; border-radius: 999px;
 }
 
-/* ── Audio Library ────────────────────────────────────────────── */
+/* ── Audio & Video ─────────────────────────────────────────────── */
 .op-audio-library {
   scroll-margin-top: 6rem;
   background: var(--navy);
@@ -271,6 +271,23 @@ p { margin: 0; line-height: 1.7; }
 .op-audio-screens figcaption { margin-top: 1rem; }
 .op-audio-screens h3 { color: var(--paper); font-size: 1.6rem; }
 .op-audio-screens p { margin-top: .35rem; color: #d4d9dc; font-size: .9rem; line-height: 1.6; }
+.op-video-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .8fr);
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 3rem);
+  margin-top: clamp(2rem, 5vw, 4rem);
+  padding: clamp(1.4rem, 4vw, 3rem);
+  scroll-margin-top: 6rem;
+  border: 1px solid rgba(201,162,91,.34);
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 78% 50%, #294550, transparent 56%),
+    #0b2130;
+}
+.op-video-copy h3 { color: var(--paper); font-size: clamp(2.4rem, 5vw, 3.8rem); line-height: 1; }
+.op-video-copy p { max-width: 40ch; margin: .85rem 0 0; color: #f1e9db; line-height: 1.6; }
+.op-video-preview { justify-self: center; width: min(100%, 200px); }
 .op-audio-library :is(.op-btn, .op-audio-screens):focus-visible {
   outline: 2px solid #ecd199;
   outline-offset: 4px;
@@ -291,6 +308,11 @@ p { margin: 0; line-height: 1.7; }
     scrollbar-width: thin;
   }
   .op-audio-screens figure { scroll-snap-align: start; }
+  .op-video-feature {
+    grid-template-columns: 1fr;
+    background-image: radial-gradient(ellipse at 50% 76%, #294550, transparent 63%);
+  }
+  .op-video-preview { width: min(100%, 175px); }
 }
 
 /* ── Ministry oversight ───────────────────────────────────────── */
