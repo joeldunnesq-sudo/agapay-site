@@ -2372,7 +2372,7 @@ export default [
       ],
     },
   },
-    {
+  {
     files: ['src/browser/admin/app-parish-performance.ts'],
     rules: {
       '@typescript-eslint/no-unused-vars': [

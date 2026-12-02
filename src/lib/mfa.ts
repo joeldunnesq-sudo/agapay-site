@@ -435,7 +435,7 @@ export function sendSignInCodeEmail(
   env: MfaEnvironment,
   recipient: string,
   code: string,
-  product: 'Parish Dashboard' | 'My AGAPAY'
+  product: 'Parish Dashboard' | 'My AGAPAY' | 'AGAPAY Admin'
 ) {
   const label = product === 'Parish Dashboard' ? 'AGAPAY parish dashboard' : product;
   return sendEmail(env, {
