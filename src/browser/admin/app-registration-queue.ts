@@ -39,7 +39,9 @@ declare let activeTab: AdminAppBindings['activeTab'];
 declare const switchTab: AdminAppBindings['switchTab'];
 declare const renderDetail: AdminAppBindings['renderDetail'];
 declare const renderQueueNext: AdminAppBindings['renderQueueNext'];
-declare const loadRegistrationGivingSummary: AdminAppBindings['loadRegistrationGivingSummary'];
+declare let parishDetailRequest: AdminAppBindings['parishDetailRequest'];
+declare const renderChurchGivingComparison: AdminAppBindings['renderChurchGivingComparison'];
+declare const renderAdminPaymentAttention: AdminAppBindings['renderAdminPaymentAttention'];
 
 function emptyDetailMarkup() {
   return `
@@ -49,13 +51,14 @@ function emptyDetailMarkup() {
               <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
             </div>
             <h2>Select a registration</h2>
-            <p>Choose a parish from the Giving queue to begin review.</p>
+            <p>Choose a parish from the directory.</p>
           </div>
         </div>
       `;
 }
 
 function collapseRegistrationDetail() {
+  parishDetailRequest += 1;
   if (registrationAutosaveTimer) clearTimeout(registrationAutosaveTimer);
   registrationAutosaveTimer = null;
   registrationAutosaveQueued = false;
@@ -526,12 +529,13 @@ function renderFilteredList() {
   const query = ((document.getElementById('searchInputMain') as HTMLInputElement | null)?.value || '')
     .trim()
     .toLowerCase();
-  const status = (document.getElementById('statusFilterMain') as HTMLSelectElement | null)?.value || 'needs_attention';
+  const status = (document.getElementById('statusFilterMain') as HTMLSelectElement | null)?.value || 'all';
   const sort = (document.getElementById('sortOrderMain') as HTMLSelectElement | null)?.value || 'urgency';
 
   let filtered = registrationsCache.filter((item) => {
     const haystack = [
       item.reference,
+      item.parishId,
       item.parishName,
       item.communityType,
       item.jurisdiction,
@@ -551,6 +555,8 @@ function renderFilteredList() {
     let matchesStatus;
     if (status === 'needs_attention') {
       matchesStatus = Boolean(nextActionPriority(item));
+    } else if (status === 'live') {
+      matchesStatus = item.givingStatus === 'active';
     } else if (status === 'all') {
       matchesStatus = true;
     } else {
@@ -577,6 +583,8 @@ function renderFilteredList() {
   }
 
   renderList(filtered);
+  renderChurchGivingComparison(filtered);
+  renderAdminPaymentAttention();
 }
 
 function renderList(registrations: AdminAppRegistration[]) {
@@ -617,7 +625,7 @@ function renderList(registrations: AdminAppRegistration[]) {
                 </label>
 
                 <div class="queue-primary">
-                  <div class="queue-name">${escapeHtml(item.parishName || item.reference)}</div>
+                  <button class="queue-name parish-queue-open" type="button" onclick="event.stopPropagation(); loadDetail('${jsAttr(item.reference)}')">${escapeHtml(item.parishName || item.reference)}</button>
                   <div class="queue-meta-line">
                     <span>${escapeHtml(community)}</span>
                     <span>${escapeHtml(jurisdiction)}</span>
@@ -678,7 +686,14 @@ async function copyText(value: string) {
 
 async function loadDetail(reference: string, options: AdminAppOptions = {}) {
   const { silent = false, noScroll = false } = options;
+  const request = ++parishDetailRequest;
+  const changing = selectedReference !== reference;
+  const detail = document.getElementById('registrationDetail');
   selectedReference = reference;
+  if (changing && detail) {
+    detail.innerHTML = '<p class="parish-operations-note" role="status">Loading parish…</p>';
+    (document.getElementById('copySummaryBtn') as HTMLButtonElement | null)?.classList.add('hidden');
+  }
 
   const refEl = document.getElementById('selectedReference');
   if (refEl) {
@@ -686,7 +701,6 @@ async function loadDetail(reference: string, options: AdminAppOptions = {}) {
   }
 
   (document.getElementById('backToQueueBtn') as HTMLButtonElement | null)?.classList.remove('hidden');
-  (document.getElementById('copySummaryBtn') as HTMLButtonElement | null)?.classList.remove('hidden');
   if (activeTab !== 'giving') switchTab('giving');
   if (!silent) setStatus('Loading details...');
 
@@ -696,16 +710,21 @@ async function loadDetail(reference: string, options: AdminAppOptions = {}) {
     });
     const result = (await response.json()) as AdminAppPayload;
     if (handleAuthFailure(response, result)) return;
-    if (!response.ok) throw new Error(result.error || 'Unable to load registration');
+    if (request !== parishDetailRequest) return;
+    if (!response.ok || !result.registration) throw new Error(result.error || 'Unable to load registration');
 
-    renderDetail(result.registration!);
-    renderQueueNext(result.registration!);
+    renderDetail(result.registration, { refreshMetrics: true });
+    renderQueueNext(result.registration);
     renderFilteredList();
-    loadRegistrationGivingSummary(reference, { force: true });
-    if (!noScroll) {
-      document.getElementById('registrationDetail')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    (document.getElementById('copySummaryBtn') as HTMLButtonElement | null)?.classList.remove('hidden');
+    if (!noScroll && activeTab === 'giving') {
+      detail?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   } catch (err) {
+    if (request !== parishDetailRequest) return;
+    if (detail && !detail.querySelector('#registrationGivingSummary')) {
+      detail.innerHTML = `<div class="admin-parish-operations"><p role="status">Could not load this parish.</p><button class="secondary btn-sm" type="button" onclick="loadDetail('${jsAttr(reference)}')">Try again</button></div>`;
+    }
     if (!silent) setStatus((err as AdminAppError).message, 'error');
   }
 }

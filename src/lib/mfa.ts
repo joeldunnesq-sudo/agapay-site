@@ -1,5 +1,8 @@
 import type { EmailEnv } from './email.js';
-export type MfaEnvironment = EmailEnv & { readonly AGAPAY_MFA_ENCRYPTION_KEY?: unknown };
+export type MfaEnvironment = EmailEnv & {
+  readonly AGAPAY_MFA_ENCRYPTION_KEY?: unknown;
+  readonly AGAPAY_ADMIN_MFA_EMAIL?: unknown;
+};
 import type {
   AuthenticationResponseJSON,
   RegistrationResponseJSON,
@@ -124,6 +127,10 @@ function randomBytes(length: number) {
 
 export function parishDashboardMfaEmail(...addresses: unknown[]) {
   return addresses.map(normalizeEmail).find((address) => /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(address)) || '';
+}
+
+export function platformAdminMfaEmail(env: MfaEnvironment) {
+  return parishDashboardMfaEmail(env.AGAPAY_ADMIN_MFA_EMAIL);
 }
 
 function emailDeliveryConfigured(env: MfaEnvironment) {
@@ -371,7 +378,10 @@ function emailMfaAllowed(transaction: MfaTransaction) {
     transaction.metadata?.emailRecipient &&
     (transaction.purpose === 'login' || transaction.purpose === 'step_up') &&
     (transaction.principal_type === 'parish_admin' ||
-      (transaction.principal_type === 'platform_user' && transaction.metadata.parishId))
+      (transaction.principal_type === 'platform_user' && transaction.metadata.parishId) ||
+      (transaction.principal_type === 'platform_admin' &&
+        transaction.principal_id === 'platform' &&
+        transaction.purpose === 'login'))
   );
 }
 
@@ -416,7 +426,8 @@ export async function sendMfaEmailCode(env: MfaEnvironment, transaction: MfaTran
   if (Number(reserved?.meta?.changes || 0) !== 1)
     throw new Error('Wait 30 seconds before requesting another code. If your sign-in expired, sign in again.');
 
-  const result = await sendSignInCodeEmail(env, transaction.metadata!.emailRecipient!, code, 'Parish Dashboard');
+  const surface = transaction.principal_type === 'platform_admin' ? 'AGAPAY Admin' : 'Parish Dashboard';
+  const result = await sendSignInCodeEmail(env, transaction.metadata!.emailRecipient!, code, surface);
   if (result.status !== 'sent') throw new MfaServiceError('email_delivery_failed');
 }
 
@@ -483,16 +494,25 @@ export async function beginMfaAuthentication(
   { principalType, principalId, purpose = 'login', metadata = {} }: TransactionInput
 ) {
   const status = await mfaStatus(env, principalType, principalId);
+  const transactionMetadata =
+    principalType === 'platform_admin' && (!status.enrolled || !emailDeliveryConfigured(env))
+      ? { ...metadata, emailRecipient: '' }
+      : metadata;
   const emailEligible = emailMfaAllowed({
     principal_type: principalType,
     principal_id: principalId,
     purpose,
-    metadata,
+    metadata: transactionMetadata,
   });
   // An inbox-bound account must still verify a factor when mail delivery is unavailable.
   const offerEmail = emailEligible && (emailDeliveryConfigured(env) || !status.enrolled);
-  const [localPart, domain] = offerEmail ? metadata.emailRecipient!.split('@') : [];
-  const transaction = await saveTransaction(env, { principalType, principalId, purpose, metadata });
+  const [localPart, domain] = offerEmail ? transactionMetadata.emailRecipient!.split('@') : [];
+  const transaction = await saveTransaction(env, {
+    principalType,
+    principalId,
+    purpose,
+    metadata: transactionMetadata,
+  });
   let passkeyOptions: PublicKeyCredentialRequestOptionsJSON | null = null;
   if (status.methods.includes('passkey')) {
     const passkeys = await listPasskeys(env, principalType, principalId);

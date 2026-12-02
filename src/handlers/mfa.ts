@@ -22,6 +22,7 @@ import {
   loadMfaTransaction,
   mfaStatus,
   parishDashboardMfaEmail,
+  platformAdminMfaEmail,
   sendMfaEmailCode,
   verifyMfaAuthentication,
   verifyMfaEnrollment,
@@ -70,6 +71,13 @@ async function requireCurrentEmailRecipient(env: Partial<Env>, transaction: MfaT
     const staff = await parishStaffMfaContext(env, transaction.principal_id, metadata.parishId);
     if (staff?.user.email_verified_at && staff.membership.id === metadata.membershipId)
       recipient = parishDashboardMfaEmail(staff.user.email);
+  } else if (
+    metadata?.emailRecipient &&
+    transaction?.principal_type === 'platform_admin' &&
+    transaction.principal_id === 'platform' &&
+    transaction.purpose === 'login'
+  ) {
+    recipient = platformAdminMfaEmail(env);
   }
   if (!recipient || recipient !== metadata?.emailRecipient)
     throw new Error('Email verification is unavailable for this sign-in.');

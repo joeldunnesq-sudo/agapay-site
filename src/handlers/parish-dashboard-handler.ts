@@ -98,7 +98,7 @@ import {
   stewardshipToolAccess,
 } from '../lib/entitlements.js';
 import { loadParishPricingUsage } from '../lib/parish-pricing-usage.js';
-import { submitParishSupportTicket } from '../lib/parish-support-tickets.js';
+import { submitParishSupportTicket, supportPushConfig } from '../lib/parish-support-tickets.js';
 import { dismissParishFeatureRequest, loadPendingParishFeatureRequests } from '../lib/parish-feature-requests.js';
 import {
   resolveOperationalAccountingDatabase,
@@ -447,6 +447,7 @@ export async function handleParishDashboard(request: Request, env: DashboardEnv,
   }
 
   if (request.method === 'GET') {
+    if (new URL(request.url).searchParams.get('view') === 'support-push') return json(supportPushConfig(env));
     const { registration } = found;
     const [accountingDatabase, directorySettings, pendingFeatureRequests, parishPayload] = await Promise.all([
       resolveOperationalAccountingDatabase(env, parishId),

@@ -20,7 +20,20 @@ import {
 
 import '../lib/mfa.js';
 
-import { loadAdminGivingImpact } from '../lib/admin-giving-impact.js';
+import {
+  buildChurchGivingCsv,
+  loadAdminChurchGivingComparison,
+  loadAdminGivingFunnel,
+  loadAdminGivingImpact,
+  loadAdminParishGivingMetrics,
+  loadAdminPaymentAttention,
+  loadAdminRecurringGivingMetrics,
+  loadAdminReportedOutsideGiving,
+  validGivingReportDate,
+} from '../lib/admin-giving-impact.js';
+import type { AdminParishMetrics } from '../lib/admin-giving-impact-contracts.js';
+import { nonprofitThresholdRisk } from '../lib/nonprofit-pricing.js';
+import { summarizeStoredStripeVolume } from '../lib/stripe-volume.js';
 import { buildAdminOverviewMetrics } from '../lib/admin-overview-metrics.js';
 
 import '../lib/registrations.js';
@@ -193,6 +206,46 @@ export async function handleAdminPlatformSummary(request: Request, env: AdminEnv
   if (!hasProductionStore(env)) return missingProductionStoreResponse();
 
   const now = new Date();
+  const search = new URL(request.url).searchParams;
+  const view = search.get('view');
+  if (view === 'church-csv') {
+    const start = search.get('start') || '';
+    const end = search.get('end') || '';
+    const parishId = search.get('parishId') || '';
+    if (!validGivingReportDate(start) || !validGivingReportDate(end) || end < start)
+      return json({ error: 'Choose a valid start and end date.' }, { status: 400 });
+    try {
+      const report = await buildChurchGivingCsv(env, start, end, parishId);
+      if (!report) return json({ error: 'Church giving data is unavailable.' }, { status: 503 });
+      if (parishId && !report.matched) return json({ error: 'Church not found.' }, { status: 404 });
+      return new Response(report.csv, {
+        headers: {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': `attachment; filename=agapay-church-giving-${start}-${end}.csv`,
+          'Cache-Control': 'private, no-store',
+        },
+      });
+    } catch (error) {
+      console.error('Admin church giving CSV failed', error);
+      return json({ error: 'Church giving data is unavailable.' }, { status: 503 });
+    }
+  }
+  if (view === 'churches') {
+    try {
+      return json({ churchGivingComparison: await loadAdminChurchGivingComparison(env, now) });
+    } catch (error) {
+      console.error('Admin giving comparison failed', error);
+      return json({ error: 'Church giving comparison is unavailable.' }, { status: 503 });
+    }
+  }
+  if (view === 'payments') {
+    try {
+      return json({ paymentAttention: await loadAdminPaymentAttention(env, now) });
+    } catch (error) {
+      console.error('Admin payment attention query failed', error);
+      return json({ error: 'Payment attention is unavailable.' }, { status: 503 });
+    }
+  }
   const year = now.getUTCFullYear();
   const monthly = Array.from({ length: 12 }, (_, index) => ({
     month: index + 1,
@@ -347,6 +400,33 @@ export async function handleAdminPlatformSummary(request: Request, env: AdminEnv
   });
 }
 
+async function loadParishStripeMetrics(
+  env: AdminEnvironment,
+  registration: AdminRegistration
+): Promise<AdminParishMetrics['stripe']> {
+  if (!d1(env) || !registration.parishId) return null;
+  if (!registration.stripeAccountId || registration.stripeAccountId.startsWith('acct_demo_')) {
+    return {
+      status: 'not_connected',
+      lastScanAt: null,
+      donationPercent: 0,
+      unclassifiedNetCents: 0,
+      thresholdExposurePercent: 0,
+      riskBand: 'indeterminate',
+    };
+  }
+  const volume = await summarizeStoredStripeVolume(env, registration.parishId);
+  const risk = nonprofitThresholdRisk(volume);
+  return {
+    status: volume.scan.complete ? 'complete' : 'not_scanned',
+    lastScanAt: volume.scan.lastCompletedAt || null,
+    donationPercent: volume.donationPercent,
+    unclassifiedNetCents: volume.unclassifiedNetCents,
+    thresholdExposurePercent: risk.thresholdExposurePercent,
+    riskBand: risk.riskBand,
+  };
+}
+
 export async function handleAdminRegistrationGivingSummary(request: Request, env: AdminEnvironment, reference: string) {
   const limited = await rateLimit(request, env, 'admin-auth', { limit: 80, windowSeconds: 300 });
   if (limited) return limited;
@@ -355,6 +435,30 @@ export async function handleAdminRegistrationGivingSummary(request: Request, env
 
   const registration = (await loadRegistrationByReference(env, reference)) as AdminRegistration | null;
   if (!registration) return json({ error: 'Registration not found' }, { status: 404 });
+
+  if (new URL(request.url).searchParams.get('view') === 'parish') {
+    const parishId = registration.parishId || '';
+    const now = new Date();
+    const metrics = await Promise.allSettled([
+      loadAdminParishGivingMetrics(env, parishId, now),
+      loadParishStripeMetrics(env, registration),
+      loadAdminReportedOutsideGiving(env, parishId, now),
+      loadAdminGivingFunnel(env, parishId, now),
+      loadAdminRecurringGivingMetrics(env, parishId, now),
+    ]);
+    for (const result of metrics) {
+      if (result.status === 'rejected') console.error('Admin parish metrics query failed', result.reason);
+    }
+    const [giving, stripe, outside, funnel, recurring] = metrics;
+    const parishMetrics: AdminParishMetrics = {
+      giving: giving.status === 'fulfilled' ? giving.value : null,
+      stripe: stripe.status === 'fulfilled' ? stripe.value : null,
+      outside: outside.status === 'fulfilled' ? outside.value : null,
+      funnel: funnel.status === 'fulfilled' ? funnel.value : null,
+      recurring: recurring.status === 'fulfilled' ? recurring.value : null,
+    };
+    return json({ parishMetrics });
+  }
 
   if (!registration.stripeAccountId) {
     return json({

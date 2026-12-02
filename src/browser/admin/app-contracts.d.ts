@@ -310,6 +310,9 @@ export interface AdminAppProductCard {
   tab: string;
 }
 export interface AdminAppPayload extends Record<string, unknown> {
+  parishMetrics?: import('../../lib/admin-giving-impact-contracts.js').AdminParishMetrics;
+  churchGivingComparison?: import('../../lib/admin-giving-impact-contracts.js').AdminChurchGivingComparison | null;
+  paymentAttention?: import('../../lib/admin-giving-impact-contracts.js').AdminPaymentAttention | null;
   health?: AdminAppAccountingHealth;
   result?: { sent?: number };
   totals?: Record<string, number>;

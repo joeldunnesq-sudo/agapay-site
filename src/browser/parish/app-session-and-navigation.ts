@@ -346,7 +346,17 @@ async function submitParishSupportTicket() {
   button!.disabled = true;
   status!.textContent = 'Sending your ticket…';
   try {
-    const response = await fetch(`/api/parish/dashboard/${encodeURIComponent(currentParish.parishId)}`, {
+    const path = `/api/parish/dashboard/${encodeURIComponent(currentParish.parishId)}`;
+    const optedIn = (document.getElementById('parishSupportReplyPush') as HTMLInputElement | null)?.checked === true;
+    const moduleUrl = '/scripts/support-push.js';
+    const replyPush = optedIn
+      ? await import(moduleUrl)
+          .then((module: typeof import('../support-push.js')) =>
+            module.trySupportReplyPush(path + '?view=support-push', authHeaders(), true)
+          )
+          .catch(() => null)
+      : null;
+    const response = await fetch(path, {
       method: 'POST',
       headers: { ...authHeaders(), 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -355,11 +365,17 @@ async function submitParishSupportTicket() {
         message,
         page: activeTab,
         path: window.location.pathname,
+        replyPush,
       }),
     });
-    const result = (await response.json().catch(() => ({}))) as ParishAppPayload;
+    const result = (await response.json().catch(() => ({}))) as ParishAppPayload & { replyPushEnabled?: boolean };
     if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to send your support ticket.');
     const emailNote = result.ticket?.email?.status === 'sent' ? ' We also emailed the AGAPAY team.' : '';
+    const pushNote = optedIn
+      ? result.replyPushEnabled
+        ? ' Reply alerts are enabled.'
+        : ' Reply push was unavailable.'
+      : '';
     const due = result.ticket?.responseDueAt
       ? new Date(result.ticket.responseDueAt).toLocaleString('en-US', {
           timeZone: 'America/Chicago',
@@ -372,10 +388,13 @@ async function submitParishSupportTicket() {
       (result.ticket?.id ? ' — ' + result.ticket.id : '') +
       '.' +
       emailNote +
+      pushNote +
       ' We respond within 16 business hours (Monday–Friday, 8 a.m.–6 p.m. Central Time).' +
       (due ? ' Response due by ' + due + '.' : '');
     (document.getElementById('parishSupportMessage') as HTMLTextAreaElement | null)!.value = '';
     (document.getElementById('parishSupportSubject') as HTMLInputElement | null)!.value = '';
+    const preference = document.getElementById('parishSupportReplyPush') as HTMLInputElement | null;
+    if (preference) preference.checked = false;
     setStatus('Support ticket sent.', 'success');
     // Keep the confirmation and ticket reference visible until the operator closes it.
   } catch (error) {

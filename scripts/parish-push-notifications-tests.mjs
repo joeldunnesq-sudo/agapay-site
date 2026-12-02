@@ -14,6 +14,11 @@ import {
   sendTeachingPush,
   sendWebPush,
 } from '../src/lib/push-notifications.js';
+import {
+  setAdminSupportPush,
+  submitParishSupportTicket,
+  updateParishSupportTicket,
+} from '../src/lib/parish-support-tickets.js';
 import { parishCalendarChanged } from '../src/operations/parish-push-feeds.js';
 import { readWorkerCompositionSource } from './lib/worker-composition-source.mjs';
 
@@ -194,6 +199,50 @@ const wireResult = await sendWebPush(
   }
 );
 assert.equal(wireResult.status, 201);
+
+sqlite.exec('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)');
+const supportEnv = {
+  ...env,
+  VAPID_PUBLIC_KEY: vapidPublicKey,
+  VAPID_PRIVATE_KEY: signingKey.getPrivateKey().toString('base64url'),
+};
+const supportDevice = (name) => ({
+  endpoint: 'https://fcm.googleapis.com/fcm/send/' + name,
+  p256dh: createECDH('prime256v1').generateKeys().toString('base64url'),
+  auth: Buffer.alloc(16, 2).toString('base64url'),
+});
+const supportAdmin = supportDevice('support-admin');
+const supportReply = supportDevice('support-reply');
+await assert.rejects(
+  setAdminSupportPush(supportEnv, { ...supportAdmin, endpoint: 'https://example.test/not-a-push-service' }, true),
+  /Unsupported browser push service/
+);
+const seenSupportPushes = [];
+const savedSupportFetch = globalThis.fetch;
+globalThis.fetch = async (url, request) => {
+  assert.equal(new Headers(request.headers).get('content-encoding'), 'aes128gcm');
+  seenSupportPushes.push(url);
+  return new Response(null, { status: 201 });
+};
+try {
+  await setAdminSupportPush(supportEnv, supportAdmin, true);
+  const submission = await submitParishSupportTicket(supportEnv, new Request('https://agapay.app/admin'), {
+    parishId: 'parish-one',
+  }, { message: 'A synthetic feature request.', replyPush: supportReply });
+  assert.equal(submission.ok, true);
+  assert.equal(submission.replyPushEnabled, true);
+  assert.doesNotMatch(JSON.stringify(submission.ticket), /support-reply|p256dh/);
+  assert.deepEqual(seenSupportPushes, [supportAdmin.endpoint]);
+  const reply = { status: 'in_progress', responded: true };
+  await updateParishSupportTicket(supportEnv, { actor: 'Test Admin' }, submission.ticket.id, reply);
+  await updateParishSupportTicket(supportEnv, { actor: 'Test Admin' }, submission.ticket.id, reply);
+  assert.deepEqual(seenSupportPushes, [supportAdmin.endpoint, supportReply.endpoint]);
+  await setAdminSupportPush(supportEnv, supportAdmin, false);
+  await submitParishSupportTicket(supportEnv, new Request('https://agapay.app/admin'), {}, { message: 'No push for this ticket.' });
+  assert.equal(seenSupportPushes.length, 2);
+} finally {
+  globalThis.fetch = savedSupportFetch;
+}
 
 const teachingDependencies = {
   buildPayload: async ({ data }) => {

@@ -4,27 +4,79 @@
   function adminInstallButtons() {
     return Array.from(document.querySelectorAll('.admin-install-btn'));
   }
-  function showInstallButtons() {
-    adminInstallButtons().forEach((button) => {
-      button.classList.remove('hidden');
-      button.addEventListener('click', promptInstall, { once: false });
-    });
+  function setInstallButtonsVisible(visible) {
+    adminInstallButtons().forEach((button) => button.classList.toggle('hidden', !visible));
+  }
+  function showInstallGuide() {
+    let guide = document.querySelector('#adminInstallGuide');
+    if (!guide) {
+      guide = document.createElement('dialog');
+      guide.id = 'adminInstallGuide';
+      guide.className = 'admin-install-guide';
+      guide.setAttribute('aria-labelledby', 'adminInstallGuideTitle');
+      guide.innerHTML = `<h2 id="adminInstallGuideTitle">Install AGAPAY Admin</h2>
+        <p>On Android Chrome, open the browser menu (⋮), then choose <strong>Install and create shortcut</strong> or <strong>Add to Home screen</strong>. Tap <strong>Install</strong> where available.</p>
+        <p>On iPhone in Safari, open Share and choose <strong>Add to Home Screen</strong>.</p>
+        <form method="dialog"><button class="secondary btn-sm" type="submit" autofocus>Close</button></form>`;
+      document.body.append(guide);
+    }
+    if (!guide.open) guide.showModal();
   }
   async function promptInstall() {
-    if (!deferredInstallPrompt) return;
-    deferredInstallPrompt.prompt();
-    await deferredInstallPrompt.userChoice.catch(() => null);
+    const prompt = deferredInstallPrompt;
+    if (!prompt) {
+      showInstallGuide();
+      return;
+    }
     deferredInstallPrompt = null;
-    adminInstallButtons().forEach((button) => button.classList.add('hidden'));
+    try {
+      await prompt.prompt();
+      await prompt.userChoice;
+    } catch {
+      showInstallGuide();
+    }
   }
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  adminInstallButtons().forEach((button) => button.addEventListener('click', promptInstall));
+  setInstallButtonsVisible(!standalone);
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
     deferredInstallPrompt = event;
-    showInstallButtons();
   });
   window.addEventListener('appinstalled', () => {
     deferredInstallPrompt = null;
-    adminInstallButtons().forEach((button) => button.classList.add('hidden'));
+    setInstallButtonsVisible(false);
+  });
+  document.querySelectorAll('[data-admin-support-push]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const status = document.getElementById('adminSupportPushStatus');
+      if (!status) return;
+      const enabled = button.dataset.adminSupportPush === 'enable';
+      const path = '/api/admin/parish-support-tickets?view=push';
+      button.disabled = true;
+      status.textContent = 'Updating support alerts…';
+      try {
+        const moduleUrl = '/scripts/support-push.js';
+        const { supportPushSubscription } = await import(moduleUrl);
+        const subscription = await supportPushSubscription(path, authHeaders(), enabled);
+        if (subscription) {
+          const response = await fetch(path, {
+            method: 'POST',
+            headers: authHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ subscription, enabled }),
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(result.error || 'Could not update support alerts.');
+        }
+        status.textContent = enabled
+          ? 'Support alerts enabled on this device.'
+          : 'Support alerts turned off on this device.';
+      } catch (error) {
+        status.textContent = error instanceof Error ? error.message : 'Could not update support alerts.';
+      } finally {
+        button.disabled = false;
+      }
+    });
   });
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {

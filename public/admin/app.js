@@ -1464,12 +1464,13 @@ function emptyDetailMarkup() {
               <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
             </div>
             <h2>Select a registration</h2>
-            <p>Choose a parish from the Giving queue to begin review.</p>
+            <p>Choose a parish from the directory.</p>
           </div>
         </div>
       `;
 }
 function collapseRegistrationDetail() {
+  parishDetailRequest += 1;
   if (registrationAutosaveTimer) clearTimeout(registrationAutosaveTimer);
   registrationAutosaveTimer = null;
   registrationAutosaveQueued = false;
@@ -1895,11 +1896,12 @@ function renderNextActionQueue(registrations) {
 }
 function renderFilteredList() {
   const query = (document.getElementById('searchInputMain')?.value || '').trim().toLowerCase();
-  const status = document.getElementById('statusFilterMain')?.value || 'needs_attention';
+  const status = document.getElementById('statusFilterMain')?.value || 'all';
   const sort = document.getElementById('sortOrderMain')?.value || 'urgency';
   let filtered = registrationsCache.filter((item) => {
     const haystack = [
       item.reference,
+      item.parishId,
       item.parishName,
       item.communityType,
       item.jurisdiction,
@@ -1919,6 +1921,8 @@ function renderFilteredList() {
     let matchesStatus;
     if (status === 'needs_attention') {
       matchesStatus = Boolean(nextActionPriority(item));
+    } else if (status === 'live') {
+      matchesStatus = item.givingStatus === 'active';
     } else if (status === 'all') {
       matchesStatus = true;
     } else {
@@ -1943,6 +1947,8 @@ function renderFilteredList() {
     });
   }
   renderList(filtered);
+  renderChurchGivingComparison(filtered);
+  renderAdminPaymentAttention();
 }
 function renderList(registrations) {
   const list = document.getElementById('registrationList');
@@ -1981,7 +1987,7 @@ function renderList(registrations) {
                 </label>
 
                 <div class="queue-primary">
-                  <div class="queue-name">${escapeHtml(item.parishName || item.reference)}</div>
+                  <button class="queue-name parish-queue-open" type="button" onclick="event.stopPropagation(); loadDetail('${jsAttr(item.reference)}')">${escapeHtml(item.parishName || item.reference)}</button>
                   <div class="queue-meta-line">
                     <span>${escapeHtml(community)}</span>
                     <span>${escapeHtml(jurisdiction)}</span>
@@ -2040,13 +2046,19 @@ async function copyText(value) {
 }
 async function loadDetail(reference, options = {}) {
   const { silent = false, noScroll = false } = options;
+  const request = ++parishDetailRequest;
+  const changing = selectedReference !== reference;
+  const detail = document.getElementById('registrationDetail');
   selectedReference = reference;
+  if (changing && detail) {
+    detail.innerHTML = '<p class="parish-operations-note" role="status">Loading parish…</p>';
+    document.getElementById('copySummaryBtn')?.classList.add('hidden');
+  }
   const refEl = document.getElementById('selectedReference');
   if (refEl) {
     refEl.textContent = reference;
   }
   document.getElementById('backToQueueBtn')?.classList.remove('hidden');
-  document.getElementById('copySummaryBtn')?.classList.remove('hidden');
   if (activeTab !== 'giving') switchTab('giving');
   if (!silent) setStatus('Loading details...');
   try {
@@ -2055,107 +2067,22 @@ async function loadDetail(reference, options = {}) {
     });
     const result = await response.json();
     if (handleAuthFailure(response, result)) return;
-    if (!response.ok) throw new Error(result.error || 'Unable to load registration');
-    renderDetail(result.registration);
+    if (request !== parishDetailRequest) return;
+    if (!response.ok || !result.registration) throw new Error(result.error || 'Unable to load registration');
+    renderDetail(result.registration, { refreshMetrics: true });
     renderQueueNext(result.registration);
     renderFilteredList();
-    loadRegistrationGivingSummary(reference, { force: true });
-    if (!noScroll) {
-      document.getElementById('registrationDetail')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById('copySummaryBtn')?.classList.remove('hidden');
+    if (!noScroll && activeTab === 'giving') {
+      detail?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   } catch (err) {
+    if (request !== parishDetailRequest) return;
+    if (detail && !detail.querySelector('#registrationGivingSummary')) {
+      detail.innerHTML = `<div class="admin-parish-operations"><p role="status">Could not load this parish.</p><button class="secondary btn-sm" type="button" onclick="loadDetail('${jsAttr(reference)}')">Try again</button></div>`;
+    }
     if (!silent) setStatus(err.message, 'error');
   }
-}
-function renderRegistrationGivingSummary(summary) {
-  const panel = document.getElementById('registrationGivingSummary');
-  if (!panel) return;
-  if (!summary) {
-    panel.innerHTML = '<div class="giving-summary-empty">Loading giving summary…</div>';
-    return;
-  }
-  if (summary.dataSource === 'not_connected') {
-    panel.innerHTML = '<div class="giving-summary-empty">Stripe is not connected yet for this parish.</div>';
-    return;
-  }
-  if (summary.dataSource === 'not_configured') {
-    panel.innerHTML = '<div class="giving-summary-empty">Stripe reporting is not configured on this environment.</div>';
-    return;
-  }
-  if (summary.error) {
-    panel.innerHTML = `<div class="giving-summary-empty">${escapeHtml(summary.error)}</div>`;
-    return;
-  }
-  panel.innerHTML = `
-        <div class="giving-summary-grid">
-          <div class="giving-summary-stat">
-            <strong>${moneyShort(summary.ytdCents || 0)}</strong>
-            <span>${summary.year || /* @__PURE__ */ new Date().getFullYear()} received</span>
-          </div>
-          <div class="giving-summary-stat">
-            <strong>${summary.giftCount || 0}</strong>
-            <span>Total gifts</span>
-          </div>
-          <div class="giving-summary-stat">
-            <strong>${summary.lastGiftAt ? shortDate(summary.lastGiftAt) : 'No gifts yet'}</strong>
-            <span>Last gift date</span>
-          </div>
-        </div>
-      `;
-}
-async function loadRegistrationGivingSummary(reference, options = {}) {
-  const { force = false } = options;
-  const cached = givingSummaryCache.get(reference);
-  if (cached && !force) {
-    renderRegistrationGivingSummary(cached);
-    return cached;
-  }
-  renderRegistrationGivingSummary(null);
-  try {
-    const response = await fetch('/api/admin/registrations/' + encodeURIComponent(reference) + '/giving-summary', {
-      headers: authHeaders(),
-    });
-    const result = await response.json();
-    if (handleAuthFailure(response, result)) return null;
-    if (!response.ok) throw new Error(result.detail || result.error || 'Unable to load giving summary');
-    const summary = result.summary || {};
-    givingSummaryCache.set(reference, summary);
-    renderRegistrationGivingSummary(summary);
-    return summary;
-  } catch (err) {
-    const summary = { error: err.message || 'Unable to load giving summary.' };
-    renderRegistrationGivingSummary(summary);
-    return summary;
-  }
-}
-function renderAdminAuditLog(reg) {
-  const entries = Array.isArray(reg.adminAuditLog) ? reg.adminAuditLog.slice().reverse() : [];
-  if (!entries.length) {
-    return '<div class="audit-log-empty">No admin actions logged for this registration yet.</div>';
-  }
-  return entries
-    .map((entry) => {
-      const details =
-        entry.details && typeof entry.details === 'object'
-          ? Object.entries(entry.details).filter(([, value]) => value !== '' && value !== null && value !== void 0)
-          : [];
-      const detailText = details.length
-        ? details
-            .map(([key, value]) => `${readable(key)}: ${Array.isArray(value) ? value.join(', ') : value}`)
-            .join(' · ')
-        : 'No extra details.';
-      return `
-          <div class="audit-log-entry">
-            <div class="audit-log-head">
-              <strong>${escapeHtml(readable(entry.action || 'unknown'))}</strong>
-              <span>${escapeHtml(shortDate(entry.at))}</span>
-            </div>
-            <div class="audit-log-meta">By ${escapeHtml(entry.actor || 'Admin')}</div>
-            <div class="audit-log-detail">${escapeHtml(detailText)}</div>
-          </div>
-        `;
-    })
-    .join('');
 }
 function onboardingStatusOptions(status, key) {
   const values = [
@@ -2234,7 +2161,7 @@ function activateOnboardingPhase(phase) {
   const target = document.getElementById(`onboarding-phase-${phase}`);
   if (!target) return;
   target.classList.add('is-current');
-  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  openAdminParishSection(target.id);
 }
 function onboardingActionTitle(title) {
   const actions = {
@@ -2370,7 +2297,7 @@ async function runOnboardingTestAction(reference, action, button) {
     }
   }
 }
-function renderDetail(reg) {
+function renderDetail(reg, { refreshMetrics = false } = {}) {
   const reference = jsAttr(reg.reference);
   const publicParishId = escapeHtml(reg.parishId || '');
   const currentPhase = onboardingCurrentPhase(reg);
@@ -2389,6 +2316,7 @@ function renderDetail(reg) {
   const publicGivingPath = reg.status === 'verified' && reg.parishId ? `/give/${reg.parishId}` : '';
   document.getElementById('registrationDetail').innerHTML = `
         ${renderOnboardingCommandHeader(reg)}
+        ${renderAdminParishPerformancePanel(reg)}
         ${renderOnboardingProgress(reg)}
         <details class="onboarding-record-details">
           <summary>
@@ -2428,21 +2356,15 @@ function renderDetail(reg) {
           </section>
         </div>
         <details class="onboarding-record-subdetails">
-          <summary><span>Giving snapshot &amp; optional parish tools</span><small>Giving totals and Sacraments &amp; Services</small></summary>
+          <summary><span>Parish features</span><small>Sacraments &amp; Services</small></summary>
           <div class="onboarding-record-subdetails-body">
-        <div class="admin-section onboarding-record-tool-row">
+        <div class="admin-section onboarding-record-tool-row" id="adminParishFeatures">
           <div class="admin-section-title">Sacraments &amp; Services</div>
           <p class="founding-promo-copy">${reg.sacramentsEnabled ? 'Enabled for this parish.' : 'Not yet enabled for this parish.'}</p>
           <div class="btn-row">
             <button class="secondary btn-sm" onclick="setSacramentsEnabledFromDetail('${publicParishId}', ${!reg.sacramentsEnabled}, this)">${reg.sacramentsEnabled ? 'Disable' : 'Enable'}</button>
           </div>
           <span id="detailSacramentsStatus" class="founding-promo-status"></span>
-        </div>
-        <div class="admin-section onboarding-record-giving-panel">
-          <div class="admin-section-title">Parish Giving Snapshot</div>
-          <div class="giving-summary-panel" id="registrationGivingSummary">
-            <div class="giving-summary-empty">Loading giving summary…</div>
-          </div>
         </div>
           </div>
         </details>
@@ -2713,7 +2635,7 @@ function renderDetail(reg) {
             </div>
           </div>
 
-          <div class="admin-section">
+          <div class="admin-section" id="adminParishAudit">
             <div class="admin-section-title">Admin Audit Log</div>
             <div class="audit-log">${renderAdminAuditLog(reg)}</div>
           </div>
@@ -2735,6 +2657,7 @@ function renderDetail(reg) {
       </div>
       `;
   bindRegistrationAutosave(reg.reference);
+  if (reg.reference) void loadRegistrationGivingSummary(reg.reference, { force: refreshMetrics });
 }
 function copyRegistrationSummary() {
   const fields = Array.from(document.querySelectorAll('#registrationDetail .field'))
@@ -3197,6 +3120,31 @@ function renderNotesHistory(reg) {
     .join('');
 }
 let selectedReference = '';
+let parishDetailRequest = 0;
+let parishMetricsRequest = 0;
+const parishGivingMoney = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const parishChartMoney = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+const parishGivingMonth = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' });
+const parishGivingNumber = new Intl.NumberFormat('en-US');
+const parishGivingChange = new Intl.NumberFormat('en-US', {
+  style: 'percent',
+  maximumFractionDigits: 0,
+  signDisplay: 'exceptZero',
+});
+const churchGivingState = {
+  metrics: null,
+  registrations: [],
+  loading: false,
+};
+const paymentAttentionState = {
+  metrics: null,
+  loading: false,
+};
 window.AgapayMfa?.installFetchStepUp();
 let registrationsCache = [];
 const adminSessionKey = 'agapay_admin_token';
