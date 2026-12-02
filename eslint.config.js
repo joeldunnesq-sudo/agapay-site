@@ -311,7 +311,7 @@ export default [
       'public/parish/features/stewardship/**/*.js',
       'public/parish/features/giving.js',
       'public/parish/features/giving/**/*.js',
-      'public/parish/features/feature-guide.js',
+      'public/parish/feature-guide.js',
     ],
     languageOptions: { sourceType: 'script', globals: globals.browser },
     rules: recommendedRules,
@@ -321,7 +321,7 @@ export default [
     languageOptions: { globals: { currentParish: 'readonly', authHeaders: 'readonly' } },
   },
   {
-    files: ['public/parish/features/feature-guide.js'],
+    files: ['public/parish/feature-guide.js'],
     languageOptions: { globals: { activeTab: 'readonly', switchTab: 'readonly' } },
   },
   {

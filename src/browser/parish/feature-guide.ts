@@ -1,6 +1,12 @@
-// Generated from src/browser/parish/features/feature-guide.ts by npm run build:browser. Do not edit.
 (() => {
-  const topics = [
+  interface GuideTool {
+    name: string;
+    description: string;
+    firstStep: string;
+    tab: ParishDashboardSection;
+    destination?: string;
+  }
+  const topics: { name: string; tools: GuideTool[] }[] = [
     {
       name: 'Giving and almsgiving',
       tools: [
@@ -125,39 +131,90 @@
       ],
     },
   ];
-  const dialog = document.querySelector('#parishFeatureGuide');
+  const sidebarAnchor = document.querySelector('[data-parish-guide-anchor]');
+  const mobileSections = document.querySelector('#parishSectionsDialog nav');
+  if (!sidebarAnchor && !mobileSections) return;
+  sidebarAnchor?.insertAdjacentHTML(
+    'beforebegin',
+    `
+    <button class="sidebar-link sidebar-link-button" type="button" data-open-feature-guide aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H3zM21 5h-7a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h7z"/></svg>
+      Parish feature guide
+    </button>
+  `
+  );
+  mobileSections?.insertAdjacentHTML(
+    'beforeend',
+    `
+  <button class="mobile-tab-link" type="button" data-open-feature-guide aria-haspopup="dialog">
+    <span>Parish feature guide</span>
+  </button>
+  `
+  );
+  document.body.insertAdjacentHTML(
+    'beforeend',
+    `
+<dialog class="parish-feature-guide" id="parishFeatureGuide" aria-labelledby="parishFeatureGuideTitle">
+  <div class="parish-feature-guide-content">
+    <header>
+      <div>
+        <h2 id="parishFeatureGuideTitle">Parish feature guide</h2>
+      </div>
+      <form method="dialog"><button type="submit" class="btn btn-ghost btn-sm">Close</button></form>
+    </header>
+    <label>Jump to a tool<select id="parishFeatureGuideTopic"></select></label>
+    <section aria-labelledby="parishFeatureGuideStep">
+      <p class="parish-feature-guide-topic" data-guide-topic></p>
+      <h3 id="parishFeatureGuideStep" tabindex="-1"></h3>
+      <div id="parishFeatureGuideTools"></div>
+    </section>
+    <footer>
+      <button type="button" class="btn btn-ghost" id="parishFeatureGuideBack">Back</button>
+      <button type="button" class="btn btn-gold" id="parishFeatureGuideNext">Next</button>
+    </footer>
+  </div>
+</dialog>
+  `
+  );
+  const dialog = document.querySelector<HTMLDialogElement>('#parishFeatureGuide');
   if (!dialog) return;
-  const select = dialog.querySelector('#parishFeatureGuideTopic');
-  const title = dialog.querySelector('#parishFeatureGuideStep');
-  const tools = dialog.querySelector('#parishFeatureGuideTools');
-  const back = dialog.querySelector('#parishFeatureGuideBack');
-  const next = dialog.querySelector('#parishFeatureGuideNext');
+  const select = dialog.querySelector<HTMLSelectElement>('#parishFeatureGuideTopic')!;
+  const title = dialog.querySelector<HTMLElement>('#parishFeatureGuideStep')!;
+  const tools = dialog.querySelector<HTMLElement>('#parishFeatureGuideTools')!;
+  const back = dialog.querySelector<HTMLButtonElement>('#parishFeatureGuideBack')!;
+  const next = dialog.querySelector<HTMLButtonElement>('#parishFeatureGuideNext')!;
   const steps = topics.flatMap((topic, topicIndex) => topic.tools.map((tool) => ({ tool, topicIndex })));
   let step = 0;
-  let opener = null;
-  let highlights = [];
+  let opener: HTMLElement | null = null;
+  let highlights: HTMLElement[] = [];
+
   select.replaceChildren(...steps.map(({ tool }, index) => new Option(tool.name, String(index))));
   function clearHighlights() {
     for (const target of highlights) target.removeAttribute('data-feature-guide-highlight');
     highlights = [];
   }
+
   function showStep(focus = false) {
     const { tool, topicIndex } = steps[step];
     select.value = String(step);
     title.textContent = tool.name;
-    dialog.querySelector('[data-guide-topic]').textContent = topics[topicIndex].name;
+    dialog!.querySelector('[data-guide-topic]')!.textContent = topics[topicIndex].name;
     back.disabled = step === 0;
     next.textContent = step === steps.length - 1 ? 'Done' : 'Next';
+
     clearHighlights();
     const desktop = document.getElementById('nav-' + tool.tab);
-    const mobile = document.querySelector('[data-nav-tab="' + tool.tab + '"]');
-    const shortcut = document.querySelector('[data-section-shortcut="' + tool.tab + '"]');
-    highlights = [desktop, mobile, shortcut].filter((target) => Boolean(target && !target.hidden));
+    const mobile = document.querySelector<HTMLElement>('[data-nav-tab="' + tool.tab + '"]');
+    const shortcut = document.querySelector<HTMLElement>('[data-section-shortcut="' + tool.tab + '"]');
+    highlights = [desktop, mobile, shortcut].filter((target): target is HTMLElement =>
+      Boolean(target && !target.hidden)
+    );
     for (const target of highlights) {
       target.setAttribute('data-feature-guide-highlight', '');
       if (target.matches('.sidebar-nav-item, .mobile-tab-link') && target.getClientRects().length)
         target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
+
     const description = document.createElement('p');
     const startingPoint = document.createElement('p');
     const label = document.createElement('strong');
@@ -174,7 +231,7 @@
       link.textContent = (gated ? 'Explore ' : 'Open ') + tool.name;
       link.addEventListener('click', async () => {
         opener = null;
-        dialog.close();
+        dialog!.close();
         await switchTab(tool.tab);
         if (!tool.destination || activeTab !== tool.tab) return;
         const destination = document.getElementById(tool.destination);
@@ -188,7 +245,8 @@
     }
     if (focus) title.focus();
   }
-  document.querySelectorAll('[data-open-feature-guide]').forEach((button) => {
+
+  document.querySelectorAll<HTMLButtonElement>('[data-open-feature-guide]').forEach((button) => {
     button.addEventListener('click', () => {
       opener = button;
       showStep();

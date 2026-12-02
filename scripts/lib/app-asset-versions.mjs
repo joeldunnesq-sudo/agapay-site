@@ -100,7 +100,7 @@ export const pageAssets = Object.freeze([
   '/parish/staff-login.js',
   '/parish/features/giving.js',
   '/parish/features/giving/fast-reminders.js',
-  '/parish/features/feature-guide.js',
+  '/parish/feature-guide.js',
   '/parish/feature-guide.css',
   '/parish/givers-sections.js',
   '/parish/features/library.js',

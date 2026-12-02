@@ -1,5 +1,66 @@
 // Generated from src/browser/parish/features/giving/fast-reminders.ts by npm run build:browser. Do not edit.
 (() => {
+  const mount = document.getElementById('parishFastRemindersMount');
+  if (!mount) return;
+  mount.outerHTML = `
+    <div class="feature-guide-grid">
+      <div class="feature-guide-card">
+        <div class="section-title-icon"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M8 12h8"/></svg></div>
+        <h3>Funds</h3>
+        <p>Use for recurring parish destinations like stewardship, building, benevolence, candles, or missions.</p>
+      </div>
+      <div class="feature-guide-card">
+        <div class="section-title-icon"><svg viewBox="0 0 24 24"><path d="M12 2s5 5.5 5 10a5 5 0 0 1-10 0c0-4.5 5-10 5-10z"/><path d="M9 21h6"/></svg></div>
+        <h3>Alms</h3>
+        <p>Use for standing parish-approved almsgiving — benevolence, the poor box, and ongoing charitable support.</p>
+      </div>
+      <div class="feature-guide-card">
+        <div class="section-title-icon"><svg viewBox="0 0 24 24"><path d="M12 2v20"/><path d="M5 7h14"/><path d="M7 12h10"/></svg></div>
+        <h3>Feast Days</h3>
+        <p>Connect almsgiving to patronal feasts and liturgical moments without cluttering the main form.</p>
+      </div>
+    </div>
+    <details class="section-card sp-routing-card" id="parishFastReminders">
+      <summary class="sp-routing-summary">
+        <span><strong>Fast reminders &amp; almsgiving</strong><small>Set up reminders and review giving around each send.</small></span>
+        <b aria-hidden="true">&#8964;</b>
+      </summary>
+      <div class="section-body fast-reminders-dashboard">
+        <p id="fastReminderStatus" role="status"></p>
+        <form id="fastReminderForm" hidden>
+          <div class="fast-reminder-grid">
+            <label>Fast<select name="fastId"></select></label>
+            <label>Send the evening before<select name="hour">
+              <option value="16">4 PM</option><option value="17">5 PM</option><option value="18">6 PM</option>
+              <option value="19">7 PM</option><option value="20">8 PM</option><option value="21">9 PM</option>
+            </select></label>
+            <label>Reminder time zone<input name="timezone" list="fastReminderTimezones" maxlength="100" autocomplete="off" /></label>
+            <datalist id="fastReminderTimezones"></datalist>
+            <label>Almsgiving fund<select name="fundId"></select></label>
+          </div>
+          <label>Parish note <span class="fast-reminder-muted">(optional)</span><textarea name="note" rows="3" maxlength="600" placeholder="Tell parishioners whom they can help and how."></textarea></label>
+          <div class="fast-reminder-actions">
+            <label class="fast-reminder-check"><input name="enabled" type="checkbox" /> Enable reminder</label>
+            <label class="fast-reminder-check"><input name="showSignups" type="checkbox" /> Include parish signups link</label>
+          </div>
+          <div class="fast-reminder-preview">
+            <p class="fast-reminder-muted" id="fastReminderTiming"></p>
+            <strong id="fastReminderPreviewTitle"></strong>
+            <p id="fastReminderPreviewBody"></p>
+          </div>
+          <button class="btn btn-gold" type="submit">Save reminder</button>
+        </form>
+        <section id="fastReminderReports" aria-labelledby="fastReminderReportsHeading" hidden>
+          <div class="fast-reminder-actions">
+            <h3 id="fastReminderReportsHeading">Reminder results</h3>
+            <button class="btn btn-ghost btn-sm" id="fastReminderRefresh" type="button">Refresh results</button>
+          </div>
+          <label id="fastReminderRunLabel">Reminder<select id="fastReminderRun"></select></label>
+          <div id="fastReminderMetrics"></div>
+        </section>
+      </div>
+    </details>
+  `;
   const panel = document.querySelector('#parishFastReminders');
   if (!panel) return;
   const form = panel.querySelector('#fastReminderForm');
