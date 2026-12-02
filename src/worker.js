@@ -29,6 +29,7 @@ import { sweepAccountingBackupRetention } from './accounting/backup-retention.js
 import { handleParishPortability } from './handlers/parish-portability.js';
 import { runRecoveryJobs } from './recovery/maintenance.js';
 import { withScheduledD1Retries } from './operations/scheduled-d1-retries.js';
+import { runFastReminders } from './operations/fast-reminders.js';
 import { runPortabilityJobs } from './portability/service.js';
 import { assertRestoreSafe } from './portability/suppression.js';
 import { protectFileStorage } from './portability/storage.js';
@@ -342,6 +343,9 @@ var stdin_default = withRequestDiagnostics({
     if (event.cron === '*/5 * * * *') {
       ctx.waitUntil(observeScheduledTask('parish_recovery_jobs', runRecoveryJobs(env), env, event));
       ctx.waitUntil(observeScheduledTask('parish_portability_jobs', runPortabilityJobs(env), env, event));
+      ctx.waitUntil(
+        observeScheduledTask('parish_fast_reminders', runFastReminders(env, event.scheduledTime), env, event)
+      );
       ctx.waitUntil(
         observeScheduledTask('parish_push_feeds', runParishPushFeeds(env, event.scheduledTime), env, event)
       );

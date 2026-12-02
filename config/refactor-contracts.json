@@ -11,14 +11,15 @@
     "parish"
   ],
   "workerRouteActions": {
-    "sha256": "e4295331930682e7037ae2020c21d355c0c4884f8ffd48edc72144fc5b75e326",
-    "count": 297
+    "sha256": "1d2eb2edb4c9a23ffdd6e3ca0bb3cb374889a50e2ab46c74c5b36fe53b6336c4",
+    "count": 298
   },
   "workerScheduledTaskOrder": [
     "daily_stripe_payment_reconciliation",
     "parish_milestones",
     "parish_recovery_jobs",
     "parish_portability_jobs",
+    "parish_fast_reminders",
     "parish_push_feeds",
     "daily_pastoral_care_digest",
     "scheduled_accounting_recurring",

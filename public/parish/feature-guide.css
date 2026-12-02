@@ -1,0 +1,84 @@
+.parish-feature-guide {
+  position: fixed;
+  inset: auto clamp(12px, 3vw, 32px) clamp(12px, 3vw, 32px) auto;
+  margin: 0;
+  width: min(390px, calc(100% - 24px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid #e0d5c5;
+  border-radius: 16px;
+  background: #fffdf9;
+  color: #24364a;
+  box-shadow: 0 16px 45px #0c1c2f35;
+}
+.parish-feature-guide::backdrop {
+  background: #06152226;
+}
+.parish-feature-guide-content {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem;
+}
+.parish-feature-guide header,
+.parish-feature-guide footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+.parish-feature-guide h2,
+.parish-feature-guide h3,
+.parish-feature-guide p {
+  margin: 0 0 0.35rem;
+}
+.parish-feature-guide h2 {
+  font-size: 1rem;
+}
+.parish-feature-guide h3 {
+  font: 600 1.45rem / 1.12 var(--serif, Georgia, serif);
+}
+.parish-feature-guide-topic {
+  color: #675237;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.parish-feature-guide label {
+  display: grid;
+  gap: 0.35rem;
+}
+.parish-feature-guide-first-step {
+  padding: 0.6rem 0.7rem;
+  border-radius: 8px;
+  background: #f3ebda;
+}
+.parish-feature-guide :focus-visible {
+  outline: 2px solid #956b2e;
+  outline-offset: 3px;
+}
+[data-feature-guide-highlight] {
+  outline: 2px solid #dbaf5a !important;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 2px #dbaf5a26;
+}
+.sidebar-nav:has(.sidebar-plan-tools:not([hidden])[aria-expanded='false'])
+  :is(#nav-tier-giving-plus, #nav-tier-parish):has(.sidebar-nav-item[data-feature-guide-highlight]) {
+  display: grid;
+}
+.sidebar-nav:has(.sidebar-plan-tools:not([hidden])[aria-expanded='false'])
+  :is(#nav-tier-giving-plus, #nav-tier-parish)
+  .sidebar-nav-item[data-feature-guide-highlight]:not([hidden]) {
+  display: flex;
+}
+@media (max-width: 760px) {
+  .parish-feature-guide {
+    inset: 12px 12px auto auto;
+    max-height: min(64dvh, calc(100dvh - 24px));
+  }
+  #parishSectionsDialog:has([data-feature-guide-highlight]) {
+    max-height: calc(36dvh - 24px);
+  }
+  #parishSectionsDialog [data-feature-guide-highlight] {
+    order: -1;
+    grid-column: 1 / -1;
+  }
+}

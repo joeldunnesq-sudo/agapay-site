@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 const script = await readFile(new URL('../public/myagapay/push-notifications.js', import.meta.url), 'utf8');
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, executablePath: process.env.AGAPAY_TEST_CHROMIUM });
 const markup =
   '<section data-push-notifications><div class="push-notification-actions" aria-busy="true"><button data-push-enable hidden>Enable notifications</button><button data-push-disable hidden>Disable notifications</button></div><p data-push-status></p><p data-push-ios-guidance hidden>Install the app</p></section>';
 const errors = [];
@@ -128,8 +128,20 @@ try {
     const accountCss = await readFile(new URL('../public/myagapay/account.css', import.meta.url), 'utf8');
     await account.addStyleTag({ content: accountCss });
     const toggle = account.getByRole('switch', { name: 'Push notifications' });
-    assert.equal(await account.locator('#notifications input[type=checkbox]').count(), 0);
+    assert.equal(await account.locator('#notifications input[type=checkbox]').count(), 1);
     assert.equal(await toggle.getAttribute('aria-checked'), 'true');
+    const fastReminders = account.getByRole('checkbox', {
+      name: 'Receive fast reminders and parish almsgiving invitations',
+    });
+    assert.equal(await fastReminders.isChecked(), false);
+    await fastReminders.check();
+    await account.getByText('Fast reminders are enabled on this device.').waitFor();
+    assert.deepEqual(await account.evaluate(() => window.pushTest.requests.at(-1).body.preferences), {
+      updates: true,
+      calendar: false,
+      media: true,
+      fasts: true,
+    });
     await toggle.press('Space');
     await account.getByText('Notifications are off on this device.').waitFor();
     assert.equal(await toggle.getAttribute('aria-checked'), 'false');
@@ -137,10 +149,12 @@ try {
       updates: false,
       calendar: false,
       media: false,
+      fasts: false,
     });
     await toggle.click();
     await account.getByText('Notifications are enabled on this device.').waitFor();
     assert.equal(await toggle.getAttribute('aria-checked'), 'true');
+    assert.equal(await fastReminders.isChecked(), false);
     assert.deepEqual(await account.evaluate(() => window.pushTest.requests.at(-1).body.preferences), {
       updates: true,
       calendar: true,

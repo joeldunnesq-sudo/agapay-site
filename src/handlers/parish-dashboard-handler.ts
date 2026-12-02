@@ -35,6 +35,14 @@ export interface DashboardPatch extends Partial<DashboardRegistration> {
   givingSetupReviewed?: unknown;
   importDecision?: string;
 }
+export interface DemoRegistration extends DashboardRegistration {
+  reference: string;
+  parishId: string;
+  parishName?: string;
+  status?: string;
+  stripeAccountStatus?: string;
+  givingFunds?: { name: string; code: string; isDefault?: boolean; sortOrder?: number }[];
+}
 export interface DashboardSession {
   registration: DashboardRegistration;
   token: string;

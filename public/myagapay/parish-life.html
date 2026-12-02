@@ -19,6 +19,8 @@
   <script src="/donor/controllers/sacraments.js?v=0fcb331d33fa2cd0" defer></script>
   <script src="/donor/app.js?v=5a4606376dda074a" defer></script>
   <script src="/myagapay/parish-life.js?v=6f6ece11c458824f" defer></script>
+  <script src="/myagapay/fast-reminder.js?v=e169d3b9f5a2ca7c" defer></script>
+  <link rel="stylesheet" href="/styles/fast-reminders.css?v=14067b5ad267047e" />
   <link rel="manifest" href="/myagapay/manifest.webmanifest?v=e964b08b0ddac3d9" />
   <link rel="apple-touch-icon" sizes="180x180" href="/images/app/apple-touch-icon-blue.png" />
   <meta name="theme-color" content="#0c1d25" />
@@ -68,6 +70,16 @@
           </div>
         </section>
 
+        <section class="fast-reminder-card" id="parishFastReminder" aria-labelledby="parishFastReminderHeading" tabindex="-1" hidden>
+          <h2 id="parishFastReminderHeading">Fast reminder</h2>
+          <p data-fast-note></p>
+          <p data-fast-message role="status"></p>
+          <div class="fast-reminder-actions">
+            <a class="btn btn-ghost" href="#parishCalendarTitle">This week’s services</a>
+            <a class="btn btn-ghost" data-fast-serve hidden>Ways to serve</a>
+            <a class="btn btn-primary" data-fast-give hidden></a>
+          </div>
+        </section>
         <nav class="koinonia-shortcuts" id="koinoniaShortcuts" aria-label="Community tools" hidden></nav>
 
         <section class="parish-life-home-section parish-life-week-calendar" aria-labelledby="parishCalendarTitle">

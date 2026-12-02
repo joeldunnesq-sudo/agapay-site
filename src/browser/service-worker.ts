@@ -134,6 +134,7 @@ function isVersionedStaticAsset(request: Request, url: URL) {
     url.pathname === '/scripts/consumer-passkeys.js' ||
     url.pathname === '/myagapay-shell.js' ||
     url.pathname === '/liturgical-calendar.js' ||
+    url.pathname === '/styles/fast-reminders.css' ||
     url.pathname.startsWith('/myagapay/')
   );
 }

@@ -10,6 +10,9 @@ export const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 // Authoritative sources. Runtime consumers retain the adjacent .js import paths.
 export const serverTypeScriptSources = Object.freeze([
   'src/payments/recurring-gift-edit.ts',
+  'src/handlers/fast-reminders.ts',
+  'src/lib/fast-reminder-calendar.ts',
+  'src/operations/fast-reminders.ts',
   'src/payments/checkout-attempts.ts',
   'src/accounting/ledger/gift-payouts.ts',
   'src/accounting/ledger/gift-trace.ts',

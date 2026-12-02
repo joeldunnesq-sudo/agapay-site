@@ -38,6 +38,7 @@ sqlite.exec(`
 `);
 sqlite.exec(readFileSync(path.join(root, 'migrations', '0069_push_subscriptions.sql'), 'utf8'));
 sqlite.exec(readFileSync(path.join(root, 'migrations', '0139_myagapay_push_preferences.sql'), 'utf8'));
+sqlite.exec(readFileSync(path.join(root, 'migrations', '0143_fast_almsgiving_reminders.sql'), 'utf8'));
 
 const db = {
   prepare(sql) {
@@ -122,12 +123,22 @@ const subscription = {
   keys: { p256dh: 'a'.repeat(65), auth: 'b'.repeat(22) },
 };
 const owner = { parishId: 'parish-one', donorId: 'author@example.test' };
-const prefs = { updates: false, calendar: true, media: false };
+const prefs = { updates: false, calendar: true, media: false, fasts: true };
 assert.deepEqual(
   (await savePushSubscription(env, { ...owner, subscription: { ...subscription, preferences: prefs } })).preferences,
   prefs
 );
 assert.deepEqual((await savePushSubscription(env, { ...owner, subscription })).preferences, prefs);
+assert.deepEqual(
+  (
+    await savePushSubscription(env, {
+      ...owner,
+      subscription: { ...subscription, preferences: { updates: false, calendar: true, media: false } },
+    })
+  ).preferences,
+  prefs
+);
+assert.equal((await listParishPushSubscriptions(env, 'parish-one', { topic: 'fasts' })).length, 1);
 assert.equal((await listParishPushSubscriptions(env, 'parish-one', { topic: 'calendar' })).length, 1);
 sqlite.prepare('UPDATE donors SET default_parish_id = ? WHERE email = ?').run('parish-two', owner.donorId);
 assert.equal((await listParishPushSubscriptions(env, 'parish-one', { topic: 'calendar' })).length, 0);

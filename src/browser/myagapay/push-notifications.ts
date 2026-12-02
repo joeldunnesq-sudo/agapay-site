@@ -6,9 +6,10 @@ interface DonorPushResponse {
   configured?: boolean;
   publicKey?: string;
   error?: string;
-  preferences?: Record<PushPreference, boolean>;
+  preferences?: PushPreferences;
 }
-type PushPreference = 'updates' | 'calendar' | 'media';
+type PushPreference = 'updates' | 'calendar' | 'media' | 'fasts';
+type PushPreferences = Partial<Record<PushPreference, boolean>>;
 (function () {
   'use strict';
 
@@ -60,12 +61,19 @@ type PushPreference = 'updates' | 'calendar' | 'media';
     if (disable) disable.hidden = !subscription;
   }
 
-  async function syncSubscription(subscription: PushSubscription, enabled?: boolean) {
+  const masterPreferences = (enabled: boolean) => ({
+    updates: enabled,
+    calendar: enabled,
+    media: enabled,
+    ...(enabled ? {} : { fasts: false }),
+  });
+
+  async function syncSubscription(subscription: PushSubscription, preferences?: PushPreferences) {
     const result = await pushApi('/api/donor/push/subscribe', {
       method: 'POST',
       body: JSON.stringify({
         ...subscription.toJSON(),
-        ...(enabled === undefined ? {} : { preferences: { updates: enabled, calendar: enabled, media: enabled } }),
+        ...(preferences && { preferences }),
       }),
     });
     if (!result) throw new Error('Sign in again to update notifications.');
@@ -82,6 +90,13 @@ type PushPreference = 'updates' | 'calendar' | 'media';
     const disable = card.querySelector<HTMLButtonElement>('[data-push-disable]');
     const guidance = card.querySelector<HTMLElement>('[data-push-ios-guidance]');
     const toggle = card.querySelector<HTMLButtonElement>('[data-push-toggle]');
+    const fastOptIn = card.querySelector<HTMLInputElement>('[data-push-fast-opt-in]');
+    let preferences: PushPreferences | undefined;
+    function renderFastOptIn() {
+      if (!fastOptIn) return;
+      fastOptIn.checked = preferences?.fasts === true;
+      fastOptIn.disabled = toggle?.getAttribute('aria-checked') !== 'true' || Notification.permission === 'denied';
+    }
 
     if (isIosDevice() && !isStandalone()) {
       card.querySelector('.push-notification-actions')?.removeAttribute('aria-busy');
@@ -109,13 +124,14 @@ type PushPreference = 'updates' | 'calendar' | 'media';
       card.dataset.vapidPublicKey = config.publicKey;
       const subscription = await registration.pushManager.getSubscription();
       accountSubscription = subscription;
-      const preferences = subscription ? await syncSubscription(subscription) : undefined;
+      preferences = subscription ? await syncSubscription(subscription) : undefined;
       const enabled = Boolean(subscription) && (!preferences || Object.values(preferences).some(Boolean));
       renderButtons(card, subscription);
       if (toggle) {
         toggle.setAttribute('aria-checked', String(enabled));
         toggle.disabled = Notification.permission === 'denied';
       }
+      renderFastOptIn();
       if (subscription && (!toggle || enabled)) {
         setStatus(card, 'Notifications are enabled on this device.', 'success');
       } else if (subscription) {
@@ -155,10 +171,11 @@ type PushPreference = 'updates' | 'calendar' | 'media';
           });
           subscription = newSubscription;
         }
-        await syncSubscription(subscription, toggle ? true : undefined);
+        preferences = await syncSubscription(subscription, toggle ? masterPreferences(true) : undefined);
         accountSubscription = subscription;
         renderButtons(card, subscription);
         toggle?.setAttribute('aria-checked', 'true');
+        renderFastOptIn();
         setStatus(card, 'Notifications are enabled on this device.', 'success');
       } catch (caught) {
         await newSubscription?.unsubscribe().catch(() => false);
@@ -199,9 +216,10 @@ type PushPreference = 'updates' | 'calendar' | 'media';
         return;
       }
       toggle.disabled = true;
+      if (fastOptIn) fastOptIn.disabled = true;
       try {
         const checked = toggle.getAttribute('aria-checked') !== 'true';
-        await syncSubscription(accountSubscription, checked);
+        preferences = await syncSubscription(accountSubscription, masterPreferences(checked));
         toggle.setAttribute('aria-checked', String(checked));
         setStatus(
           card,
@@ -210,6 +228,30 @@ type PushPreference = 'updates' | 'calendar' | 'media';
       } catch (caught) {
         setStatus(card, (caught as Error).message || 'Unable to update notifications.', 'error');
       } finally {
+        toggle.disabled = Notification.permission === 'denied';
+        renderFastOptIn();
+      }
+    });
+    fastOptIn?.addEventListener('change', async () => {
+      if (!accountSubscription || !toggle) return;
+      toggle.disabled = true;
+      fastOptIn.disabled = true;
+      try {
+        preferences = await syncSubscription(accountSubscription, {
+          updates: preferences?.updates ?? true,
+          calendar: preferences?.calendar ?? true,
+          media: preferences?.media ?? true,
+          fasts: fastOptIn.checked,
+        });
+        setStatus(
+          card,
+          preferences?.fasts ? 'Fast reminders are enabled on this device.' : 'Fast reminders are off on this device.',
+          'success'
+        );
+      } catch (caught) {
+        setStatus(card, (caught as Error).message || 'Unable to update fast reminders.', 'error');
+      } finally {
+        renderFastOptIn();
         toggle.disabled = Notification.permission === 'denied';
       }
     });

@@ -120,6 +120,12 @@
 /myagapay/parish-life.js
   Cache-Control: public, max-age=31536000, immutable
 
+/myagapay/fast-reminder.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/styles/fast-reminders.css
+  Cache-Control: public, max-age=31536000, immutable
+
 /myagapay/koinonia-experience.js
   Cache-Control: public, max-age=31536000, immutable
 
