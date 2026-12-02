@@ -37,25 +37,14 @@ function setPrintCount(value: number) {
 }
 
 function learnAccountEmail() {
-  const sessionStore = window.AGAPAYDonorSession;
-  if (sessionStore) return sessionStore.session().email || sessionStore.profile()?.email || '';
-  try {
-    const donor = JSON.parse(localStorage.getItem('agapayDonorProfile') || '{}') as { email?: string };
-    return localStorage.getItem('agapayDonorEmail') || donor.email || '';
-  } catch {
-    return localStorage.getItem('agapayDonorEmail') || '';
-  }
+  const { session, profile } = window.AGAPAYDonorSession;
+  return session().email || profile()?.email || '';
 }
 
 function learnRequestHeaders(extra: Record<string, string> = {}) {
   if (window.MyAgapayShell?.authHeaders) return window.MyAgapayShell.authHeaders(extra);
-  if (window.AGAPAYDonorSession) return window.AGAPAYDonorSession.authHeaders(extra);
-  const headers: Record<string, string> = { Accept: 'application/json', ...extra };
-  const token = localStorage.getItem('agapayDonorToken') || '';
   const email = learnAccountEmail();
-  if (token) headers.Authorization = `Bearer ${token}`;
-  if (email) headers['X-AGAPAY-Donor-Email'] = email;
-  return headers;
+  return window.AGAPAYDonorSession.authHeaders(email ? { ...extra, 'X-AGAPAY-Donor-Email': email } : extra);
 }
 
 async function openLearnCheckout() {

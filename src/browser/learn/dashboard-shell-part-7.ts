@@ -302,17 +302,8 @@ function collapsibleSetupPanel(panelId: string, title: string, content: string, 
 }
 
 function simpleSetupDraftKey() {
-  const sessionStore = window.AGAPAYDonorSession;
-  let identity =
-    (sessionStore ? sessionStore.session().email : localStorage.getItem('agapayDonorEmail')) || 'household';
-  try {
-    const profile = sessionStore
-      ? sessionStore.profile()
-      : (JSON.parse(localStorage.getItem('agapayDonorProfile') || '{}') as { email?: string });
-    identity = profile?.email || identity;
-  } catch {
-    // A malformed cached profile should not block local wizard progress.
-  }
+  const { session, profile } = window.AGAPAYDonorSession;
+  const identity = profile()?.email || session().email || 'household';
   return `agapay.learn.simpleSetup.v1:${String(identity)
     .toLowerCase()
     .replace(/[^a-z0-9@._-]/g, '')}`;

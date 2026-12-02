@@ -143,9 +143,9 @@ try {
   await page.addInitScript(
     ({ donor }) => {
       if (!sessionStorage.getItem('fixture-initialized')) {
-        localStorage.setItem('agapayDonorEmail', donor.email);
-        localStorage.setItem('agapayDonorToken', 'test-session');
-        localStorage.setItem('agapayDonorProfile', JSON.stringify(donor));
+        sessionStorage.setItem('agapayDonorEmail', donor.email);
+        sessionStorage.setItem('agapayDonorToken', 'test-session');
+        sessionStorage.setItem('agapayDonorProfile', JSON.stringify(donor));
         sessionStorage.setItem('fixture-initialized', '1');
       }
       Object.defineProperty(navigator, 'standalone', {
@@ -535,7 +535,7 @@ try {
   await page.locator('.app-header-menu-button').click();
   await page.locator('.app-page-header [data-app-log-out]').click();
   await page.waitForURL('**/myagapay/login');
-  assert.equal(await page.evaluate(() => localStorage.getItem('agapayDonorToken')), null);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('agapayDonorToken')), null);
   errors.assertClean();
   console.log(
     'PASS - shared app headers, parish identity, switch failure/retry/reload, responsive layout, and Giving campaign visibility'

@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var SHELL = '/learn/dashboard-shell.js?v=20261128community1';
+  var SHELL = '/learn/dashboard-shell.js?v=20261202session1';
   var PHONE = '(max-width: 820px)';
 
   function bootShell() {

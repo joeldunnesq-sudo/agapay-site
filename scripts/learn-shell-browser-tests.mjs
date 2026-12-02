@@ -24,7 +24,7 @@ try {
       if (url.pathname === '/fixture' || url.pathname === '/community-fixture')
         return route.fulfill({
           contentType: 'text/html',
-          body: `<!doctype html><html><head></head><body data-learn-page="${url.pathname === '/fixture' ? 'dashboard' : 'community'}"><main id="learnRoot"></main><script src="/learn/mobile-gate.js"></script></body></html>`,
+          body: `<!doctype html><html><head><script src="/donor/session.js"></script></head><body data-learn-page="${url.pathname === '/fixture' ? 'dashboard' : 'community'}"><main id="learnRoot"></main><script src="/learn/mobile-gate.js"></script></body></html>`,
         });
       if (url.pathname.startsWith('/api/')) {
         assert.equal(request.headers().authorization, 'Bearer synthetic-learn-session');
