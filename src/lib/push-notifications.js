@@ -64,16 +64,19 @@ async function savePushSubscription(env, { parishId, donorId, subscription }) {
     preferences !== null &&
     (typeof preferences.updates !== 'boolean' ||
       typeof preferences.calendar !== 'boolean' ||
-      typeof preferences.media !== 'boolean')
+      typeof preferences.media !== 'boolean' ||
+      (preferences.fasts !== void 0 && typeof preferences.fasts !== 'boolean'))
   )
     throw new Error('Invalid notification preferences.');
   const row = await database(env)
     .prepare(
       `
     INSERT INTO push_subscriptions
-      (id, parish_id, donor_id, endpoint, p256dh, auth, notify_updates, notify_calendar, notify_media)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, parish_id, donor_id, endpoint, p256dh, auth, notify_updates, notify_calendar, notify_media, notify_fasts)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(endpoint) DO UPDATE SET
+      id = CASE WHEN push_subscriptions.donor_id <> excluded.donor_id
+        THEN excluded.id ELSE push_subscriptions.id END,
       parish_id = excluded.parish_id,
       donor_id = excluded.donor_id,
       p256dh = excluded.p256dh,
@@ -83,8 +86,10 @@ async function savePushSubscription(env, { parishId, donorId, subscription }) {
       notify_calendar = CASE WHEN ? = 1 OR push_subscriptions.donor_id <> excluded.donor_id
         THEN excluded.notify_calendar ELSE push_subscriptions.notify_calendar END,
       notify_media = CASE WHEN ? = 1 OR push_subscriptions.donor_id <> excluded.donor_id
-        THEN excluded.notify_media ELSE push_subscriptions.notify_media END
-    RETURNING notify_updates, notify_calendar, notify_media
+        THEN excluded.notify_media ELSE push_subscriptions.notify_media END,
+      notify_fasts = CASE WHEN ? = 1 OR push_subscriptions.donor_id <> excluded.donor_id
+        THEN excluded.notify_fasts ELSE push_subscriptions.notify_fasts END
+    RETURNING notify_updates, notify_calendar, notify_media, notify_fasts
   `
     )
     .bind(
@@ -97,9 +102,11 @@ async function savePushSubscription(env, { parishId, donorId, subscription }) {
       Number(preferences?.updates ?? true),
       Number(preferences?.calendar ?? false),
       preferences ? Number(preferences.media) : null,
+      Number(preferences?.fasts ?? false),
       Number(Boolean(preferences)),
       Number(Boolean(preferences)),
-      Number(Boolean(preferences))
+      Number(Boolean(preferences)),
+      Number(preferences?.fasts !== void 0)
     )
     .first();
   return {
@@ -108,6 +115,7 @@ async function savePushSubscription(env, { parishId, donorId, subscription }) {
       updates: row?.notify_updates === 1,
       calendar: row?.notify_calendar === 1,
       media: row?.notify_media === 1,
+      fasts: row?.notify_fasts === 1,
     },
   };
 }
@@ -140,6 +148,7 @@ async function listParishPushSubscriptions(env, parishId, { excludePersonId = ''
         calendar: 'push.notify_calendar = 1',
         media: 'push.notify_media = 1',
         audio: 'COALESCE(push.notify_media, push.notify_updates) = 1',
+        fasts: 'push.notify_fasts = 1',
       }[topic]
     : '';
   const currentParish = topic
@@ -267,7 +276,7 @@ async function sendWebPush(
   const request = await buildPayload(
     {
       data: JSON.stringify(notification),
-      options: { ttl: 60 * 60 * 24, urgency: 'normal' },
+      options: { ttl: notification.ttl ?? 60 * 60 * 24, urgency: 'normal' },
     },
     {
       endpoint: subscription.endpoint,

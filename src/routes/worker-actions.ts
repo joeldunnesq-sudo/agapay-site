@@ -138,6 +138,7 @@ import {
   handleParishBlog,
 } from '../handlers/parish-blog.js';
 import { handleDonorPush } from '../lib/push-notifications.js';
+import { handleDonorFastReminder } from '../handlers/fast-reminders.js';
 import { publicSubscriptionTiers } from '../lib/subscriptions.js';
 import {
   handleAdminRegistrations,
@@ -441,6 +442,7 @@ export const ROUTE_ACTIONS = Object.freeze({
   handleDonorPasswordResetConfirm,
   handleDonorPasswordResetRequest,
   handleDonorPush,
+  handleDonorFastReminder,
   handleDonorSacramentAvailability,
   handleDonorSacramentBook,
   handleDonorSacramentCancel,

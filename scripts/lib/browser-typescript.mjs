@@ -10,6 +10,12 @@ import { repoRoot } from './server-typescript.mjs';
 // Classic scripts retain lexical globals; explicitly marked native modules retain ESM.
 // Existing entries retain their bindings. Private support sources can opt into one isolated response.
 export const browserTypeScriptEntries = Object.freeze([
+  { source: 'src/browser/parish/features/feature-guide.ts', output: 'public/parish/features/feature-guide.js' },
+  { source: 'src/browser/myagapay/fast-reminder.ts', output: 'public/myagapay/fast-reminder.js' },
+  {
+    source: 'src/browser/parish/features/giving/fast-reminders.ts',
+    output: 'public/parish/features/giving/fast-reminders.js',
+  },
   { source: 'src/browser/donor/signup.ts', output: 'public/donor/signup.js' },
   { source: 'src/browser/parish/settings-autosave.ts', output: 'public/parish/settings-autosave.js' },
   { source: 'src/browser/parish/accounting-journey.ts', output: 'public/parish/accounting-journey.js' },

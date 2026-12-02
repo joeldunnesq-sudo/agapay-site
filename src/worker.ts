@@ -1,14 +1,4 @@
-import type { DashboardRegistration } from './handlers/parish-dashboard-handler.js';
-import type { OnboardingRegistration } from './lib/parish-onboarding.js';
-type DemoRegistration = DashboardRegistration &
-  OnboardingRegistration & {
-    reference: string;
-    parishId: string;
-    parishName?: string;
-    status?: string;
-    stripeAccountStatus?: string;
-    givingFunds?: { name: string; code: string; isDefault?: boolean; sortOrder?: number }[];
-  };
+import type { DemoRegistration } from './handlers/parish-dashboard-handler.js';
 type WorkerEnvironment = Env & { DB?: D1Database; AGAPAY_TEST_MODE?: string };
 import { runParishMilestones } from './operations/parish-milestones.js';
 import { withRequestDiagnostics } from './lib/request-diagnostics.js';
@@ -40,6 +30,7 @@ import { sweepAccountingBackupRetention } from './accounting/backup-retention.js
 import { handleParishPortability } from './handlers/parish-portability.js';
 import { runRecoveryJobs } from './recovery/maintenance.js';
 import { withScheduledD1Retries } from './operations/scheduled-d1-retries.js';
+import { runFastReminders } from './operations/fast-reminders.js';
 import { runPortabilityJobs } from './portability/service.js';
 import { assertRestoreSafe } from './portability/suppression.js';
 import { protectFileStorage } from './portability/storage.js';
@@ -366,6 +357,9 @@ export default withRequestDiagnostics({
     if (event.cron === '*/5 * * * *') {
       ctx.waitUntil(observeScheduledTask('parish_recovery_jobs', runRecoveryJobs(env), env, event));
       ctx.waitUntil(observeScheduledTask('parish_portability_jobs', runPortabilityJobs(env), env, event));
+      ctx.waitUntil(
+        observeScheduledTask('parish_fast_reminders', runFastReminders(env, event.scheduledTime), env, event)
+      );
       ctx.waitUntil(
         observeScheduledTask('parish_push_feeds', runParishPushFeeds(env, event.scheduledTime), env, event)
       );

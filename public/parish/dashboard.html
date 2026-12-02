@@ -27,6 +27,8 @@ try {
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=Lora:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/parish/style.css?v=d1bd3ea6f42723f6" />
+  <link rel="stylesheet" href="/styles/fast-reminders.css?v=14067b5ad267047e" />
+  <link rel="stylesheet" href="/parish/feature-guide.css?v=35924a4aebed9171" />
 <template data-parish-tab-styles="communications"><link rel="stylesheet" href="/parish/koinonia.css?v=12acbee43de500d0" /></template>
   <link rel="stylesheet" href="/parish/redesign.css?v=b02ad8d5f4d1dd90" />
 <template data-parish-tab-styles="directory"><link rel="stylesheet" href="/parish/directory.css?v=d8c1c0c5a53aa9ad" /></template>
@@ -192,6 +194,10 @@ try {
         <button class="sidebar-link sidebar-link-button" type="button" onclick="openParishSupportTicket()">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4.3 1.7c-.9.9-1.8 1.3-1.8 2.8"/><path d="M12 17h.01"/></svg>
           Get help or report an issue
+        </button>
+        <button class="sidebar-link sidebar-link-button" type="button" data-open-feature-guide aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H3zM21 5h-7a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h7z"/></svg>
+          Parish feature guide
         </button>
         <button class="sidebar-link sidebar-link-button" type="button" onclick="logoutParish()">
           <svg viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>
@@ -782,6 +788,46 @@ Annual Giving Statements
             <p>Connect almsgiving to patronal feasts and liturgical moments without cluttering the main form.</p>
           </div>
         </div>
+        <details class="section-card sp-routing-card" id="parishFastReminders">
+          <summary class="sp-routing-summary">
+            <span><strong>Fast reminders &amp; almsgiving</strong><small>Set up reminders and review giving around each send.</small></span>
+            <b aria-hidden="true">&#8964;</b>
+          </summary>
+          <div class="section-body fast-reminders-dashboard">
+            <p id="fastReminderStatus" role="status"></p>
+            <form id="fastReminderForm" hidden>
+              <div class="fast-reminder-grid">
+                <label>Fast<select name="fastId"></select></label>
+                <label>Send the evening before<select name="hour">
+                  <option value="16">4 PM</option><option value="17">5 PM</option><option value="18">6 PM</option>
+                  <option value="19">7 PM</option><option value="20">8 PM</option><option value="21">9 PM</option>
+                </select></label>
+                <label>Reminder time zone<input name="timezone" list="fastReminderTimezones" maxlength="100" autocomplete="off" /></label>
+                <datalist id="fastReminderTimezones"></datalist>
+                <label>Almsgiving fund<select name="fundId"></select></label>
+              </div>
+              <label>Parish note <span class="fast-reminder-muted">(optional)</span><textarea name="note" rows="3" maxlength="600" placeholder="Tell parishioners whom they can help and how."></textarea></label>
+              <div class="fast-reminder-actions">
+                <label class="fast-reminder-check"><input name="enabled" type="checkbox" /> Enable reminder</label>
+                <label class="fast-reminder-check"><input name="showSignups" type="checkbox" /> Include parish signups link</label>
+              </div>
+              <div class="fast-reminder-preview">
+                <p class="fast-reminder-muted" id="fastReminderTiming"></p>
+                <strong id="fastReminderPreviewTitle"></strong>
+                <p id="fastReminderPreviewBody"></p>
+              </div>
+              <button class="btn btn-gold" type="submit">Save reminder</button>
+            </form>
+            <section id="fastReminderReports" aria-labelledby="fastReminderReportsHeading" hidden>
+              <div class="fast-reminder-actions">
+                <h3 id="fastReminderReportsHeading">Reminder results</h3>
+                <button class="btn btn-ghost btn-sm" id="fastReminderRefresh" type="button">Refresh results</button>
+              </div>
+              <label id="fastReminderRunLabel">Reminder<select id="fastReminderRun"></select></label>
+              <div id="fastReminderMetrics"></div>
+            </section>
+          </div>
+        </details>
         <details class="section-card sp-routing-card">
           <summary class="sp-routing-summary">
             <span class="section-title-icon"><svg viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 18h16"/><path d="M8 3v6"/><path d="M16 15v6"/></svg></span>
@@ -1870,7 +1916,30 @@ Generate Monthly Financial Report
   <button class="mobile-tab-link" type="button" data-nav-tab="givers" onclick="switchTab('givers')">
     <span>Givers</span>
   </button>
+  <button class="mobile-tab-link" type="button" data-open-feature-guide aria-haspopup="dialog">
+    <span>Parish feature guide</span>
+  </button>
   </nav>
+</dialog>
+<dialog class="parish-feature-guide" id="parishFeatureGuide" aria-labelledby="parishFeatureGuideTitle">
+  <div class="parish-feature-guide-content">
+    <header>
+      <div>
+        <h2 id="parishFeatureGuideTitle">Parish feature guide</h2>
+      </div>
+      <form method="dialog"><button type="submit" class="btn btn-ghost btn-sm">Close</button></form>
+    </header>
+    <label>Jump to a tool<select id="parishFeatureGuideTopic"></select></label>
+    <section aria-labelledby="parishFeatureGuideStep">
+      <p class="parish-feature-guide-topic" data-guide-topic></p>
+      <h3 id="parishFeatureGuideStep" tabindex="-1"></h3>
+      <div id="parishFeatureGuideTools"></div>
+    </section>
+    <footer>
+      <button type="button" class="btn btn-ghost" id="parishFeatureGuideBack">Back</button>
+      <button type="button" class="btn btn-gold" id="parishFeatureGuideNext">Next</button>
+    </footer>
+  </div>
 </dialog>
 <div class="toast-container" id="toastContainer"></div>
 <dialog id="parishSupportDialog" style="width:min(560px,calc(100% - 32px));border:0;border-radius:16px;padding:0;box-shadow:0 24px 70px rgba(6,21,34,.3)">
@@ -2002,6 +2071,8 @@ Generate Monthly Financial Report
 <script src="/parish/features/giving/transfers.js?v=c4c120c8886b8769"></script>
 <script src="/parish/features/giving/insights.js?v=46975b9e8339c4e0"></script>
 <script src="/parish/features/giving.js?v=e0f048a24d1a2963"></script>
+<script src="/parish/features/giving/fast-reminders.js?v=5f679591ddc47fdd" defer></script>
+<script src="/parish/features/feature-guide.js?v=6a2bcf7b22a381b6" defer></script>
 <script src="/parish/diagnostics.js?v=dac605ace7b48aa8"></script>
 <script src="/parish/dashboard-runtime.js?v=a590959898c4dcb3"></script>
 <script src="/parish/app-subscriptions-and-settlement.js?v=7f672ba8b58a6527"></script>

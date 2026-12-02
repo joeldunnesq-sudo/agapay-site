@@ -86,6 +86,8 @@ const SECRET_TABLES = /* @__PURE__ */ new Set([
   'parish_mfa_activity',
   'privileged_webauthn_credentials',
   'push_subscriptions',
+  'parish_fast_reminder_deliveries',
+  'parish_fast_reminder_responses',
   // Calendar snapshots can contain a private feed URL.
   'parish_push_feed_checks',
 ]);

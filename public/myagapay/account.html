@@ -11,10 +11,10 @@
   <script src="https://unpkg.com/htmx.org@1.9.12"></script>
   <link rel="stylesheet" href="/donor/style.css?v=4467fee9928701de" />
   <link rel="stylesheet" href="/styles/consumer-passkeys.css?v=20260827automatic1" />
-  <link rel="stylesheet" href="/myagapay/account.css?v=0d61313a78f7ca0e" />
+  <link rel="stylesheet" href="/myagapay/account.css?v=4842f0f7002da8da" />
   <script src="/pwa-register.js?v=b41a4196ec973449" defer></script>
   <script src="/donor/session.js?v=c516cd6a6611e3be"></script>
-  <script src="/myagapay/push-notifications.js?v=1dc6713e1361079c" defer></script>
+  <script src="/myagapay/push-notifications.js?v=aa49ddb5d214a033" defer></script>
   <script src="/myagapay-shell.js?v=db9acd7aef76040b"></script>
   <script src="/donor/controllers/calendar.js?v=d4a02be96ed24b8b" defer></script>
   <script src="/donor/controllers/history.js?v=1f91b031172a608a" defer></script>
@@ -151,6 +151,10 @@
                 <span aria-hidden="true"></span>
               </button>
             </div>
+            <label class="account-fast-opt-in">
+              <input type="checkbox" data-push-fast-opt-in disabled />
+              <span>Receive fast reminders and parish almsgiving invitations</span>
+            </label>
             <div class="push-ios-guidance" data-push-ios-guidance hidden>
               <strong>Add My AGAPAY to your Home Screen first</strong>
               <p>In Safari, tap Share, choose <em>Add to Home Screen</em>, then enable notifications in the installed app.</p>

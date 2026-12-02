@@ -1,6 +1,7 @@
 type RouteResult = Response | null | undefined;
 type AwaitableResult = RouteResult | Promise<RouteResult>;
 export interface DonorActions<TEnv, TExecutionContext> {
+  handleDonorFastReminder(request: Request, env: TEnv): AwaitableResult;
   handleAnnouncementDigestUnsubscribe(request: Request, env: TEnv): AwaitableResult;
   handleConsumerPasskeyAuthenticationOptions(request: Request, env: TEnv): AwaitableResult;
   handleConsumerPasskeyAuthenticationVerify(request: Request, env: TEnv): AwaitableResult;
@@ -99,6 +100,7 @@ const SIMPLE_ROUTES = new Map<
   | 'handleDonorGivingPlusFeatureRequest'
   | 'handleDonorMinistryServiceInterest'
   | 'handleDonorParishCalendar'
+  | 'handleDonorFastReminder'
   | 'handleDonorOfferings'
   | 'handleDonorSubscriptionPortal'
   | 'handleDonorBookstoreItemFields'
@@ -144,6 +146,7 @@ const SIMPLE_ROUTES = new Map<
   ['/api/donor/giving-plus-feature-request', 'handleDonorGivingPlusFeatureRequest'],
   ['/api/donor/ministry-service-interest', 'handleDonorMinistryServiceInterest'],
   ['/api/donor/parish-calendar', 'handleDonorParishCalendar'],
+  ['/api/donor/fast-reminder', 'handleDonorFastReminder'],
   ['/api/donor/offerings', 'handleDonorOfferings'],
   ['/api/donor/subscription-portal', 'handleDonorSubscriptionPortal'],
   ['/api/donor/bookstore/item-fields', 'handleDonorBookstoreItemFields'],

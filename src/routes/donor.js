@@ -31,6 +31,7 @@ const SIMPLE_ROUTES = /* @__PURE__ */ new Map([
   ['/api/donor/giving-plus-feature-request', 'handleDonorGivingPlusFeatureRequest'],
   ['/api/donor/ministry-service-interest', 'handleDonorMinistryServiceInterest'],
   ['/api/donor/parish-calendar', 'handleDonorParishCalendar'],
+  ['/api/donor/fast-reminder', 'handleDonorFastReminder'],
   ['/api/donor/offerings', 'handleDonorOfferings'],
   ['/api/donor/subscription-portal', 'handleDonorSubscriptionPortal'],
   ['/api/donor/bookstore/item-fields', 'handleDonorBookstoreItemFields'],
