@@ -28,7 +28,7 @@ import {
   stripeGetRequest,
   stripeObjectId,
 } from '../lib/stripe-connect.js';
-import { upsertStripeChargeVolumeRecord } from '../lib/stripe-volume.js';
+import { linkStripeVolumeToPaidDonation, upsertStripeChargeVolumeRecord } from '../lib/stripe-volume.js';
 import '../lib/stripe-fees.js';
 import '../lib/parish-onboarding.js';
 import '../lib/parish-notifications.js';
@@ -477,7 +477,12 @@ async function processStripeWebhookEvent(env, event) {
           : /* @__PURE__ */ new Date().toISOString(),
         ...feeUpdates,
       });
-      if (storedOffering) await wireGivingOfferingToAccounting(env, storedOffering);
+      if (storedOffering) {
+        if (event.account && feeUpdates.stripeChargeId) {
+          await linkStripeVolumeToPaidDonation(env, metadata.parish_id || '', event.account, feeUpdates.stripeChargeId);
+        }
+        await wireGivingOfferingToAccounting(env, storedOffering);
+      }
       await ensureCommemorationEntryFromOffering(env, storedOffering || {}, {
         id: object.id,
         parishId: metadata.parish_id || '',

@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import {
   stripeChargeVolumeRecord,
   upsertStripeChargeVolumeRecord,
+  linkStripeVolumeToPaidDonation,
   refreshStripeVolume,
   summarizeStoredStripeVolume,
   summarizeStripeVolumeRows,
@@ -17,6 +18,7 @@ assert.equal(STRIPE_PAYMENT_CLASSES, classification.STRIPE_PAYMENT_CLASSES);
 assert.equal(startOfCurrentYearIso(new Date('2025-12-31T23:59:59Z')), '2025-01-01T00:00:00.000Z');
 assert.equal(startOfCurrentYearIso(new Date('2026-01-01T00:00:00Z')), '2026-01-01T00:00:00.000Z');
 const db = new DatabaseSync(':memory:');
+db.exec(readFileSync('migrations/0001_production_records.sql', 'utf8'));
 db.exec(readFileSync('migrations/0041_stripe_nonprofit_volume_tracking.sql', 'utf8'));
 let batches = 0;
 let failBatch = false;
@@ -169,6 +171,81 @@ try {
   assert.equal(summarizeStripeVolumeRows(rows, { status: 'complete' }).unclassifiedNetCents, 200);
   assert.equal(summarizeStripeVolumeRows(rows, { status: 'in_progress' }).meetsVolumeThreshold, false);
   assert.equal(summarizeStripeVolumeRows(null).totalPaymentCount, 0);
+
+  const recurringParish = 'recurring-parish';
+  const insertOffering = db.prepare(`
+    INSERT INTO donor_offerings (id, donor_email, parish_id, payment_intent_id, status, payment_status, updated_at, data)
+    VALUES (?, 'test@example.test', ?, ?, ?, ?, '2026-01-01T00:00:00Z', '{}')
+  `);
+  const recurring = gift('ch_recurring', { amount: 4907, metadata: {}, payment_intent: 'pi_recurring' });
+  await upsertStripeChargeVolumeRecord(env, recurringParish, 'acct_a', recurring);
+  const recurringVolume = () =>
+    db.prepare("SELECT * FROM stripe_payment_volume_records WHERE stripe_charge_id = 'ch_recurring'").get();
+  assert.equal(recurringVolume().payment_class, 'unclassified');
+  insertOffering.run('in_recurring', recurringParish, 'pi_recurring', 'completed', 'paid');
+  replies = [
+    {
+      data: [
+        gift('ch_one_time', { amount: 5093 }),
+        { ...recurring, payment_intent: { id: 'pi_recurring', metadata: {} } },
+      ],
+      has_more: false,
+    },
+  ];
+  await refreshStripeVolume(env, recurringParish, 'acct_a');
+  const titheVolume = await summarizeStoredStripeVolume(env, recurringParish);
+  assert.equal(titheVolume.donationPercent, 100, 'The rescan links a previously unclassified recurring tithe');
+  assert.equal(titheVolume.unclassifiedNetCents, 0);
+  assert.equal(recurringVolume().classification_source, 'linked_agapay_donation');
+
+  await upsertStripeChargeVolumeRecord(env, recurringParish, 'acct_a', { ...recurring, amount_refunded: 100 });
+  assert.equal(recurringVolume().payment_class, 'qualifying_donation');
+  assert.equal(recurringVolume().net_cents, 4807, 'The Stripe charge remains the source for refund amounts');
+  await upsertStripeChargeVolumeRecord(env, recurringParish, 'acct_a', {
+    ...recurring,
+    metadata: { agapay_payment_class: 'nonqualifying_commerce' },
+  });
+  await upsertStripeChargeVolumeRecord(env, recurringParish, 'acct_a', recurring);
+  assert.equal(
+    recurringVolume().payment_class,
+    'nonqualifying_commerce',
+    'A known Stripe class outranks the local match'
+  );
+
+  const invoiceAfterCharge = gift('ch_invoice_after_charge', { amount: 2000, metadata: {}, payment_intent: 'pi_late' });
+  await upsertStripeChargeVolumeRecord(env, recurringParish, 'acct_a', invoiceAfterCharge);
+  insertOffering.run('in_late', recurringParish, 'pi_late', 'completed', 'paid');
+  const invoiceAfterChargeVolume = () =>
+    db.prepare("SELECT * FROM stripe_payment_volume_records WHERE stripe_charge_id = 'ch_invoice_after_charge'").get();
+  await linkStripeVolumeToPaidDonation(env, 'other-parish', 'acct_a', invoiceAfterCharge.id);
+  await linkStripeVolumeToPaidDonation(env, recurringParish, 'acct_b', invoiceAfterCharge.id);
+  assert.equal(invoiceAfterChargeVolume().payment_class, 'unclassified');
+  await linkStripeVolumeToPaidDonation(env, recurringParish, 'acct_a', invoiceAfterCharge.id);
+  await linkStripeVolumeToPaidDonation(env, recurringParish, 'acct_a', invoiceAfterCharge.id);
+  assert.equal(invoiceAfterChargeVolume().payment_class, 'qualifying_donation');
+  assert.equal(invoiceAfterChargeVolume().net_cents, 2000);
+
+  insertOffering.run('in_other', 'other-parish', 'pi_other_parish', 'completed', 'paid');
+  insertOffering.run('in_pending', recurringParish, 'pi_pending', 'checkout_created', 'pending');
+  for (const [id, paymentIntent] of [
+    ['ch_other_parish', 'pi_other_parish'],
+    ['ch_pending', 'pi_pending'],
+  ]) {
+    await upsertStripeChargeVolumeRecord(
+      env,
+      recurringParish,
+      'acct_a',
+      gift(id, {
+        metadata: {},
+        payment_intent: paymentIntent,
+      })
+    );
+    assert.equal(
+      db.prepare('SELECT payment_class FROM stripe_payment_volume_records WHERE stripe_charge_id = ?').get(id)
+        .payment_class,
+      'unclassified'
+    );
+  }
 } finally {
   globalThis.fetch = savedFetch;
   db.close();
