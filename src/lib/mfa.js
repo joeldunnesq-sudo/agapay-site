@@ -44,6 +44,9 @@ function randomBytes(length) {
 function parishDashboardMfaEmail(...addresses) {
   return addresses.map(normalizeEmail).find((address) => /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(address)) || '';
 }
+function platformAdminMfaEmail(env) {
+  return parishDashboardMfaEmail(env.AGAPAY_ADMIN_MFA_EMAIL);
+}
 function emailDeliveryConfigured(env) {
   return Boolean(String(env.RESEND_API_KEY || '').trim() && String(env.AGAPAY_MFA_ENCRYPTION_KEY || '').trim());
 }
@@ -266,7 +269,10 @@ function emailMfaAllowed(transaction) {
     transaction.metadata?.emailRecipient &&
     (transaction.purpose === 'login' || transaction.purpose === 'step_up') &&
     (transaction.principal_type === 'parish_admin' ||
-      (transaction.principal_type === 'platform_user' && transaction.metadata.parishId))
+      (transaction.principal_type === 'platform_user' && transaction.metadata.parishId) ||
+      (transaction.principal_type === 'platform_admin' &&
+        transaction.principal_id === 'platform' &&
+        transaction.purpose === 'login'))
   );
 }
 async function emailCodeHash(env, transactionId, code) {
@@ -306,7 +312,8 @@ async function sendMfaEmailCode(env, transaction) {
   );
   if (Number(reserved?.meta?.changes || 0) !== 1)
     throw new Error('Wait 30 seconds before requesting another code. If your sign-in expired, sign in again.');
-  const result = await sendSignInCodeEmail(env, transaction.metadata.emailRecipient, code, 'Parish Dashboard');
+  const surface = transaction.principal_type === 'platform_admin' ? 'AGAPAY Admin' : 'Parish Dashboard';
+  const result = await sendSignInCodeEmail(env, transaction.metadata.emailRecipient, code, surface);
   if (result.status !== 'sent') throw new MfaServiceError('email_delivery_failed');
 }
 function sendSignInCodeEmail(env, recipient, code, product) {
@@ -361,15 +368,24 @@ async function consumeMfaEmailCode(env, transaction, code) {
 }
 async function beginMfaAuthentication(env, request, { principalType, principalId, purpose = 'login', metadata = {} }) {
   const status = await mfaStatus(env, principalType, principalId);
+  const transactionMetadata =
+    principalType === 'platform_admin' && (!status.enrolled || !emailDeliveryConfigured(env))
+      ? { ...metadata, emailRecipient: '' }
+      : metadata;
   const emailEligible = emailMfaAllowed({
     principal_type: principalType,
     principal_id: principalId,
     purpose,
-    metadata,
+    metadata: transactionMetadata,
   });
   const offerEmail = emailEligible && (emailDeliveryConfigured(env) || !status.enrolled);
-  const [localPart, domain] = offerEmail ? metadata.emailRecipient.split('@') : [];
-  const transaction = await saveTransaction(env, { principalType, principalId, purpose, metadata });
+  const [localPart, domain] = offerEmail ? transactionMetadata.emailRecipient.split('@') : [];
+  const transaction = await saveTransaction(env, {
+    principalType,
+    principalId,
+    purpose,
+    metadata: transactionMetadata,
+  });
   let passkeyOptions = null;
   if (status.methods.includes('passkey')) {
     const passkeys = await listPasskeys(env, principalType, principalId);
@@ -742,6 +758,7 @@ export {
   mfaReadiness,
   mfaStatus,
   parishDashboardMfaEmail,
+  platformAdminMfaEmail,
   privilegedMfaRequired,
   sendMfaEmailCode,
   sendSignInCodeEmail,

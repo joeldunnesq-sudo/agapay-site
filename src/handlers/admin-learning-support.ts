@@ -21,7 +21,12 @@ import {
   unauthorized,
 } from '../lib/core.js';
 import { monthLabel } from '../lib/format.js';
-import { listParishSupportTickets, updateParishSupportTicket } from '../lib/parish-support-tickets.js';
+import {
+  listParishSupportTickets,
+  setAdminSupportPush,
+  supportPushConfig,
+  updateParishSupportTicket,
+} from '../lib/parish-support-tickets.js';
 import { listLearnBillingRecords } from '../learn/billing.js';
 import {
   createCuratedLearnCommunityResource,
@@ -245,6 +250,21 @@ export async function handleAdminParishSupportTickets(request: Request, env: Lea
   if (limited) return limited;
   const adminContext = await requireAdminContext(request, env);
   if (!adminContext) return unauthorized();
+  if (!ticketId && new URL(request.url).searchParams.get('view') === 'push') {
+    if (request.method === 'GET') return json(supportPushConfig(env));
+    if (request.method !== 'POST') return json({ error: 'Method not allowed' }, { status: 405 });
+    const body = (await request.json().catch(() => null)) as { subscription?: unknown; enabled?: unknown } | null;
+    if (!body || typeof body.enabled !== 'boolean')
+      return json({ error: 'Choose whether to enable support alerts.' }, { status: 400 });
+    try {
+      return json(await setAdminSupportPush(env, body.subscription, body.enabled));
+    } catch (error) {
+      return json(
+        { error: error instanceof Error ? error.message : 'Could not update support alerts.' },
+        { status: 400 }
+      );
+    }
+  }
   if (request.method === 'GET') {
     const tickets = await listParishSupportTickets(env, { limit: 200 });
     return json({

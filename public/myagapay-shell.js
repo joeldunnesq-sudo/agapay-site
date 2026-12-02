@@ -575,12 +575,20 @@
       status.textContent = 'Sending your request…';
       status.className = 'myagapay-support-status';
       try {
+        const optedIn = fields.replyPush === 'on';
+        const moduleUrl = '/scripts/support-push.js';
+        const replyPush = optedIn
+          ? await import(moduleUrl)
+              .then((module) => module.trySupportReplyPush('/api/donor/support-tickets?view=push', authHeaders(), true))
+              .catch(() => null)
+          : null;
         const response = await fetch('/api/donor/support-tickets', {
           method: 'POST',
           headers: { ...authHeaders(), 'Content-Type': 'application/json' },
           body: JSON.stringify({
             ...fields,
             message,
+            replyPush,
             page: activeProduct(),
             path: `${window.location.pathname}${window.location.search}`,
           }),
@@ -592,6 +600,8 @@
           fields.type === 'feature'
             ? 'Your feature request was sent. Thank you for helping improve AGAPAY.'
             : 'Your report was sent to the AGAPAY team.';
+        if (optedIn)
+          status.textContent += result.replyPushEnabled ? ' Reply alerts are enabled.' : ' Reply push was unavailable.';
         status.className = 'myagapay-support-status is-success';
         form.reset();
         window.setTimeout(closeSupportDialog, 1200);
@@ -626,6 +636,7 @@
         <label>What would you like to do?<select name="type"><option value="issue">Report a problem</option><option value="feature">Request a feature</option><option value="help">Get help using My AGAPAY</option><option value="question">Ask a question</option></select></label>
         <label>Subject<input name="subject" maxlength="160" required placeholder="Briefly describe your request" /></label>
         <label>Details<textarea name="message" maxlength="2400" required placeholder="Tell us what happened, what you expected, or how the feature would help."></textarea></label>
+        <label><input type="checkbox" name="replyPush" /> Notify me of a reply on this device</label>
         <p class="myagapay-support-status" data-myagapay-support-status role="status" aria-live="polite"></p>
         <div class="myagapay-support-actions"><button class="myagapay-support-cancel" type="button" data-myagapay-support-close>Cancel</button><button class="myagapay-support-send" type="submit" data-myagapay-support-send>Send to AGAPAY</button></div>
       </form>`;

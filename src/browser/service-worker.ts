@@ -233,7 +233,11 @@ self.addEventListener('notificationclick', (event) => {
   let targetUrl: URL;
   try {
     targetUrl = new URL(event.notification.data?.url || '/myagapay/', self.location.origin);
-    if (targetUrl.origin !== self.location.origin || !targetUrl.pathname.startsWith('/myagapay')) {
+    const supportedPath =
+      targetUrl.pathname.startsWith('/myagapay') ||
+      targetUrl.pathname === '/parish/dashboard' ||
+      (targetUrl.pathname === '/admin' && targetUrl.search === '?tab=support');
+    if (targetUrl.origin !== self.location.origin || !supportedPath) {
       targetUrl = new URL('/myagapay/', self.location.origin);
     }
   } catch {
@@ -241,7 +245,10 @@ self.addEventListener('notificationclick', (event) => {
   }
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clients) => {
-      const existing = clients.find((client) => new URL(client.url).origin === targetUrl.origin);
+      const existing = clients.find((client) => {
+        const url = new URL(client.url);
+        return url.origin === targetUrl.origin && url.pathname.split('/')[1] === targetUrl.pathname.split('/')[1];
+      });
       if (existing) {
         if ('navigate' in existing) await existing.navigate(targetUrl.href);
         return existing.focus();

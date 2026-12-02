@@ -83,10 +83,11 @@ declare const renderFilteredList: AdminAppPart4['renderFilteredList'];
 declare const renderList: AdminAppPart4['renderList'];
 declare const copyText: AdminAppPart4['copyText'];
 declare const loadDetail: AdminAppPart4['loadDetail'];
+import type { AdminAppParishPerformance } from './app-parish-performance.js';
 import type { AdminAppPart5 } from './app-registration-details.js';
-declare const renderRegistrationGivingSummary: AdminAppPart5['renderRegistrationGivingSummary'];
-declare const loadRegistrationGivingSummary: AdminAppPart5['loadRegistrationGivingSummary'];
-declare const renderAdminAuditLog: AdminAppPart5['renderAdminAuditLog'];
+declare const renderRegistrationGivingSummary: AdminAppParishPerformance['renderRegistrationGivingSummary'];
+declare const loadRegistrationGivingSummary: AdminAppParishPerformance['loadRegistrationGivingSummary'];
+declare const renderAdminAuditLog: AdminAppParishPerformance['renderAdminAuditLog'];
 declare const onboardingStatusOptions: AdminAppPart5['onboardingStatusOptions'];
 declare const renderOnboardingManualChecks: AdminAppPart5['renderOnboardingManualChecks'];
 declare const renderOnboardingProgress: AdminAppPart5['renderOnboardingProgress'];
@@ -154,6 +155,33 @@ import type {
 } from './app-contracts.js';
 // eslint-disable-next-line prefer-const -- Preserve the writable classic binding used by composed helpers.
 let selectedReference = '';
+// eslint-disable-next-line prefer-const -- Assigned by the classic parish directory helper.
+let parishDetailRequest = 0;
+// eslint-disable-next-line prefer-const -- Assigned by the classic parish performance helper.
+let parishMetricsRequest = 0;
+const parishGivingMoney = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const parishChartMoney = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+const parishGivingMonth = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' });
+const parishGivingNumber = new Intl.NumberFormat('en-US');
+const parishGivingChange = new Intl.NumberFormat('en-US', {
+  style: 'percent',
+  maximumFractionDigits: 0,
+  signDisplay: 'exceptZero',
+});
+const churchGivingState = {
+  metrics: null as import('../../lib/admin-giving-impact-contracts.js').AdminChurchGivingComparison | null,
+  registrations: [] as AdminAppRegistration[],
+  loading: false,
+};
+const paymentAttentionState = {
+  metrics: null as import('../../lib/admin-giving-impact-contracts.js').AdminPaymentAttention | null,
+  loading: false,
+};
 window.AgapayMfa?.installFetchStepUp();
 // eslint-disable-next-line prefer-const -- Preserve the writable classic binding used by composed helpers.
 let registrationsCache: AdminAppRegistration[] = [];
@@ -161,7 +189,7 @@ const adminSessionKey = 'agapay_admin_token';
 const adminActorKey = 'agapay_admin_actor';
 const adminNoticeKey = 'agapay_admin_notice';
 const autoRefreshKey = 'agapay_admin_auto_refresh';
-const givingSummaryCache = new Map<string, AdminAppSummary>();
+const givingSummaryCache = new Map<string, import('../../lib/admin-giving-impact-contracts.js').AdminParishMetrics>();
 // eslint-disable-next-line prefer-const -- Preserve the writable classic binding used by composed helpers.
 let autoRefreshTimer: ReturnType<typeof setInterval> | null = null;
 // eslint-disable-next-line prefer-const -- Preserve the writable classic binding used by composed helpers.
@@ -501,6 +529,19 @@ export type AdminAppBindings = {
   registrationAutosaveTimer: ReturnType<typeof setTimeout> | null;
   registrationAutosaveQueued: boolean;
   selectedReference: typeof selectedReference;
+  openAdminParishSection: AdminAppParishPerformance['openAdminParishSection'];
+  renderAdminParishPerformancePanel: AdminAppParishPerformance['renderAdminParishPerformancePanel'];
+  parishDetailRequest: typeof parishDetailRequest;
+  parishMetricsRequest: typeof parishMetricsRequest;
+  parishGivingMoney: typeof parishGivingMoney;
+  parishChartMoney: typeof parishChartMoney;
+  parishGivingMonth: typeof parishGivingMonth;
+  parishGivingNumber: typeof parishGivingNumber;
+  parishGivingChange: typeof parishGivingChange;
+  churchGivingState: typeof churchGivingState;
+  paymentAttentionState: typeof paymentAttentionState;
+  renderAdminPaymentAttention: AdminAppParishPerformance['renderAdminPaymentAttention'];
+  renderChurchGivingComparison: AdminAppParishPerformance['renderChurchGivingComparison'];
   registrationAutosaveInFlight: boolean;
   registrationAutosavePromise: Promise<unknown> | null;
   saveReview: typeof saveReview;

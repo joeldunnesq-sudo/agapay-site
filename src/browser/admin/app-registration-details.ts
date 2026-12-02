@@ -1,117 +1,13 @@
-import type {
-  AdminAppRegistration,
-  AdminAppPayload,
-  AdminAppSummary,
-  AdminAppOptions,
-  AdminAppOnboardingCheck,
-  AdminAppError,
-} from './app-contracts.js';
+import type { AdminAppRegistration, AdminAppOnboardingCheck } from './app-contracts.js';
 import type { AdminAppBindings } from './app.js';
 declare const escapeHtml: AdminAppBindings['escapeHtml'];
-declare const moneyShort: AdminAppBindings['moneyShort'];
 declare const shortDate: AdminAppBindings['shortDate'];
-declare const givingSummaryCache: AdminAppBindings['givingSummaryCache'];
-declare const authHeaders: AdminAppBindings['authHeaders'];
-declare const handleAuthFailure: AdminAppBindings['handleAuthFailure'];
 declare const readable: AdminAppBindings['readable'];
 declare const onboardingManualFields: AdminAppBindings['onboardingManualFields'];
 declare const escapeAttr: AdminAppBindings['escapeAttr'];
 declare const onboardingPhases: AdminAppBindings['onboardingPhases'];
 declare const jsAttr: AdminAppBindings['jsAttr'];
-
-function renderRegistrationGivingSummary(summary: AdminAppSummary | null) {
-  const panel = document.getElementById('registrationGivingSummary');
-  if (!panel) return;
-  if (!summary) {
-    panel.innerHTML = '<div class="giving-summary-empty">Loading giving summary…</div>';
-    return;
-  }
-  if (summary.dataSource === 'not_connected') {
-    panel.innerHTML = '<div class="giving-summary-empty">Stripe is not connected yet for this parish.</div>';
-    return;
-  }
-  if (summary.dataSource === 'not_configured') {
-    panel.innerHTML = '<div class="giving-summary-empty">Stripe reporting is not configured on this environment.</div>';
-    return;
-  }
-  if (summary.error) {
-    panel.innerHTML = `<div class="giving-summary-empty">${escapeHtml(summary.error)}</div>`;
-    return;
-  }
-
-  panel.innerHTML = `
-        <div class="giving-summary-grid">
-          <div class="giving-summary-stat">
-            <strong>${moneyShort(summary.ytdCents || 0)}</strong>
-            <span>${summary.year || new Date().getFullYear()} received</span>
-          </div>
-          <div class="giving-summary-stat">
-            <strong>${summary.giftCount || 0}</strong>
-            <span>Total gifts</span>
-          </div>
-          <div class="giving-summary-stat">
-            <strong>${summary.lastGiftAt ? shortDate(summary.lastGiftAt) : 'No gifts yet'}</strong>
-            <span>Last gift date</span>
-          </div>
-        </div>
-      `;
-}
-
-async function loadRegistrationGivingSummary(reference: string, options: AdminAppOptions = {}) {
-  const { force = false } = options;
-  const cached = givingSummaryCache.get(reference);
-  if (cached && !force) {
-    renderRegistrationGivingSummary(cached);
-    return cached;
-  }
-  renderRegistrationGivingSummary(null);
-  try {
-    const response = await fetch('/api/admin/registrations/' + encodeURIComponent(reference) + '/giving-summary', {
-      headers: authHeaders(),
-    });
-    const result = (await response.json()) as AdminAppPayload;
-    if (handleAuthFailure(response, result)) return null;
-    if (!response.ok) throw new Error(result.detail || result.error || 'Unable to load giving summary');
-    const summary = result.summary || {};
-    givingSummaryCache.set(reference, summary);
-    renderRegistrationGivingSummary(summary);
-    return summary;
-  } catch (err) {
-    const summary = { error: (err as AdminAppError).message || 'Unable to load giving summary.' };
-    renderRegistrationGivingSummary(summary);
-    return summary;
-  }
-}
-
-function renderAdminAuditLog(reg: AdminAppRegistration) {
-  const entries = Array.isArray(reg.adminAuditLog) ? reg.adminAuditLog.slice().reverse() : [];
-  if (!entries.length) {
-    return '<div class="audit-log-empty">No admin actions logged for this registration yet.</div>';
-  }
-  return entries
-    .map((entry) => {
-      const details =
-        entry.details && typeof entry.details === 'object'
-          ? Object.entries(entry.details).filter(([, value]) => value !== '' && value !== null && value !== undefined)
-          : [];
-      const detailText = details.length
-        ? details
-            .map(([key, value]) => `${readable(key)}: ${Array.isArray(value) ? value.join(', ') : value}`)
-            .join(' · ')
-        : 'No extra details.';
-      return `
-          <div class="audit-log-entry">
-            <div class="audit-log-head">
-              <strong>${escapeHtml(readable(entry.action || 'unknown'))}</strong>
-              <span>${escapeHtml(shortDate(entry.at))}</span>
-            </div>
-            <div class="audit-log-meta">By ${escapeHtml(entry.actor || 'Admin')}</div>
-            <div class="audit-log-detail">${escapeHtml(detailText)}</div>
-          </div>
-        `;
-    })
-    .join('');
-}
+declare const openAdminParishSection: AdminAppBindings['openAdminParishSection'];
 
 function onboardingStatusOptions(status: string, key: string) {
   const values = [
@@ -197,7 +93,7 @@ function activateOnboardingPhase(phase: string) {
   const target = document.getElementById(`onboarding-phase-${phase}`);
   if (!target) return;
   target.classList.add('is-current');
-  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  openAdminParishSection(target.id);
 }
 
 function onboardingActionTitle(title: string | undefined) {
@@ -310,9 +206,6 @@ function readOnboardingChecks() {
   );
 }
 export type AdminAppPart5 = {
-  renderRegistrationGivingSummary: typeof renderRegistrationGivingSummary;
-  loadRegistrationGivingSummary: typeof loadRegistrationGivingSummary;
-  renderAdminAuditLog: typeof renderAdminAuditLog;
   onboardingStatusOptions: typeof onboardingStatusOptions;
   renderOnboardingManualChecks: typeof renderOnboardingManualChecks;
   renderOnboardingProgress: typeof renderOnboardingProgress;

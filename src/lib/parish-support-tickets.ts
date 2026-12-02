@@ -1,6 +1,10 @@
 import { SUPPORT_POLICY, supportResponseDueAt } from './support-policy.js';
 import type { EmailEnv } from './email.js';
-export type SupportTicketEnv = EmailEnv & { AGAPAY_SUPPORT_EMAIL?: string };
+export type SupportTicketEnv = EmailEnv & {
+  AGAPAY_SUPPORT_EMAIL?: string;
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+};
 export interface SupportTicket {
   id: string;
   status: string;
@@ -35,11 +39,13 @@ export interface SupportTicketInput {
   status?: unknown;
   note?: unknown;
   responded?: unknown;
+  replyPush?: unknown;
 }
 
-import { d1, d1All, d1First, d1SetSetting, generateSecret, listKvKeys } from './core.js';
+import { d1, d1All, d1First, d1Run, d1SetSetting, generateSecret, listKvKeys } from './core.js';
 import { agapayEmailHtml, sendEmail } from './email.js';
 import { htmlEscape } from './format.js';
+import { normalizePushSubscription, pushConfigured, sendWebPush } from './push-notifications.js';
 
 const PREFIX = '__agapay_parish_support_ticket:';
 const STATUSES = new Set(['new', 'in_progress', 'resolved', 'closed']);
@@ -48,6 +54,96 @@ const clean = (value: unknown, limit = 500) =>
     .trim()
     .slice(0, limit);
 const key = (id: string) => `${PREFIX}${id}`;
+const SUPPORT_ADMIN_PUSH = '__agapay_support_push_admin:';
+const SUPPORT_REPLY_PUSH = '__agapay_support_push_reply:';
+
+export function supportPushConfig(env: SupportTicketEnv) {
+  return { publicKey: d1(env) && pushConfigured(env) ? String(env.VAPID_PUBLIC_KEY) : '' };
+}
+
+function supportPushDevice(input: unknown) {
+  if (!input || typeof input !== 'object') throw new Error('A valid push subscription is required.');
+  const subscription = normalizePushSubscription(input);
+  const endpoint = new URL(subscription.endpoint);
+  const host = endpoint.hostname;
+  if (
+    endpoint.port ||
+    !(
+      host === 'fcm.googleapis.com' ||
+      host === 'updates.push.services.mozilla.com' ||
+      host.endsWith('.push.apple.com') ||
+      host.endsWith('.notify.windows.com')
+    )
+  )
+    throw new Error('Unsupported browser push service.');
+  return subscription;
+}
+
+export async function setAdminSupportPush(env: SupportTicketEnv, input: unknown, enabled: boolean) {
+  if (!supportPushConfig(env).publicKey) throw new Error('Support push is not configured.');
+  const device = supportPushDevice(input);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(device.endpoint));
+  const id = Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+  const storageKey = SUPPORT_ADMIN_PUSH + id;
+  if (enabled) await d1SetSetting(env, storageKey, JSON.stringify(device));
+  else await d1Run(env, 'DELETE FROM app_settings WHERE key = ?', storageKey);
+  return { ok: true, enabled };
+}
+
+async function sendSupportPush(
+  env: SupportTicketEnv,
+  row: { key: string; value: string },
+  notification: Parameters<typeof sendWebPush>[2]
+) {
+  try {
+    const subscription = supportPushDevice(JSON.parse(row.value));
+    const result = await sendWebPush(env, subscription, notification, {
+      fetchImpl: (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(5000) }),
+    });
+    if (result.status === 404 || result.status === 410)
+      await d1Run(env, 'DELETE FROM app_settings WHERE key = ?', row.key);
+  } catch {
+    // Ticket email and storage continue when a notification cannot be sent.
+  }
+}
+
+async function notifySupportAdmins(env: SupportTicketEnv, ticket: SupportTicket) {
+  if (!supportPushConfig(env).publicKey) return;
+  const devices = await d1All<{ key: string; value: string }>(
+    env,
+    'SELECT key, value FROM app_settings WHERE key GLOB ? ORDER BY updated_at DESC LIMIT 20',
+    SUPPORT_ADMIN_PUSH + '*'
+  );
+  await Promise.all(
+    devices.map((device) =>
+      sendSupportPush(env, device, {
+        title: 'New AGAPAY support request',
+        body: 'Open the Admin support inbox to review it.',
+        url: '/admin?tab=support',
+        tag: 'support-new-' + ticket.id,
+      })
+    )
+  );
+}
+
+async function notifySupportSubmitter(env: SupportTicketEnv, ticket: SupportTicket) {
+  if (!supportPushConfig(env).publicKey) return;
+  const storageKey = SUPPORT_REPLY_PUSH + ticket.id;
+  const device = await d1First<{ key: string; value: string }>(
+    env,
+    'DELETE FROM app_settings WHERE key = ? RETURNING key, value',
+    storageKey
+  );
+  if (!device) return;
+  await sendSupportPush(env, device, {
+    title: 'AGAPAY replied to your request',
+    body: 'Check the email you used to contact support.',
+    url: ticket.source === 'myagapay' ? '/myagapay/' : '/parish/dashboard',
+    tag: 'support-reply-' + ticket.id,
+  });
+}
 const TICKET_STRING_FIELDS = [
   'status',
   'type',
@@ -199,6 +295,17 @@ export async function submitParishSupportTicket(
     email: null,
   };
   await save(env, ticket);
+  let replyPushEnabled = false;
+  if (body.replyPush && supportPushConfig(env).publicKey) {
+    try {
+      const device = supportPushDevice(body.replyPush);
+      await d1SetSetting(env, SUPPORT_REPLY_PUSH + ticket.id, JSON.stringify(device));
+      replyPushEnabled = true;
+    } catch {
+      // A rejected device must not prevent someone from sending a ticket.
+    }
+  }
+  const adminPush = notifySupportAdmins(env, ticket).catch(() => {});
   const recipient = env.AGAPAY_SUPPORT_EMAIL || SUPPORT_POLICY.email;
   const appUrl = env.AGAPAY_APP_URL || new URL(request.url).origin;
   let email: { status?: string };
@@ -220,7 +327,8 @@ export async function submitParishSupportTicket(
   }
   ticket.email = { status: email.status || 'unknown', sentAt: email.status === 'sent' ? now : '' };
   await save(env, ticket);
-  return { ok: true, ticket };
+  await adminPush;
+  return { ok: true, ticket, replyPushEnabled };
 }
 
 export async function updateParishSupportTicket(
@@ -243,5 +351,6 @@ export async function updateParishSupportTicket(
     firstResponseBy: ticket.firstResponseBy || (body.responded === true ? adminContext.actor || 'Admin' : ''),
   };
   await save(env, updated);
+  if (body.responded === true && !ticket.firstResponseAt) await notifySupportSubmitter(env, updated).catch(() => {});
   return { ok: true, ticket: updated };
 }

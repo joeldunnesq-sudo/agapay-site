@@ -37,6 +37,7 @@ export const pageAssets = Object.freeze([
   '/learn/dashboard-shell.js',
   '/admin/app.js',
   '/admin/app-accounting-and-audit.js',
+  '/admin/app-parish-performance.js',
   '/parish/app.js',
   '/parish/overview-tasks.js',
   '/parish/features/this-week.js',

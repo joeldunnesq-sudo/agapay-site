@@ -551,8 +551,9 @@ async function processStripeWebhookEvent(env, event) {
     event.type === 'customer.subscription.resumed'
   ) {
     if (object.metadata?.donor_email && event.type === 'customer.subscription.deleted') {
+      const cancelledAt = object.canceled_at || event.created || Math.floor(Date.now() / 1e3);
       await storeDonorOffering(env, {
-        id: `sub_cancel_${object.id}_${object.canceled_at || Math.floor(Date.now() / 1e3)}`,
+        id: `sub_cancel_${object.id}_${cancelledAt}`,
         donorEmail: object.metadata.donor_email,
         donorName: object.metadata.donor_name || '',
         parishId: object.metadata.parish_id || '',
@@ -568,9 +569,8 @@ async function processStripeWebhookEvent(env, event) {
         paymentStatus: 'canceled',
         stripeCustomerId: object.customer || '',
         stripeSubscriptionId: object.id || '',
-        createdAt: object.canceled_at
-          ? new Date(object.canceled_at * 1e3).toISOString()
-          : /* @__PURE__ */ new Date().toISOString(),
+        stripeLivemode: event.livemode,
+        createdAt: new Date(cancelledAt * 1e3).toISOString(),
       }).catch(() => {});
       return;
     }
@@ -664,10 +664,10 @@ async function processStripeWebhookEvent(env, event) {
     }
   }
   if (event.type === 'invoice.payment_failed' || event.type === 'invoice.payment_action_required') {
-    const subscriptionId = object.subscription || '';
-    const metadata =
-      object.subscription_details?.metadata || object.lines?.data?.[0]?.metadata || object.metadata || {};
+    const subscriptionId = invoiceSubscriptionId(object);
+    const metadata = invoiceDonationMetadata(object);
     if (metadata.donor_email) {
+      const failedAt = new Date((event.created || object.created || Math.floor(Date.now() / 1e3)) * 1e3).toISOString();
       await storeDonorOffering(env, {
         id: object.id,
         donorEmail: metadata.donor_email,
@@ -690,15 +690,14 @@ async function processStripeWebhookEvent(env, event) {
         status: 'failed',
         paymentStatus: 'failed',
         stripeCustomerId: object.customer || '',
-        stripePaymentIntentId: object.payment_intent || '',
+        stripePaymentIntentId: invoicePaymentIntentId(object),
         stripeSubscriptionId: subscriptionId,
+        stripeLivemode: event.livemode,
         namesLiving: metadata.names_living || '',
         namesDeparted: metadata.names_departed || '',
         commemorationKind: metadata.commemoration_kind || 'proskomedia_liturgy',
         failureMessage: object.last_finalization_error?.message || 'Recurring payment failed.',
-        failedAt: object.created
-          ? new Date(object.created * 1e3).toISOString()
-          : /* @__PURE__ */ new Date().toISOString(),
+        failedAt,
         createdAt: object.created
           ? new Date(object.created * 1e3).toISOString()
           : /* @__PURE__ */ new Date().toISOString(),

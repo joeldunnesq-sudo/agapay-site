@@ -1,5 +1,16 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { buildAdminOverviewMetrics } from '../src/lib/admin-overview-metrics.js';
+import {
+  buildChurchGivingCsv,
+  loadAdminChurchGivingComparison,
+  loadAdminGivingFunnel,
+  loadAdminParishGivingMetrics,
+  loadAdminPaymentAttention,
+  loadAdminRecurringGivingMetrics,
+  loadAdminReportedOutsideGiving,
+} from '../src/lib/admin-giving-impact.js';
 import { processStripeWebhookEvent } from '../src/handlers/stripe.js';
 import worker from '../src/worker.js';
 import { createPasswordRecord } from '../src/lib/core.js';
@@ -80,3 +91,94 @@ assert.equal(payload.summary.overviewMetrics.totalRegistered, 1);
 assert.equal(payload.summary.overviewMetrics.tierBreakdown.find(tier => tier.id === 'unassigned').count, 1);
 assert.equal(payload.summary.overviewMetrics.monthlyRecurringCents, 0);
 console.log('PASS - Authenticated summary API and replay-safe Stripe cancellation timestamp');
+
+const database = new DatabaseSync(':memory:');
+try {
+  for (const file of ['0001_production_records.sql', '0016_manual_income_entries.sql']) {
+    database.exec(readFileSync(new URL('../migrations/' + file, import.meta.url), 'utf8'));
+  }
+  database.exec('ALTER TABLE manual_income_entries ADD COLUMN contribution_eligible INTEGER NOT NULL DEFAULT 0');
+  database.exec(readFileSync(new URL('../migrations/0115_outside_giver_contributions.sql', import.meta.url), 'utf8'));
+  const dbEnv = {
+    AGAPAY_DB: {
+      prepare: (sql) => ({
+        bind: (...params) => ({
+          all: async () => ({ results: database.prepare(sql).all(...params) }),
+        }),
+      }),
+    },
+  };
+  const registry = database.prepare('INSERT INTO registrations (reference, parish_id, updated_at, data) VALUES (?, ?, ?, ?)');
+  registry.run('ref-a', 'church-a', '2026-01-01', '{}');
+  registry.run('ref-b', 'church-b', '2026-01-01', '{}');
+  const addGift = database.prepare(`INSERT INTO donor_offerings
+    (id, parish_id, donor_email, status, payment_status, stripe_subscription_id, created_at, updated_at, data)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  const put = (id, email, date, cents, options = {}) => {
+    const { state = 'paid', parish = 'church-a', subscription = '', ...metadata } = options;
+    addGift.run(id, parish, email, state, state, subscription, date, date,
+      JSON.stringify({ giftAmountCents: cents, frequency: 'monthly', ...metadata }));
+  };
+  put('gift-old', 'alice@example.test', '2025-12-11', 2000, { subscription: 'sub_unconfirmed' });
+  put('gift-first', 'Alex@Example.test', '2026-01-05', 10000, { campaign: 'Building Fund' });
+  put('gift-repeat', 'alex@example.test', '2026-01-29', 5000, { state: 'partially_refunded', refundedCents: 1000, campaign: 'Building Fund' });
+  put('gift-recent-first', 'bella@example.test', '2026-02-25', 15000, { campaign: 'Food Shelf' });
+  put('gift-active', 'alice@example.test', '2026-03-02', 5000, { subscription: 'sub_active' });
+  put('gift-failed', 'other@example.test', '2026-03-04', 5000, { state: 'failed', subscription: 'sub_failed' });
+  put('gift-cancelled', 'other@example.test', '2026-02-03', 0, { state: 'canceled', subscription: 'sub_canceled' });
+  put('gift-disputed', 'other@example.test', '2026-03-01', 2000, { state: 'disputed' });
+  put('gift-outside-copy', 'other@example.test', '2026-03-01', 90000, { source: 'outside' });
+  put('gift-test-mode', 'other@example.test', '2026-03-01', 90000, { stripeLivemode: false });
+  put('gift-future', 'other@example.test', '2026-03-09', 90000);
+  const manual = database.prepare(`INSERT INTO manual_income_entries
+    (id, parish_id, entry_date, source, amount_cents, created_at, updated_at, contribution_eligible)
+    VALUES (?, ?, '2026-02-03', 'cash_and_checks', ?, '2026-02-03', '2026-02-03', ?)`);
+  const contribution = database.prepare(`INSERT INTO outside_gift_details
+    (gift_id, parish_id, fund_id, giving_kind, request_key, request_hash, content_hash, updated_by, record_state, accounting_line_id)
+    VALUES (?, ?, 'general', 'other', ?, 'fixture', 'fixture', 'fixture', ?, ?)`);
+  for (const [id, parish, cents, eligible, state, link] of [
+    ['outside-a', 'church-a', 120000, 1, 'active', 'already-linked-ledger-line'],
+    ['outside-b', 'church-b', 27000, 1, 'active', null],
+    ['outside-void', 'church-a', 50000, 1, 'void', null],
+    ['outside-ineligible', 'church-a', 45000, 0, 'active', null],
+  ]) {
+    manual.run(id, parish, cents, eligible);
+    contribution.run(id, parish, id, state, link);
+  }
+
+  const date = new Date('2026-03-08T11:00:00Z');
+  const giving = await loadAdminParishGivingMetrics(dbEnv, 'church-a', date);
+  assert.deepEqual([giving.cents, giving.giftCount, giving.giverCount, giving.repeatGiverCount], [34000, 4, 3, 1]);
+  assert.equal(giving.monthly.length, 6);
+  assert.equal(giving.monthly.find((month) => month.month === '2025-12').cents, 2000);
+  assert.deepEqual(giving.campaigns, [
+    { name: 'Food Shelf', cents: 15000, giftCount: 1 },
+    { name: 'Building Fund', cents: 14000, giftCount: 2 },
+  ]);
+  const outside = await loadAdminReportedOutsideGiving(dbEnv, 'church-a', date);
+  assert.deepEqual([outside.cents, outside.giftCount], [120000, 1], 'One canonical gift counts once, even with a ledger link');
+  const comparison = await loadAdminChurchGivingComparison(dbEnv, date);
+  assert.equal(comparison.latestMonth, '2026-02');
+  assert.equal(comparison.previousMonth, '2026-01');
+  const churchA = comparison.churches.find((church) => church.parishId === 'church-a');
+  assert.deepEqual([churchA.cents, churchA.outsideCents, churchA.latestMonthCents, churchA.previousMonthCents],
+    [34000, 120000, 15000, 14000]);
+  const churchB = comparison.churches.find((church) => church.parishId === 'church-b');
+  assert.deepEqual([churchB.cents, churchB.outsideCents], [0, 27000], 'Outside-only churches remain visible');
+  database.prepare('UPDATE registrations SET parish_name = ? WHERE parish_id = ?').run('=Unsafe spreadsheet name', 'church-a');
+  const csv = await buildChurchGivingCsv(dbEnv, '2026-02-03', '2026-02-25', 'church-a');
+  assert.equal(csv.matched, 1);
+  assert.match(csv.csv, /"'=Unsafe spreadsheet name","church-a","2026-02-03","2026-02-25","150\.00","1200\.00","1","1","1","11\.11"/);
+  assert.equal((await buildChurchGivingCsv(dbEnv, '2026-02-03', '2026-02-25', 'unknown')).matched, 0);
+  const funnel = await loadAdminGivingFunnel(dbEnv, 'church-a', date);
+  assert.deepEqual([funnel.firstTimeGivers, funnel.observedThirtyDays, funnel.madeSecondGiftWithinThirtyDays], [2, 1, 1]);
+  assert.equal(funnel.firstGiftCampaigns.find((campaign) => campaign.name === 'Building Fund').giverCount, 1);
+  assert.deepEqual(await loadAdminRecurringGivingMetrics(dbEnv, 'church-a', date), {
+    active: 1, paymentNeeded: 1, unconfirmed: 1, cancelledThisYear: 1,
+  });
+  const payment = await loadAdminPaymentAttention(dbEnv, date);
+  assert.deepEqual(payment.churches.map((row) => ({ ...row })), [{ parishId: 'church-a', failedGifts: 1, openDisputes: 1 }]);
+  console.log('PASS - Church giving channels, bounded monthly periods, acquisition funnel, renewals, and payment attention');
+} finally {
+  database.close();
+}

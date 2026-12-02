@@ -47,7 +47,7 @@
           </button>
           <button class="sidebar-nav-item" type="button" onclick="switchTab('giving')" id="nav-giving">
             <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-            <span>Onboard parishes</span><span class="nav-count" id="navOnboardingCount" hidden>0</span>
+            <span>Parishes</span><span class="nav-count" id="navOnboardingCount" hidden>0</span>
           </button>
           <button class="sidebar-nav-item" type="button" onclick="switchTab('support')" id="nav-support">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4.3 1.7c-.9.9-1.8 1.3-1.8 2.8"/><path d="M12 17h.01"/></svg>
@@ -117,7 +117,7 @@
             </label>
           </div>
           <button class="secondary btn-sm topbar-refresh" onclick="loadRegistrations()" aria-label="Refresh admin data">Refresh</button>
-          <button class="secondary btn-sm hidden" id="backToQueueBtn" onclick="collapseRegistrationDetail()">← Giving</button>
+          <button class="secondary btn-sm hidden" id="backToQueueBtn" onclick="collapseRegistrationDetail()">← Parishes</button>
           <button class="secondary btn-sm hidden" id="copySummaryBtn" onclick="copyRegistrationSummary()">Copy summary</button>
           <details class="topbar-account-menu">
             <summary aria-label="Open admin account menu">Admin</summary>
@@ -135,7 +135,7 @@
               <div class="admin-kicker">Today</div>
               <h1 id="adminTodayTitle">Your admin workspace.</h1>
               <p>Review parish onboarding, answer questions, and keep AGAPAY running. Start with the next action below or find a tool by name.</p>
-              <button class="gold" type="button" onclick="switchTab('giving')">Open parish onboarding</button>
+              <button class="gold" type="button" onclick="switchTab('giving')">Open parishes</button>
             </div>
             <div class="admin-focus-score" aria-label="Admin queue health">
               <div class="admin-focus-score-ring"><strong id="overviewHealthScore">—</strong></div>
@@ -306,9 +306,8 @@
           </section>
           <section class="product-admin-hero product-admin-hero-giving">
             <div>
-              <div class="admin-kicker">Parish onboarding</div>
-              <h2>Move one parish forward.</h2>
-              <p>Open the most urgent parish and complete only its next required action. The system keeps later steps out of the way.</p>
+              <h2>Manage parishes</h2>
+              <p>Open a parish to review its giving, Stripe connection, plan, and access.</p>
             </div>
             <button class="secondary" onclick="loadRegistrations()">Refresh queue</button>
           </section>
@@ -316,13 +315,14 @@
           <div class="queue-filter-bar">
             <div>
               <label for="searchInputMain">Search</label>
-              <input id="searchInputMain" type="search" placeholder="Parish, city, email..." oninput="renderFilteredList()" />
+              <input id="searchInputMain" type="search" placeholder="Parish, ID, city, email…" oninput="renderFilteredList()" />
             </div>
             <div>
               <label for="statusFilterMain">Status</label>
               <select id="statusFilterMain" onchange="renderFilteredList()">
-                <option value="needs_attention">Needs attention</option>
                 <option value="all">All statuses</option>
+                <option value="needs_attention">Needs attention</option>
+                <option value="live">Live giving</option>
                 <option value="pending">Pending</option>
                 <option value="needs_more_info">Needs more info</option>
                 <option value="verified">Verified</option>
@@ -350,11 +350,50 @@
           </div>
           <div class="bulk-results" id="bulkResults"></div>
 
+          <details class="admin-parish-operations church-giving-comparison" id="adminPaymentAttention" ontoggle="if (this.open) loadAdminPaymentAttention()">
+            <summary><strong>Payments needing attention</strong><small>Failed gifts, open disputes, and Stripe account requirements</small></summary>
+            <div class="church-comparison-toolbar">
+              <button class="secondary btn-sm" type="button" id="refreshPaymentAttention" onclick="loadAdminPaymentAttention()">Refresh payment queue</button>
+              <button class="secondary btn-sm" type="button" onclick="openAdminPaymentExceptions()">Open payment delivery exceptions</button>
+            </div>
+            <p class="parish-operations-note" id="paymentAttentionStatus" role="status"></p>
+            <div id="paymentAttentionResults" aria-busy="false"></div>
+          </details>
+
+          <details class="admin-parish-operations church-giving-comparison" id="churchGivingComparison" ontoggle="if (this.open) loadChurchGivingComparison()">
+            <summary><strong>Compare giving by church</strong><small>Platform giving, reported outside gifts, and monthly trends</small></summary>
+            <div class="church-comparison-toolbar">
+              <label for="churchGivingSort">Sort by
+                <select id="churchGivingSort" onchange="renderChurchGivingComparison()">
+                  <option value="giving">Platform giving YTD</option>
+                  <option value="outside">Reported outside giving YTD</option>
+                  <option value="change">Monthly platform change in dollars</option>
+                  <option value="givers">Unique givers</option>
+                  <option value="name">Church name</option>
+                </select>
+              </label>
+              <button class="secondary btn-sm" type="button" id="refreshChurchGiving" onclick="loadChurchGivingComparison(true)">Refresh comparison</button>
+            </div>
+            <p class="parish-operations-note" id="churchGivingStatus" role="status"></p>
+            <div id="churchGivingResults" aria-busy="false"></div>
+          </details>
+
+          <details class="admin-parish-operations church-giving-comparison" id="churchGivingExport">
+            <summary><strong>Export giving CSV</strong><small>Choose a church and reporting period</small></summary>
+            <form id="churchGivingExportForm" class="church-export-form" onsubmit="exportAdminChurchGivingCsv(event)">
+              <label>Church<select name="parishId" id="churchExportParish"><option value="">All churches</option></select></label>
+              <label>Start date<input type="date" name="start" id="churchExportStart" required /></label>
+              <label>End date<input type="date" name="end" id="churchExportEnd" required /></label>
+              <button type="submit" class="secondary btn-sm">Download CSV</button>
+            </form>
+            <p class="parish-operations-note" id="churchExportStatus" role="status"></p>
+          </details>
+
           <section class="queue-card" id="registrationQueue">
           <div class="queue-header">
             <div>
-              <div class="queue-title">Parishes needing attention</div>
-              <div class="queue-subtitle">The most urgent records appear first. Open one to see its next safe action.</div>
+              <div class="queue-title">Parish directory</div>
+              <div class="queue-subtitle">Urgent records appear first by default.</div>
             </div>
             <div class="queue-count" id="queueCount">No registrations loaded</div>
           </div>
@@ -580,6 +619,12 @@
         </div>
 
         <div class="tab-panel" id="tab-support">
+          <section class="admin-parish-operations" aria-labelledby="adminSupportPushTitle">
+            <h3 id="adminSupportPushTitle">New ticket alerts</h3>
+            <p id="adminSupportPushStatus" class="parish-operations-note" role="status">Choose whether to receive support alerts on this device.</p>
+            <button class="secondary btn-sm" type="button" data-admin-support-push="enable">Enable support push</button>
+            <button class="secondary btn-sm" type="button" data-admin-support-push="disable">Turn off support push</button>
+          </section>
           <section class="admin-command-hero"><div><div class="admin-kicker">Parish dashboard &amp; My AGAPAY</div><h1>Support Tickets</h1><p>Questions, issue reports, and feature requests sent by parish administrators and My AGAPAY users. Each new ticket is also sent to the AGAPAY support inbox.</p></div></section>
           <section class="health-card"><div class="health-header"><div><div class="health-title">Open requests</div><div class="health-subtitle">Review the parish, dashboard area, contact address, and full request. Update the ticket when you begin work or finish it.</div></div><button class="secondary btn-sm" onclick="loadParishSupportTickets()">Refresh</button></div><div id="parishSupportTicketQueue" class="learn-feedback-queue"><div class="revenue-empty">Open Support Tickets to load parish requests.</div></div></section>
         </div>
@@ -1026,7 +1071,7 @@
     </button>
     <button class="mobile-tab-link" type="button" data-nav-tab="giving" onclick="switchTab('giving')">
       <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M7.5 5.5h13v17h-13z"/><path d="M10.5 10h7"/><path d="M10.5 14h7"/><path d="M10.5 18h5"/><path d="M19 3.5v4h4"/></svg>
-      <span>Onboard</span>
+      <span>Parishes</span>
     </button>
     <button class="mobile-tab-link" type="button" data-nav-tab="support" onclick="switchTab('support')">
       <svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="10"/><path d="M11 11a3 3 0 1 1 5 2c-1 1-2 1.5-2 3.5"/><path d="M14 21h.01"/></svg>
@@ -1072,9 +1117,10 @@
   <script src="/admin/giving-impact.js?v=a00517bba632291d"></script>
   <script src="/admin/metrics.js?v=6db326f37adbe052"></script>
   <script src="/admin/relationships.js?v=1d05a38cad659d4a"></script>
-  <script src="/admin/app-accounting-and-audit.js?v=21b79331c5158d29"></script>
-<script src="/admin/app.js?v=72f66c941eca9a1c"></script>
+  <script src="/admin/app-accounting-and-audit.js?v=c1a1dde4a16f542e"></script>
+  <script src="/admin/app-parish-performance.js?v=367311026459ca71"></script>
+<script src="/admin/app.js?v=76e924c82ded68e7"></script>
   <script src="/admin/navigation.js?v=a702b7aa509fe69c"></script>
-  <script src="/admin/pwa.js?v=290054144a23a185"></script>
+  <script src="/admin/pwa.js?v=8e8fe40045861506"></script>
 </body>
 </html>

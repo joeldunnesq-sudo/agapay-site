@@ -46,6 +46,8 @@ declare const formatClock: AdminAppBindings['formatClock'];
 declare const loadRegistrations: AdminAppBindings['loadRegistrations'];
 declare let selectedReference: AdminAppBindings['selectedReference'];
 declare const activateOnboardingPhase: AdminAppBindings['activateOnboardingPhase'];
+declare const renderAdminParishPerformancePanel: AdminAppBindings['renderAdminParishPerformancePanel'];
+declare const loadRegistrationGivingSummary: AdminAppBindings['loadRegistrationGivingSummary'];
 
 async function runOnboardingTestAction(reference: string, action: string, button?: HTMLButtonElement) {
   if (
@@ -88,7 +90,7 @@ async function runOnboardingTestAction(reference: string, action: string, button
   }
 }
 
-function renderDetail(reg: AdminAppRegistration) {
+function renderDetail(reg: AdminAppRegistration, { refreshMetrics = false } = {}) {
   const reference = jsAttr(reg.reference);
   const publicParishId = escapeHtml(reg.parishId || '');
   const currentPhase = onboardingCurrentPhase(reg);
@@ -107,6 +109,7 @@ function renderDetail(reg: AdminAppRegistration) {
   const publicGivingPath = reg.status === 'verified' && reg.parishId ? `/give/${reg.parishId}` : '';
   document.getElementById('registrationDetail')!.innerHTML = `
         ${renderOnboardingCommandHeader(reg)}
+        ${renderAdminParishPerformancePanel(reg)}
         ${renderOnboardingProgress(reg)}
         <details class="onboarding-record-details">
           <summary>
@@ -150,21 +153,15 @@ function renderDetail(reg: AdminAppRegistration) {
           </section>
         </div>
         <details class="onboarding-record-subdetails">
-          <summary><span>Giving snapshot &amp; optional parish tools</span><small>Giving totals and Sacraments &amp; Services</small></summary>
+          <summary><span>Parish features</span><small>Sacraments &amp; Services</small></summary>
           <div class="onboarding-record-subdetails-body">
-        <div class="admin-section onboarding-record-tool-row">
+        <div class="admin-section onboarding-record-tool-row" id="adminParishFeatures">
           <div class="admin-section-title">Sacraments &amp; Services</div>
           <p class="founding-promo-copy">${reg.sacramentsEnabled ? 'Enabled for this parish.' : 'Not yet enabled for this parish.'}</p>
           <div class="btn-row">
             <button class="secondary btn-sm" onclick="setSacramentsEnabledFromDetail('${publicParishId}', ${!reg.sacramentsEnabled}, this)">${reg.sacramentsEnabled ? 'Disable' : 'Enable'}</button>
           </div>
           <span id="detailSacramentsStatus" class="founding-promo-status"></span>
-        </div>
-        <div class="admin-section onboarding-record-giving-panel">
-          <div class="admin-section-title">Parish Giving Snapshot</div>
-          <div class="giving-summary-panel" id="registrationGivingSummary">
-            <div class="giving-summary-empty">Loading giving summary…</div>
-          </div>
         </div>
           </div>
         </details>
@@ -439,7 +436,7 @@ function renderDetail(reg: AdminAppRegistration) {
             </div>
           </div>
 
-          <div class="admin-section">
+          <div class="admin-section" id="adminParishAudit">
             <div class="admin-section-title">Admin Audit Log</div>
             <div class="audit-log">${renderAdminAuditLog(reg)}</div>
           </div>
@@ -461,6 +458,7 @@ function renderDetail(reg: AdminAppRegistration) {
       </div>
       `;
   bindRegistrationAutosave(reg.reference!);
+  if (reg.reference) void loadRegistrationGivingSummary(reg.reference, { force: refreshMetrics });
 }
 
 function copyRegistrationSummary() {

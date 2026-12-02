@@ -709,7 +709,7 @@ function switchTab(tab: string) {
   activeTab = tab;
   const titles: Record<string, string> = {
     overview: 'Today',
-    giving: 'Parish Onboarding',
+    giving: 'Parishes',
     learn: 'AGAPAY Learn',
     marketplace: 'AGAPAY Marketplace',
     directory: 'AGAPAY Directory',
@@ -723,7 +723,7 @@ function switchTab(tab: string) {
   };
   const descriptions: Record<string, string> = {
     overview: 'What needs your attention today.',
-    giving: 'Complete the next required action for one parish at a time.',
+    giving: 'Review parish performance and manage onboarding, access, and billing.',
     learn: 'Subscriptions, scholarships, feedback, and community review.',
     marketplace: 'Marketplace readiness and seller activity.',
     directory: 'Directory participation and publication health.',

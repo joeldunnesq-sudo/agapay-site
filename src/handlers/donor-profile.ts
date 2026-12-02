@@ -46,7 +46,7 @@ import { givingFeatureAccess, stewardshipToolAccess } from '../lib/entitlements.
 
 import { recordParishFeatureRequest } from '../lib/parish-feature-requests.js';
 
-import { submitParishSupportTicket } from '../lib/parish-support-tickets.js';
+import { submitParishSupportTicket, supportPushConfig } from '../lib/parish-support-tickets.js';
 
 import '../lib/safe-external-url.js';
 
@@ -274,11 +274,13 @@ export async function handleDonorDashboard(request: Request, env: DonorEnvironme
 }
 
 export async function handleDonorSupportTicket(request: Request, env: DonorEnvironment) {
-  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, { status: 405 });
+  const pushConfig = request.method === 'GET' && new URL(request.url).searchParams.get('view') === 'push';
+  if (request.method !== 'POST' && !pushConfig) return json({ error: 'Method not allowed' }, { status: 405 });
   const donor = await requireDonor(request, env);
   if (!donor) return unauthorized();
   const limited = await rateLimit(request, env, 'donor-support-ticket', { limit: 8, windowSeconds: 300 });
   if (limited) return limited;
+  if (pushConfig) return json(supportPushConfig(env));
   const body = (await request.json().catch(() => null)) as DonorRequestBody | null;
   if (!body || typeof body !== 'object') return json({ error: 'Support request was invalid.' }, { status: 400 });
 

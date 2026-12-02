@@ -2857,15 +2857,14 @@
         display: none;
       }
       .mobile-review-bar {
-        position: fixed;
-        left: 50%;
+        position: sticky;
         bottom: calc(74px + env(safe-area-inset-bottom));
         z-index: 9100;
         display: grid;
         grid-template-columns: 0.72fr 1fr;
         gap: 0.55rem;
-        width: min(calc(100% - 1.4rem), 500px);
-        transform: translateX(-50%);
+        width: min(100%, 500px);
+        justify-self: center;
         border: 1px solid rgba(110,104,96,0.16);
         border-radius: 16px;
         background: rgba(253,250,245,0.96);
@@ -3558,4 +3557,160 @@
   .admin-summary-strip, .admin-quick-links { grid-template-columns: minmax(0,1fr); }
   .admin-focus-score { align-items: flex-start; }
   .admin-health-summary { display: grid; grid-template-columns: auto minmax(0,1fr); }
+}
+
+.parish-queue-open {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.parish-queue-open:hover { text-decoration: underline; }
+.admin-install-guide { width: min(28rem, calc(100% - 2rem)); color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 1.3rem; box-shadow: var(--shadow-lg); }
+.admin-install-guide::backdrop { background: rgba(5, 15, 26, .55); }
+.admin-install-guide h2 { margin: 0 0 .7rem; font: 700 1.65rem/1.15 var(--serif); }
+.admin-install-guide p { margin: 0 0 .7rem; line-height: 1.5; }
+.admin-install-guide form { display: flex; justify-content: end; margin-top: .9rem; }
+#registrationDetail { scroll-margin-top: 76px; }
+#tab-giving:has(#registrationDetail > .onboarding-command-header) .queue-filter-bar { position: static; }
+.admin-parish-operations {
+  min-width: 0;
+  margin: 1rem 0;
+  padding: clamp(1rem, 2.5vw, 1.6rem);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: var(--shadow-sm);
+}
+.parish-operations-heading, .parish-operations-buttons, .parish-operations-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.parish-operations-heading { justify-content: space-between; gap: 1rem; }
+.parish-operations-heading h3 { margin: 0; color: var(--deep-2); font: 700 1.75rem/1 var(--serif); }
+.parish-operations-heading p, .parish-insight-card p, .parish-stripe-insight p, .parish-operations-note {
+  margin: .42rem 0 0;
+  color: var(--stone);
+  font-size: .8rem;
+  line-height: 1.55;
+}
+.parish-operations-note:empty { display: none; }
+.parish-operations-status, .parish-operations-kpis, .parish-stripe-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .65rem;
+  margin: 1rem 0;
+}
+.parish-operations-status > div, .parish-operations-kpis > div {
+  min-width: 0;
+  padding: .68rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--cream);
+}
+.parish-operations-status dt, .parish-operations-kpis dt, .parish-stripe-kpis dt {
+  color: var(--stone);
+  font-size: .76rem;
+  font-weight: 700;
+}
+.parish-operations-status dd, .parish-operations-kpis dd, .parish-stripe-kpis dd {
+  margin: .2rem 0 0;
+  color: var(--deep-2);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.parish-operations-kpis dd { font-size: clamp(1rem, 2vw, 1.5rem); }
+.parish-operations-kpis small { color: var(--stone); font-size: .75rem; }
+.parish-operations-tools { margin-bottom: 1rem; }
+.parish-operations-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 8fr) minmax(0, 5fr);
+  gap: .75rem;
+  margin: .9rem 0;
+}
+.parish-insight-card, .parish-stripe-insight {
+  min-width: 0;
+  padding: .9rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.parish-insight-card h4, .parish-stripe-insight h4 { margin: 0; color: var(--deep-2); font-size: 1rem; }
+.parish-insight-card .btn-sm { margin-top: .7rem; }
+.parish-giving-chart {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: .38rem;
+  margin: .8rem 0 .5rem;
+  padding: 0;
+  list-style: none;
+}
+.parish-giving-chart li { min-width: 0; color: var(--deep-2); text-align: center; font-size: .75rem; }
+.parish-giving-chart li b { overflow-wrap: anywhere; }
+.parish-metric-bar { display: flex; align-items: end; justify-content: center; height: 5.5rem; border-bottom: 1px solid var(--line); }
+.parish-metric-bar > span { width: 70%; max-width: 2.75rem; height: var(--parish-bar); border-radius: 4px 4px 0 0; background: #2b5965; }
+.parish-giving-chart .is-current .parish-metric-bar > span { background: #96702e; }
+.parish-metric-month { display: block; margin-top: .24rem; }
+.parish-metric-month small { display: block; color: var(--stone); font-size: .62rem; }
+.parish-metric-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.parish-campaign-totals { display: grid; gap: .5rem; list-style: none; margin: .6rem 0; padding: 0; }
+.parish-campaign-totals li { display: flex; justify-content: space-between; gap: .65rem; border-bottom: 1px solid var(--line); padding-bottom: .4rem; font-size: .84rem; overflow-wrap: anywhere; }
+.parish-campaign-totals li div { min-width: 0; }
+.parish-campaign-totals small { color: var(--stone); display: block; margin-top: .18rem; }
+.parish-campaign-totals b { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.parish-stripe-insight { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; align-items: center; gap: .9rem; margin-top: .9rem; }
+.parish-stripe-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
+.parish-stripe-insight > button { justify-self: start; }
+.church-giving-comparison > summary { cursor: pointer; color: var(--deep-2); }
+.church-giving-comparison > summary strong { display: inline; font-size: 1rem; }
+.church-giving-comparison > summary small { display: block; margin: .3rem 0 0 1.05rem; color: var(--stone); }
+.church-comparison-toolbar { display: flex; align-items: end; justify-content: space-between; gap: .7rem; margin: .9rem 0 .2rem; }
+.church-comparison-toolbar label { max-width: 15rem; }
+.church-comparison-toolbar select { min-height: 34px; margin-top: .25rem; }
+.church-export-form { display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto; align-items: end; gap: .6rem; margin-top: .8rem; }
+.church-export-form input, .church-export-form select { display: block; margin-top: .25rem; }
+.church-giving-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+.church-giving-table caption { text-align: left; color: var(--stone); margin: .6rem 0; }
+.church-giving-table th, .church-giving-table td { text-align: right; padding: .65rem .4rem; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.church-giving-table thead th { color: var(--stone); }
+.church-giving-table th:first-child, .church-giving-table tbody th { text-align: left; }
+.church-giving-table .parish-queue-open { font: inherit; }
+.church-giving-table small { display: block; margin-top: .22rem; color: var(--stone); }
+.parish-giving-mix-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin: .7rem 0; }
+.parish-giving-mix-values dt { color: var(--stone); font-size: .78rem; }
+.parish-giving-mix-values dd { margin: .2rem 0 0; color: var(--deep-2); font-size: 1.16rem; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.parish-giving-mix-bar { height: .56rem; overflow: hidden; border-radius: 99px; background: #96702e; }
+.parish-giving-mix-bar span { height: 100%; display: block; background: #2b5965; }
+.recurring-giving-metrics > div { background: var(--cream); padding: .5rem .6rem; border-radius: 7px; }
+.parish-payment-queue { display: grid; gap: .5rem; list-style: none; margin: .8rem 0 0; padding: 0; }
+.parish-payment-queue > li { display: flex; gap: .5rem 1rem; flex-wrap: wrap; justify-content: space-between; align-items: center; border: 1px solid var(--line); border-radius: 9px; padding: .65rem .75rem; }
+.parish-payment-queue p { margin: .2rem 0 0; font-size: .82rem; color: var(--stone); }
+.parish-payment-queue .parish-operations-tools { margin: 0; }
+
+@media (max-width: 900px) {
+  .parish-operations-columns { grid-template-columns: minmax(0, 1fr); }
+  .parish-stripe-insight { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  #registrationDetail { scroll-margin-top: .8rem; }
+  .parish-operations-status, .parish-operations-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .parish-operations-kpis > div, .parish-operations-status > div { padding: .55rem; }
+  .parish-operations-buttons > button, .parish-operations-tools > button { flex: 1 1 auto; }
+  .parish-giving-chart { gap: .2rem; }
+  .church-export-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .church-export-form > label:first-child, .church-export-form > button { grid-column: 1/-1; }
+  .church-giving-table caption { display: block; }
+  .church-giving-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .church-giving-table tbody { display: grid; gap: .65rem; }
+  .church-giving-table tbody tr { display: grid; gap: .3rem; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: .65rem; border: 1px solid var(--line); border-radius: 10px; }
+  .church-giving-table tbody th { grid-column: 1/-1; }
+  .church-giving-table td, .church-giving-table tbody th { padding: .25rem; text-align: left; border: 0; overflow-wrap: anywhere; }
+  .church-giving-table td::before { content: attr(data-label); display: block; color: var(--stone); font-size: .72rem; margin-bottom: .15rem; }
 }

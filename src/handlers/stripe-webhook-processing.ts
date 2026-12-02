@@ -590,8 +590,9 @@ export async function processStripeWebhookEvent(env: StripeHandlerEnv, event: St
     // the actionable stewardship signal; created/updated/paused/resumed
     // aren't needed for that metric.
     if (object.metadata?.donor_email && event.type === 'customer.subscription.deleted') {
+      const cancelledAt = object.canceled_at || event.created || Math.floor(Date.now() / 1000);
       await storeDonorOffering(env, {
-        id: `sub_cancel_${object.id}_${object.canceled_at || Math.floor(Date.now() / 1000)}`,
+        id: `sub_cancel_${object.id}_${cancelledAt}`,
         donorEmail: object.metadata.donor_email,
         donorName: object.metadata.donor_name || '',
         parishId: object.metadata.parish_id || '',
@@ -607,7 +608,8 @@ export async function processStripeWebhookEvent(env: StripeHandlerEnv, event: St
         paymentStatus: 'canceled',
         stripeCustomerId: object.customer || '',
         stripeSubscriptionId: object.id || '',
-        createdAt: object.canceled_at ? new Date(object.canceled_at * 1000).toISOString() : new Date().toISOString(),
+        stripeLivemode: event.livemode,
+        createdAt: new Date(cancelledAt * 1000).toISOString(),
       }).catch(() => {});
       return;
     }
@@ -705,12 +707,12 @@ export async function processStripeWebhookEvent(env: StripeHandlerEnv, event: St
   }
 
   if (event.type === 'invoice.payment_failed' || event.type === 'invoice.payment_action_required') {
-    const subscriptionId = object.subscription || '';
-    const metadata = (object.subscription_details?.metadata ||
-      object.lines?.data?.[0]?.metadata ||
-      object.metadata ||
-      {}) as Record<string, string>;
+    const subscriptionId = invoiceSubscriptionId(object);
+    const metadata = invoiceDonationMetadata(object) as Record<string, string>;
     if (metadata.donor_email) {
+      const failedAt = new Date(
+        (event.created || object.created || Math.floor(Date.now() / 1000)) * 1000
+      ).toISOString();
       await storeDonorOffering(env, {
         id: object.id,
         donorEmail: metadata.donor_email,
@@ -733,13 +735,14 @@ export async function processStripeWebhookEvent(env: StripeHandlerEnv, event: St
         status: 'failed',
         paymentStatus: 'failed',
         stripeCustomerId: object.customer || '',
-        stripePaymentIntentId: object.payment_intent || '',
+        stripePaymentIntentId: invoicePaymentIntentId(object),
         stripeSubscriptionId: subscriptionId,
+        stripeLivemode: event.livemode,
         namesLiving: metadata.names_living || '',
         namesDeparted: metadata.names_departed || '',
         commemorationKind: metadata.commemoration_kind || 'proskomedia_liturgy',
         failureMessage: object.last_finalization_error?.message || 'Recurring payment failed.',
-        failedAt: object.created ? new Date(object.created * 1000).toISOString() : new Date().toISOString(),
+        failedAt,
         createdAt: object.created ? new Date(object.created * 1000).toISOString() : new Date().toISOString(),
       });
     }

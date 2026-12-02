@@ -20,7 +20,7 @@ import {
   unauthorized,
 } from '../lib/core.js';
 
-import { beginMfaAuthentication } from '../lib/mfa.js';
+import { beginMfaAuthentication, platformAdminMfaEmail } from '../lib/mfa.js';
 
 import '../lib/admin-overview-metrics.js';
 
@@ -182,7 +182,7 @@ export async function handleAdminSession(request: Request, env: AdminEnvironment
         principalType: 'platform_admin',
         principalId: 'platform',
         purpose: 'login',
-        metadata: { actor },
+        metadata: { actor, emailRecipient: platformAdminMfaEmail(env) },
       })),
     });
   }

@@ -2,7 +2,7 @@
   "id": "/admin-pwa",
   "name": "AGAPAY Admin",
   "short_name": "Admin",
-  "description": "Review and verify AGAPAY parish registrations from a mobile admin console.",
+  "description": "Manage AGAPAY parishes, giving, and payments from a mobile admin console.",
   "start_url": "/admin?source=admin-pwa&tab=giving",
   "scope": "/admin",
   "display": "standalone",
@@ -10,26 +10,20 @@
   "theme_color": "#061522",
   "icons": [
     {
-      "src": "/images/app/agapay-admin.png",
+      "src": "/favicons/android-chrome-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicons/android-chrome-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
       "src": "/images/app/agapay-admin.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/images/app/agapay-admin.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/images/app/agapay-admin.png",
-      "sizes": "512x512",
+      "sizes": "1254x1254",
       "type": "image/png",
       "purpose": "maskable"
     }

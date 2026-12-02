@@ -18,7 +18,9 @@ import {
   verifyMfaEnrollment,
 } from '../src/lib/mfa.js';
 import {
+  ADMIN_PASSWORD_KV_KEY,
   applyParishDashboardPassword,
+  createPasswordRecord,
   issueAdminSession,
   issueParishDashboardSession,
   resolveParishDashboardSession,
@@ -388,6 +390,60 @@ await test('step-up assurance expires after fifteen minutes', async () => {
   assert.equal(freshMfaAt(new Date(now - 14 * 60_000).toISOString(), now), true);
   assert.equal(freshMfaAt(new Date(now - 16 * 60_000).toISOString(), now), false);
   assert.equal(freshMfaAt('', now), false);
+});
+
+await test('admin email MFA requires existing enrollment and the configured inbox', async () => {
+  const { env, db } = makeD1Env();
+  const password = 'synthetic-admin-password';
+  const email = 'admin-owner@example.test';
+  env.AGAPAY_ADMIN_MFA_EMAIL = email;
+  env.RESEND_API_KEY = 'synthetic-provider-key';
+  db.prepare('INSERT INTO app_settings(key,value,updated_at) VALUES(?,?,?)').run(
+    ADMIN_PASSWORD_KV_KEY, JSON.stringify(await createPasswordRecord(password)), new Date().toISOString()
+  );
+  const inbox = [];
+  const fetchOriginal = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, 'https://api.resend.com/emails');
+    inbox.push(JSON.parse(options.body));
+    return Response.json({ id: 'synthetic-admin-code' });
+  };
+  const post = (path, data) => worker.fetch(new Request('https://agapay.app' + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+  }), env);
+  try {
+    assert.equal((await post('/api/admin/session', { password: 'wrong' })).status, 401);
+    const initial = await (await post('/api/admin/session', { password })).json();
+    assert.equal(initial.enrollmentRequired, true);
+    assert.ok(!initial.methods.includes('email'));
+    assert.equal((await post('/api/mfa/email/send', { pendingToken: initial.pendingToken })).status, 400);
+    db.prepare(`INSERT INTO privileged_webauthn_credentials
+      (credential_id, principal_type, principal_id, credential_public_key) VALUES (?, ?, ?, ?)`)
+      .run('YWRtaW4ta2V5', 'platform_admin', 'platform', 'synthetic-public-key');
+    const challenge = await (await post('/api/admin/session', { password, email: 'attacker@example.test' })).json();
+    assert.deepEqual(challenge.methods, ['email', 'passkey']);
+    assert.equal(challenge.emailHint, 'a•••@example.test');
+    assert.equal((await post('/api/mfa/email/send', { pendingToken: challenge.pendingToken, email: 'attacker@example.test' })).status, 200);
+    assert.equal(inbox.length, 1);
+    assert.equal(inbox[0].to, email);
+    assert.match(inbox[0].text, /AGAPAY Admin/);
+    const code = inbox[0].text.match(/\b(\d{6})\b/)[1];
+    const proof = { pendingToken: challenge.pendingToken, method: 'email', code };
+    env.AGAPAY_ADMIN_MFA_EMAIL = 'changed@example.test';
+    assert.equal((await post('/api/mfa/verify', proof)).status, 400);
+    env.AGAPAY_ADMIN_MFA_EMAIL = email;
+    const confirmed = await post('/api/mfa/verify', proof);
+    assert.equal(confirmed.status, 200);
+    assert.ok((await confirmed.json()).token);
+    assert.equal((await post('/api/mfa/verify', proof)).status, 400);
+    const stepUp = await beginMfaAuthentication(env, new Request('https://agapay.app/admin'), {
+      principalType: 'platform_admin', principalId: 'platform', purpose: 'step_up', metadata: { emailRecipient: email },
+    });
+    assert.ok(!stepUp.methods.includes('email'));
+  } finally {
+    globalThis.fetch = fetchOriginal;
+    db.close();
+  }
 });
 
 await test('parish login and named staff prefer an emailed code with one-time verification', async () => {

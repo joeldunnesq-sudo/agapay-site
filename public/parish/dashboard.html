@@ -1865,6 +1865,7 @@ Generate Monthly Financial Report
     <label style="display:grid;gap:6px;font-size:13px;font-weight:700;color:#243746">I need<select id="parishSupportType"><option value="help">Help using the dashboard</option><option value="issue">Report an issue</option><option value="question">Ask a question</option></select></label>
     <label style="display:grid;gap:6px;font-size:13px;font-weight:700;color:#243746">Subject<input id="parishSupportSubject" maxlength="160" placeholder="Briefly describe what you need" /></label>
     <label style="display:grid;gap:6px;font-size:13px;font-weight:700;color:#243746">Message<textarea id="parishSupportMessage" maxlength="2400" required placeholder="Tell us what happened, what you expected, and any details that would help us respond."></textarea></label>
+    <label><input type="checkbox" id="parishSupportReplyPush" /> Notify me of a reply on this device</label>
     <p id="parishSupportStatus" style="margin:0;color:#62717c;font-size:13px" aria-live="polite"></p>
     <div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="btn btn-ghost" onclick="closeParishSupportTicket()">Cancel</button><button type="button" class="btn btn-gold" id="parishSupportSend" onclick="submitParishSupportTicket()">Send ticket</button></div>
   </form>
@@ -1995,7 +1996,7 @@ Generate Monthly Financial Report
 <script src="/parish/app-subscriptions-and-settlement.js?v=7f672ba8b58a6527"></script>
 <script src="/parish/settings-autosave.js?v=d92237959d86033f"></script>
 <script src="/parish/overview-tasks.js?v=5b59f3d0646f6fc0"></script>
-<script src="/parish/app.js?v=fb82f89a3e6943a8"></script>
+<script src="/parish/app.js?v=5dc88090c437863c"></script>
 <script src="/parish/givers-sections.js?v=f95de08b78577ff5"></script>
 </body>
 </html>
