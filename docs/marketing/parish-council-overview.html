@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>AGAPAY | A Proposal for Parish Council</title>
+<style>
+  @font-face { font-family: Noto; src: url('../../public/vendor/accounting-fonts/NotoSans-Regular.ttf'); font-weight: 400; }
+  @font-face { font-family: Noto; src: url('../../public/vendor/accounting-fonts/NotoSans-Bold.ttf'); font-weight: 700; }
+  @page { size: letter; margin: 0; }
+  :root { --navy: #0b202d; --ink: #122c3a; --muted: #455761; --gold: #8a5d15; --bright: #ecd39a; --cream: #f7f2e6; --line: #dbd3c2; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); font: 9pt/1.38 Noto, Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  h1, h2, h3, p, figure, blockquote { margin: 0; }
+  h1, h2 { font-family: Georgia, serif; font-weight: 400; letter-spacing: -.025em; }
+  h1 { font-size: 32pt; line-height: 1.01; }
+  h2 { font-size: 22pt; line-height: 1.07; }
+  h3 { font-size: 10pt; line-height: 1.21; }
+  p { color: var(--muted); }
+  a { color: inherit; text-decoration-thickness: .06em; text-underline-offset: .14em; }
+  .sheet { width: 8.5in; height: 11in; position: relative; background: #fdfbf6; break-after: page; }
+  .sheet:last-child { break-after: auto; }
+  .content { padding: 18pt 30pt 37pt; }
+  .eyebrow { display: block; margin-bottom: 5pt; color: var(--gold); font-size: 7.2pt; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+  .lead { margin-top: 6pt; font-size: 9.3pt; }
+  .brand { display: flex; align-items: center; gap: 8pt; }
+  .brand img { width: 26pt; height: 26pt; object-fit: contain; }
+  .brand strong { display: block; color: #fffaf0; font: 18pt/1 Georgia, serif; letter-spacing: .08em; }
+  .brand small { color: var(--bright); font-size: 7pt; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+  .hero, .mast, .panel-dark, footer { background: var(--navy); color: #fffaf0; }
+  .hero { display: grid; grid-template-columns: 1fr 120pt; gap: 22pt; align-items: center; padding: 24pt 30pt 20pt; }
+  .hero .eyebrow { margin-top: 17pt; color: var(--bright); }
+  .hero p { max-width: 356pt; margin-top: 10pt; color: #e2eaed; font-size: 9.4pt; }
+  .hero figure { text-align: center; }
+  .hero img.shot { width: 83pt; }
+  .hero figcaption { margin-top: 4pt; color: #e2eaed; font-size: 7.2pt; }
+  .quotation { background: var(--cream); border-bottom: 1pt solid var(--line); padding: 7pt 20pt; text-align: center; font: italic 10pt Georgia, serif; }
+  .quotation cite { padding-left: 6pt; color: var(--gold); font: 700 6.6pt Noto, Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+  .mast { min-height: 67pt; display: flex; align-items: center; justify-content: space-between; gap: 16pt; padding: 15pt 30pt; }
+  .mast .eyebrow { color: var(--bright); margin-bottom: 3pt; }
+  .mast h2 { font-size: 25pt; }
+  .mast .brand img { width: 36pt; height: 36pt; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8pt; margin-top: 9pt; }
+  .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card { border: 0.65pt solid var(--line); border-radius: 6pt; padding: 8pt 9pt; background: #fffdf8; }
+  .card p { margin-top: 4pt; }
+  .section { margin-top: 15pt; }
+  .section h2 { font-size: 19pt; }
+  .rule-note { border-top: 0.65pt solid var(--line); margin-top: 10pt; padding-top: 6pt; font-size: 8pt; }
+  .screen-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13pt; margin: 12pt 0 4pt; text-align: center; }
+  .screen-grid figcaption { margin-top: 5pt; font-size: 8pt; font-weight: 700; }
+  .shot { display: block; margin: 0 auto; border: 1pt solid #283d44; border-radius: 8pt; }
+  .screen-grid .shot { height: 285pt; width: auto; }
+  .caption { margin: 4pt 0 10pt; font-size: 7.2pt; text-align: center; }
+  .feature-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6pt 17pt; margin: 8pt 0 0; }
+  .feature-list div { border-bottom: .65pt solid var(--line); padding: 0 0 4pt; }
+  .feature-list dt { font-weight: 700; }
+  .feature-list dd { margin: 2pt 0 0; color: var(--muted); }
+  .panel-dark { margin-top: 11pt; border-radius: 6pt; padding: 9pt 12pt; }
+  .panel-dark h3 { color: var(--bright); }
+  .panel-dark p { margin-top: 3pt; color: #e9eef0; }
+  .stat { min-height: 100pt; }
+  .bars { height: 25pt; display: flex; align-items: end; gap: 4pt; border-bottom: 0.7pt solid var(--line); margin: 4pt 0; }
+  .bars i { display: block; flex: 1; background: #b18130; border-radius: 2pt 2pt 0 0; }
+  .bar-labels { display: flex; justify-content: space-between; font-size: 6.6pt; }
+  .segments { display: flex; gap: 2pt; height: 12pt; margin-top: 10pt; }
+  .segments i { background: #34735a; border-radius: 2pt; }
+  .segments i:nth-child(2) { background: #ceab58; }
+  .segments i:nth-child(3) { background: #d9cdb2; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8pt; margin-top: 3pt; color: var(--muted); font-size: 7pt; }
+  .legend span::before { content: ''; display: inline-block; width: 5pt; height: 5pt; margin-right: 3pt; border-radius: 1pt; background: #34735a; }
+  .legend span:nth-child(2)::before { background: #ceab58; }
+  .legend span:nth-child(3)::before { background: #d9cdb2; }
+  .sample-note { margin-top: 5pt; font-size: 7.8pt; }
+  .price { display: block; margin: 2pt 0 4pt; color: var(--navy); font: 20pt/1 Georgia, serif; }
+  .price small { font: 8pt Noto, Arial, sans-serif; }
+  .plan-featured { background: var(--cream); border-color: #c9a561; }
+  .pricing table { width: 100%; border-collapse: collapse; margin-top: 4pt; font-size: 8.1pt; }
+  .pricing th, .pricing td { padding: 3pt 0; border-bottom: .6pt solid var(--line); }
+  .pricing th { font-weight: 400; text-align: left; }
+  .pricing td { text-align: right; font-weight: 700; white-space: nowrap; padding-left: 6pt; }
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7pt; margin: 8pt 0 0; padding: 0; list-style: none; counter-reset: step; }
+  .steps li { counter-increment: step; }
+  .steps h3::before { content: counter(step) '. '; color: var(--gold); }
+  .next-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4pt 17pt; margin-top: 5pt; font-weight: 700; }
+  footer { position: absolute; bottom: 0; width: 100%; min-height: 27pt; display: flex; align-items: center; justify-content: space-between; padding: 0 30pt; font-size: 7pt; }
+  footer span:nth-child(2) { color: var(--bright); }
+</style>
+</head>
+<body>
+<!-- Print this source at US Letter, with background graphics and no browser headers or footers. -->
+<article class="sheet" aria-labelledby="proposal-title">
+  <header class="hero">
+    <div>
+      <div class="brand"><img src="../../public/mark.png" alt="" /><div><strong>AGAPAY</strong><small>A proposal for parish council</small></div></div>
+      <span class="eyebrow">Orthodox church management software</span>
+      <h1 id="proposal-title">One platform for Orthodox parish life</h1>
+      <p>AGAPAY brings giving, people, ministries, sacraments, events, commerce, and accounting together around the Orthodox liturgical calendar.</p>
+    </div>
+    <figure><img class="shot" src="../../public/images/app/screenshots/preview/give.jpg" alt="My AGAPAY giving screen with pledge progress, quick giving, and a festal offering" /><figcaption>Giving in My AGAPAY<br />Sample parish data</figcaption></figure>
+  </header>
+  <blockquote class="quotation">“And above all these things put on agapē, which is the bond of perfectness.” <cite>Colossians 3:14</cite></blockquote>
+  <div class="content">
+    <h2>What your parish can do</h2>
+    <div class="grid">
+      <section class="card"><h3>Giving &amp; stewardship</h3><p>Accept tithes, recurring gifts, candles, and memorial offerings. Track pledges and share giving links, QR codes, or a branded form on your website.</p></section>
+      <section class="card"><h3>Parish Life</h3><p>Keep announcements, ministry groups, volunteer signups, prayer requests, and parish teaching together in My AGAPAY.</p></section>
+      <section class="card"><h3>Directory &amp; households</h3><p>Maintain a private directory with households, namedays, ministry participation, and member-controlled contact details.</p></section>
+      <section class="card"><h3>Sacraments &amp; services</h3><p>Offer available booking times, receive baptism and wedding requests for pastoral review, and gather names for commemoration.</p></section>
+      <section class="card"><h3>Bookstore &amp; commerce</h3><p>Run your bookstore and accept payments for meals and events. Ministry leaders can manage listings and share guest checkout QR codes.</p></section>
+      <section class="card"><h3>Accounting</h3><p>Connect gifts and sales to fund accounting, reconciliation, budgets, and reports. Bring in data from Aplos or QuickBooks using CSV imports.</p></section>
+    </div>
+    <section class="section" aria-labelledby="security-title">
+      <h2 id="security-title">How AGAPAY protects your parish</h2>
+      <div class="grid two">
+        <section class="card"><h3>Stripe handles payment details</h3><p>Stripe-hosted Checkout collects card and bank details. Funds settle through your parish’s connected Stripe account.</p></section>
+        <section class="card"><h3>Administrator sign-in requires MFA</h3><p>Privileged accounts require a second factor. Passkeys, authenticator codes, and recovery codes support secure account access.</p></section>
+        <section class="card"><h3>Access follows the parish and staff role</h3><p>Directory, giving, and financial data are parish-scoped. Staff permissions reflect their assigned responsibilities.</p></section>
+        <section class="card"><h3>Important actions are logged</h3><p>Audit history helps parish leaders trace sensitive administrative and financial changes. Sign-in is rate-limited.</p></section>
+      </div>
+      <p class="rule-note"><a href="https://agapay.app/give#security">See the payment, login, and data protections on agapay.app/give</a>.</p>
+    </section>
+  </div>
+  <footer><span><a href="https://agapay.app/">agapay.app</a> · <a href="mailto:support@agapay.app">support@agapay.app</a></span><span>Built by Orthodox Christians</span><span>1 / 4</span></footer>
+</article>
+
+<article class="sheet" aria-labelledby="parish-life-title">
+  <header class="mast"><div><span class="eyebrow">My AGAPAY</span><h2 id="parish-life-title">Parish Life</h2></div><div class="brand"><img src="../../public/mark.png" alt="" /></div></header>
+  <div class="content">
+    <h2>A private home for your parish community</h2>
+    <p class="lead">The community tools previously called Koinonia now appear as <strong>Parish Life</strong> in AGAPAY. Verified parish households use My AGAPAY to follow their church calendar, hear from ministries, find ways to help, and stay connected between services. Parish Life is included in Give + and Parish.</p>
+    <div class="screen-grid">
+      <figure><img class="shot" src="../../public/images/app/screenshots/preview/home.jpg" alt="My AGAPAY Home showing the liturgical day and quick links to community tools" /><figcaption>Home and the liturgical day</figcaption></figure>
+      <figure><img class="shot" src="../../public/images/app/screenshots/preview/community.jpg" alt="My AGAPAY showing This Week in the Church and the Parish Today inbox" /><figcaption>Parish calendar and inbox</figcaption></figure>
+      <figure><img class="shot" src="../../public/images/app/screenshots/preview/media.jpg" alt="My AGAPAY showing recent parish audio and video" /><figcaption>Parish audio and video</figcaption></figure>
+    </div>
+    <p class="caption">My AGAPAY screenshots with sample parish data.</p>
+    <dl class="feature-list">
+      <div><dt>Announcements and Community Inbox</dt><dd>Find parish news, milestones, and updates in the feed.</dd></div>
+      <div><dt>Ministries and volunteer signups</dt><dd>Coordinate groups, serving schedules, meal trains, and events.</dd></div>
+      <div><dt>Prayer requests and Parish Exchange</dt><dd>Share needs with your parish and send private requests to clergy.</dd></div>
+      <div><dt>Teaching, media, and Parish Library</dt><dd>Find talks, podcasts, videos, and resources selected by the parish.</dd></div>
+    </dl>
+    <aside class="panel-dark"><h3>Start with the Church calendar</h3><p>Julian and Revised Julian calendar settings shape feast days, fasting guidance, daily commemorations, and festal giving prompts.</p></aside>
+    <p class="rule-note"><strong>On a phone.</strong> Parishioners can install My AGAPAY from their browser and sign in with their existing account. <a href="https://agapay.app/give#install-app">View install instructions</a>.</p>
+  </div>
+  <footer><span><a href="https://agapay.app/">agapay.app</a> · <a href="mailto:support@agapay.app">support@agapay.app</a></span><span>Built by Orthodox Christians</span><span>2 / 4</span></footer>
+</article>
+
+<article class="sheet" aria-labelledby="reporting-title">
+  <header class="mast"><div><span class="eyebrow">Stewardship and reporting</span><h2 id="reporting-title">Understand giving. Prepare for meetings.</h2></div><div class="brand"><img src="../../public/mark.png" alt="" /></div></header>
+  <div class="content">
+    <h2>Stewardship Health</h2>
+    <p class="lead">Give + and Parish help leaders see how many households participate, how giving changes over time, and how much support comes from recurring gifts.</p>
+    <div class="grid two">
+      <section class="card stat"><h3>Giving distribution</h3><p>See how many givers fall within each annual giving range.</p><div class="bars" aria-hidden="true"><i style="height:80%"></i><i style="height:96%"></i><i style="height:55%"></i><i style="height:35%"></i><i style="height:18%"></i></div><div class="bar-labels"><span>&lt;$500</span><span>$500-2K</span><span>$2-5K</span><span>$5-10K</span><span>$10K+</span></div></section>
+      <section class="card stat"><h3>Donor retention</h3><p>Compare retained, new, and lapsed givers year over year.</p><div class="segments" aria-hidden="true"><i style="flex:62"></i><i style="flex:25"></i><i style="flex:13"></i></div><div class="legend"><span>Retained</span><span>New</span><span>Lapsed</span></div></section>
+      <section class="card stat"><h3>Giving concentration</h3><p>See the share of annual giving contributed by the largest donor households, shown as an aggregate.</p><div class="segments" aria-hidden="true"><i style="flex:31"></i><i style="flex:69"></i></div><div class="legend"><span>Top 10 households</span><span>Everyone else</span></div></section>
+      <section class="card stat"><h3>Recurring gift stability</h3><p>Compare recurring and one-time giving and follow the number of active recurring donors.</p><div class="segments" aria-hidden="true"><i style="flex:57"></i><i style="flex:43"></i></div><div class="legend"><span>Recurring</span><span>One-time</span></div></section>
+    </div>
+    <p class="sample-note">Charts illustrate the metrics with sample values.</p>
+    <section class="section" aria-labelledby="reports-title">
+      <h2 id="reports-title">Reports for treasurers and councils</h2>
+      <p class="lead">Prepare statements and meeting materials from the records already in AGAPAY. Availability follows your parish’s plan and enabled modules.</p>
+      <div class="grid two">
+        <section class="card"><h3>Monthly Stewardship Report</h3><p>Review pledge progress, giving trends, and fund activity in a print-ready council summary.</p></section>
+        <section class="card"><h3>Monthly Financial Report</h3><p>Review income and expenses using recorded transactions. The Accounting Suite supports reconciliation and fund reporting.</p></section>
+        <section class="card"><h3>Annual giving statements</h3><p>Generate statements in batches for donors with eligible contributions.</p></section>
+        <section class="card"><h3>Annual meeting packet builder</h3><p>Assemble the agenda, ministry reports, and financial summary. Edit, preview, and export the packet as a PDF with Parish.</p></section>
+      </div>
+    </section>
+    <aside class="panel-dark"><h3>See how people give</h3><p>Record eligible checks, cash, and other outside donations in the Parish Dashboard to compare them with AGAPAY giving. Give includes monthly fund reconciliation and CSV exports.</p></aside>
+    <p class="rule-note"><a href="https://agapay.app/give#reporting">Explore stewardship and automated reporting</a>.</p>
+  </div>
+  <footer><span><a href="https://agapay.app/">agapay.app</a> · <a href="mailto:support@agapay.app">support@agapay.app</a></span><span>Built by Orthodox Christians</span><span>3 / 4</span></footer>
+</article>
+
+<article class="sheet" aria-labelledby="pricing-title">
+  <header class="mast"><div><span class="eyebrow">For the council’s decision</span><h2 id="pricing-title">Plans, pricing, and next steps</h2></div><div class="brand"><img src="../../public/mark.png" alt="" /></div></header>
+  <div class="content pricing">
+    <h2>Choose a starting plan</h2>
+    <p class="lead">The AGAPAY donation fee is $0 on every plan. Standard Stripe processing fees apply, and donors may choose to cover them. There is no setup fee or long-term contract.</p>
+    <div class="grid">
+      <section class="card"><h3>Give</h3><span class="price">$9 <small>/ month</small></span><p>Online giving, recurring tithes, unlimited designated funds, basic pledge tracking, giving links, receipts, and monthly CSVs.</p></section>
+      <section class="card plan-featured"><h3>Give +</h3><span class="price">$79 <small>/ month</small></span><p>Everything in Give, plus campaigns and branding, Stewardship Health, annual statements, the Directory, Bookstore, Library, and Parish Life.</p></section>
+      <section class="card"><h3>Parish</h3><span class="price">$149 <small>/ month and up</small></span><p>Give +, Sacraments &amp; Services, Full Commerce, Accounting, guided onboarding, and priority support.</p></section>
+    </div>
+    <div class="grid two">
+      <section class="card"><h3>Optional Give + add-ons</h3><table aria-label="Give plus add-on prices"><tbody>
+        <tr><th scope="row">Sacraments &amp; Services</th><td>$9/mo</td></tr>
+        <tr><th scope="row">Full Commerce</th><td>$29/mo</td></tr>
+        <tr><th scope="row">Accounting Suite</th><td>$129/mo</td></tr>
+      </tbody></table><p>Bookstore is included in Give +. Full Commerce adds Events &amp; Meals. The Accounting Suite includes Full Commerce.</p></section>
+      <section class="card"><h3>Parish pricing by active households</h3><table aria-label="Parish plan household pricing"><tbody>
+        <tr><th scope="row">Under 50</th><td>$149/mo</td></tr>
+        <tr><th scope="row">50-149</th><td>$179/mo</td></tr>
+        <tr><th scope="row">150-299</th><td>$199/mo</td></tr>
+        <tr><th scope="row">300-599</th><td>$209/mo</td></tr>
+        <tr><th scope="row">600+</th><td>Custom</td></tr>
+      </tbody></table></section>
+    </div>
+    <p class="rule-note">Eligible nonprofits can apply to Stripe for discounted processing. Stripe determines approval, rates, and continued eligibility. <a href="https://agapay.app/give#pricing">Review current pricing and processing details</a>.</p>
+    <p class="lead"><strong>Orthodox monasteries and sketes</strong> have a monastic plan with no monthly subscription fee.</p>
+    <section class="section" aria-labelledby="next-title">
+      <h2 id="next-title">From council approval to parish launch</h2>
+      <p class="lead">Choose a plan and approve the completed configuration before your subscription and parish launch begin.</p>
+      <ol class="steps">
+        <li class="card"><h3>Approve setup</h3><p>The council chooses a plan and identifies the parish’s setup lead.</p></li>
+        <li class="card"><h3>Configure</h3><p>Staff set up the parish profile, Stripe account, households, and selected features.</p></li>
+        <li class="card"><h3>Launch</h3><p>Share giving links and invite households into My AGAPAY and Parish Life.</p></li>
+        <li class="card"><h3>Expand</h3><p>Add operational modules or move to Parish as your needs grow.</p></li>
+      </ol>
+    </section>
+    <aside class="panel-dark"><h3>Bring your parish’s questions to a guided demo</h3><p>Include the priest, treasurer, council, and staff who will use the platform.</p><div class="next-actions"><a href="https://agapay.app/give/request-demo">Request a guided demo</a><a href="https://agapay.app/register">Get started</a><a href="mailto:support@agapay.app">support@agapay.app</a></div></aside>
+  </div>
+  <footer><span><a href="https://agapay.app/">agapay.app</a> · <a href="mailto:support@agapay.app">support@agapay.app</a></span><span>Built by Orthodox Christians</span><span>4 / 4</span></footer>
+</article>
+</body>
+</html>
