@@ -109,15 +109,6 @@ import type {} from '../native-contracts.js';
     };
   }
 
-  function sessionHeaders() {
-    const token = localStorage.getItem('agapayDonorToken') || '';
-    const email = localStorage.getItem('agapayDonorEmail') || '';
-    return {
-      Authorization: `Bearer ${token}`,
-      'X-AGAPAY-Donor-Email': email,
-    };
-  }
-
   async function api(
     path: string,
     {
@@ -133,7 +124,7 @@ import type {} from '../native-contracts.js';
       headers: {
         Accept: 'application/json',
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-        ...(authenticated ? sessionHeaders() : {}),
+        ...(authenticated ? window.AGAPAYDonorSession.authHeaders() : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });

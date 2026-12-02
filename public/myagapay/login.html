@@ -24,9 +24,9 @@
     }
   </script>
   <script src="/pwa-register.js?v=b41a4196ec973449" defer></script>
-  <script src="/donor/session.js?v=c516cd6a6611e3be"></script>
+  <script src="/donor/session.js?v=e479b54f91c85d66"></script>
   <script src="/myagapay-shell.js?v=4bfd665fbbcbe582" defer></script>
-  <script src="/scripts/consumer-passkeys.js?v=562aab87fa49b2f2" defer></script>
+  <script src="/scripts/consumer-passkeys.js?v=051787932f207dce" defer></script>
   <script src="/donor/controllers/calendar.js?v=d4a02be96ed24b8b" defer></script>
   <script src="/donor/controllers/history.js?v=1f91b031172a608a" defer></script>
   <script src="/donor/controllers/sacraments.js?v=0fcb331d33fa2cd0" defer></script>
@@ -155,6 +155,7 @@
       const resetRequestForm = document.getElementById("donorResetRequestForm");
       const resetConfirmForm = document.getElementById("donorResetConfirmForm");
       const passkeyOffer = document.getElementById("donorPasskeyOffer");
+      const donorSession = window.AGAPAYDonorSession;
       let conditionalPasskeyController = null;
       let conditionalPasskeyPromise = null;
       let passkeyDismissed = false;
@@ -199,13 +200,14 @@
       }
 
       function completeSignIn(data, fallbackEmail = "") {
-        window.AGAPAYDonorSession.saveSession(data, fallbackEmail);
+        donorSession.saveSession(data, fallbackEmail);
       }
 
       function openDestination() {
         const destination = safeNextPath();
         setStatus(destination.startsWith("/myagapay/learn") ? "Opening AGAPAY Learn…" : "Opening My AGAPAY…", "success");
-        window.location.href = destination;
+        if (donorSession.installedApp) window.location.replace(destination);
+        else window.location.href = destination;
       }
 
       async function offerPasskeyOrContinue() {
@@ -247,10 +249,6 @@
         conditionalPasskeyController = null;
         conditionalPasskeyPromise = null;
         if (pending) await pending.catch(() => {});
-      }
-
-      function isInstalledApp() {
-        return window.matchMedia?.("(display-mode: standalone)")?.matches || window.navigator.standalone === true;
       }
 
       async function sendEmailCode(button, email) {
@@ -347,7 +345,7 @@
           setStatus("Signed in.", "success");
           await offerPasskeyOrContinue();
         } catch (error) {
-          window.AGAPAYDonorSession.clearSession();
+          donorSession.clearSession();
           setStatus(error.message === "Unauthorized"
             ? "We could not sign you in with that email and password. Check your password or use Forgot password."
             : error.message, "error");
@@ -418,17 +416,17 @@
       window.__agapayDonorLoginControlsReady = true;
 
       document.addEventListener("DOMContentLoaded", async () => {
-        if (!window.AgapayPasskeys?.isSupported() || token || params.get("reset") === "1") return;
-        // The installed app always asks the operating system to unlock My
-        // AGAPAY. Email/password remains visible as the recovery path if no
-        // passkey is available or the device prompt is dismissed.
-        if (isInstalledApp()) {
-          window.MyAgapayShell?.clearSession();
+        if (token || params.get("reset") === "1") return;
+        if (donorSession.installedApp) {
+          const { email, token } = donorSession.session();
+          if (email && token) return openDestination();
+          if (!window.AgapayPasskeys?.isSupported()) return;
           conditionalPasskeyController = new AbortController();
           conditionalPasskeyPromise = signInWithPasskey({ signal: conditionalPasskeyController.signal });
           await conditionalPasskeyPromise;
           return;
         }
+        if (!window.AgapayPasskeys?.isSupported()) return;
         if (!window.PublicKeyCredential.isConditionalMediationAvailable) return;
         try {
           if (!(await window.PublicKeyCredential.isConditionalMediationAvailable()) || passkeyDismissed) return;

@@ -74,14 +74,6 @@
       },
     };
   }
-  function sessionHeaders() {
-    const token = localStorage.getItem('agapayDonorToken') || '';
-    const email = localStorage.getItem('agapayDonorEmail') || '';
-    return {
-      Authorization: `Bearer ${token}`,
-      'X-AGAPAY-Donor-Email': email,
-    };
-  }
   async function api(path, { method = 'POST', body, authenticated = false, signal } = {}) {
     const response = await fetch(path, {
       method,
@@ -89,7 +81,7 @@
       headers: {
         Accept: 'application/json',
         ...(body === void 0 ? {} : { 'Content-Type': 'application/json' }),
-        ...(authenticated ? sessionHeaders() : {}),
+        ...(authenticated ? window.AGAPAYDonorSession.authHeaders() : {}),
       },
       body: body === void 0 ? void 0 : JSON.stringify(body),
     });

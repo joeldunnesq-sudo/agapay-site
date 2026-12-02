@@ -1,13 +1,12 @@
 // Legacy offline fallback assumes a warm cache; assertions do not validate cache presence.
 import type {} from './native-contracts.js';
 declare const self: ServiceWorkerGlobalScope;
-const AGAPAY_CACHE = 'agapay-static-v39';
+const AGAPAY_CACHE = 'agapay-static-v40';
 
 const STATIC_ASSETS = [
   '/vendor/dompurify.es.mjs?v=3.4.17',
   '/learn/legacy-planner.js',
   '/myagapay/login',
-  '/donor/login.html',
   '/donor/style.css',
   '/donor/app.js',
   '/donor/session.js',
@@ -189,7 +188,7 @@ self.addEventListener('fetch', (event) => {
                   ? caches.match('/myagapay/teaching.html')
                   : url.pathname.startsWith('/listen')
                     ? caches.match('/listen/index.html')
-                    : caches.match('/donor/login.html'))
+                    : caches.match('/myagapay/login'))
             )
         ) as Promise<Response>
     );

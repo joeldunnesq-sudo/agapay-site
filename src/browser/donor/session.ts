@@ -10,16 +10,30 @@
     navigationTransition: 'agapay.navigationTransition.v1',
   });
 
+  // The native wrappers identify their launch page by URL. Keep that context
+  // through ordinary links, including links from My AGAPAY to Learn.
+  const appContextKey = 'agapay.myagapay.appContext';
+  const pathname = window.location?.pathname || '';
+  const appLaunch =
+    /^\/myagapay\/login(?:\.html|\/)?$/.test(pathname) &&
+    ['pwa', 'ios-app', 'play-app'].includes(new URLSearchParams(window.location.search).get('source') || '');
+  const standalone =
+    /^\/myagapay(?:\/|$)/.test(pathname) &&
+    (window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator?.standalone === true);
+  const installedApp = Boolean(appLaunch || standalone || window.sessionStorage?.getItem(appContextKey));
+  const credentials = installedApp ? window.sessionStorage : localStorage;
+  if (installedApp && !credentials.getItem(appContextKey)) credentials.setItem(appContextKey, '1');
+
   function session() {
     return {
-      email: localStorage.getItem(storageKeys.email) || '',
-      token: localStorage.getItem(storageKeys.token) || '',
+      email: credentials.getItem(storageKeys.email) || '',
+      token: credentials.getItem(storageKeys.token) || '',
     };
   }
 
   function profile() {
     try {
-      return JSON.parse(localStorage.getItem(storageKeys.profile) || '{}') as AppHeaderDonorProfile;
+      return JSON.parse(credentials.getItem(storageKeys.profile) || '{}') as AppHeaderDonorProfile;
     } catch {
       return {};
     }
@@ -27,15 +41,24 @@
 
   function setProfile(donor: AppHeaderDonorProfile | null | undefined) {
     if (!donor) return;
-    localStorage.setItem(storageKeys.profile, JSON.stringify(donor));
-    if (donor.email) localStorage.setItem(storageKeys.email, donor.email);
+    credentials.setItem(storageKeys.profile, JSON.stringify(donor));
+    if (donor.email) credentials.setItem(storageKeys.email, donor.email);
   }
 
   function clearSession() {
     const email = String(session().email || profile()?.email || '')
       .trim()
       .toLowerCase();
-    Object.values(storageKeys).forEach((key) => localStorage.removeItem(key));
+    const {
+      token,
+      profile: profileKey,
+      email: emailKey,
+      learnPlan,
+      parishCapabilities,
+      navigationTransition,
+    } = storageKeys;
+    [token, profileKey, emailKey].forEach((key) => credentials.removeItem(key));
+    [learnPlan, parishCapabilities, navigationTransition].forEach((key) => localStorage.removeItem(key));
     // Clear this account's personalized response caches, not unrelated app
     // settings or downloaded audio. Do not remove keys while enumerating them.
     const cachedKeys: string[] = [];
@@ -55,8 +78,8 @@
     const email = payload?.donor?.email || fallbackEmail;
     const previousEmail = session().email;
     if (email && previousEmail && email.trim().toLowerCase() !== previousEmail.trim().toLowerCase()) clearSession();
-    if (payload?.token) localStorage.setItem(storageKeys.token, payload.token);
-    if (email) localStorage.setItem(storageKeys.email, email);
+    if (payload?.token) credentials.setItem(storageKeys.token, payload.token);
+    if (email) credentials.setItem(storageKeys.email, email);
     if (payload?.donor) setProfile({ ...payload.donor, ...(email ? { email } : {}) });
   }
 
@@ -71,6 +94,7 @@
   // Loading or resuming a page never changes a session. Sign-in, sign-out,
   // and server rejection are the only callers that should mutate it.
   window.AGAPAYDonorSession = Object.freeze({
+    installedApp,
     storageKeys,
     session,
     profile,

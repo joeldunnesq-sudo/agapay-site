@@ -472,10 +472,7 @@ function redirectExpiredLearnSession() {
     window.MyAgapayShell.redirectToLogin('session-expired');
     return;
   }
-  localStorage.removeItem('agapayDonorToken');
-  localStorage.removeItem('agapayDonorProfile');
-  localStorage.removeItem('agapayDonorEmail');
-  localStorage.removeItem('agapay.learn.plan');
+  window.AGAPAYDonorSession.clearSession();
 
   // Odyssey/TEFA sessions must never bounce to the general My AGAPAY login —
   // keep expired-session recovery inside the Odyssey namespace.

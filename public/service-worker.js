@@ -1,10 +1,9 @@
 // Generated from src/browser/service-worker.ts by npm run build:browser. Do not edit.
-const AGAPAY_CACHE = 'agapay-static-v39';
+const AGAPAY_CACHE = 'agapay-static-v40';
 const STATIC_ASSETS = [
   '/vendor/dompurify.es.mjs?v=3.4.17',
   '/learn/legacy-planner.js',
   '/myagapay/login',
-  '/donor/login.html',
   '/donor/style.css',
   '/donor/app.js',
   '/donor/session.js',
@@ -168,7 +167,7 @@ self.addEventListener('fetch', (event) => {
                   ? caches.match('/myagapay/teaching.html')
                   : url.pathname.startsWith('/listen')
                     ? caches.match('/listen/index.html')
-                    : caches.match('/donor/login.html'))
+                    : caches.match('/myagapay/login'))
             )
         )
     );

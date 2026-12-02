@@ -92,7 +92,9 @@ assert.equal(api.session().token, 'verified-token', 'a successful account-settin
 
 for (const file of htmlFilesUnder('public')) {
   const html = readFileSync(path.join(repoRoot, file), 'utf8');
-  const consumer = html.search(/<script\b[^>]*src="\/(?:myagapay-shell|donor\/app|scripts\/consumer-passkeys)\.js/);
+  const consumer = html.search(
+    /<script\b[^>]*src="\/(?:myagapay-shell|donor\/app|scripts\/consumer-passkeys|learn\/dashboard-shell)\.js/
+  );
   if (consumer < 0) continue;
   const session = html.search(/<script src="\/donor\/session\.js\?v=[a-f0-9]{16}"><\/script>/);
   assert.ok(session >= 0 && session < consumer, `${file} must load the session owner synchronously before consumers`);

@@ -997,21 +997,13 @@ function setPrintCount(value) {
   localStorage.setItem('agapay.learn.printCount', String(Math.max(0, value)));
 }
 function learnAccountEmail() {
-  try {
-    const donor = JSON.parse(localStorage.getItem('agapayDonorProfile') || '{}');
-    return localStorage.getItem('agapayDonorEmail') || donor.email || '';
-  } catch {
-    return localStorage.getItem('agapayDonorEmail') || '';
-  }
+  const { session, profile } = window.AGAPAYDonorSession;
+  return session().email || profile()?.email || '';
 }
 function learnRequestHeaders(extra = {}) {
   if (window.MyAgapayShell?.authHeaders) return window.MyAgapayShell.authHeaders(extra);
-  const headers = { Accept: 'application/json', ...extra };
-  const token = localStorage.getItem('agapayDonorToken') || '';
   const email = learnAccountEmail();
-  if (token) headers.Authorization = `Bearer ${token}`;
-  if (email) headers['X-AGAPAY-Donor-Email'] = email;
-  return headers;
+  return window.AGAPAYDonorSession.authHeaders(email ? { ...extra, 'X-AGAPAY-Donor-Email': email } : extra);
 }
 async function openLearnCheckout() {
   if (learnCheckoutOpening) return;
@@ -4006,11 +3998,8 @@ function collapsibleSetupPanel(panelId, title, content, options = {}) {
     </section>`;
 }
 function simpleSetupDraftKey() {
-  let identity = localStorage.getItem('agapayDonorEmail') || 'household';
-  try {
-    const profile = JSON.parse(localStorage.getItem('agapayDonorProfile') || '{}');
-    identity = profile.email || identity;
-  } catch {}
+  const { session, profile } = window.AGAPAYDonorSession;
+  const identity = profile()?.email || session().email || 'household';
   return `agapay.learn.simpleSetup.v1:${String(identity)
     .toLowerCase()
     .replace(/[^a-z0-9@._-]/g, '')}`;
@@ -5216,10 +5205,7 @@ function redirectExpiredLearnSession() {
     window.MyAgapayShell.redirectToLogin('session-expired');
     return;
   }
-  localStorage.removeItem('agapayDonorToken');
-  localStorage.removeItem('agapayDonorProfile');
-  localStorage.removeItem('agapayDonorEmail');
-  localStorage.removeItem('agapay.learn.plan');
+  window.AGAPAYDonorSession.clearSession();
   const loginPath = isOdysseyLearnContext() ? '/learn/odyssey/dashboard/login' : '/myagapay/login';
   const loginUrl = new URL(loginPath, window.location.origin);
   loginUrl.searchParams.set('next', `${window.location.pathname}${window.location.search || ''}`);
@@ -8877,10 +8863,7 @@ document.addEventListener('click', async (event) => {
     });
   }
   if (event.target.closest('[data-learn-logout]')) {
-    localStorage.removeItem('agapayDonorToken');
-    localStorage.removeItem('agapayDonorProfile');
-    localStorage.removeItem('agapayDonorEmail');
-    localStorage.removeItem('agapay.learn.plan');
+    window.AGAPAYDonorSession.clearSession();
     window.location.href = isOdysseyLearnContext() ? '/learn/odyssey/dashboard/login' : '/myagapay/login';
     return;
   }

@@ -118,9 +118,9 @@ try {
   await page.addInitScript(
     ({ donor }) => {
       if (!sessionStorage.getItem('fixture-initialized')) {
-        localStorage.setItem('agapayDonorEmail', donor.email);
-        localStorage.setItem('agapayDonorToken', 'test-session');
-        localStorage.setItem('agapayDonorProfile', JSON.stringify(donor));
+        sessionStorage.setItem('agapayDonorEmail', donor.email);
+        sessionStorage.setItem('agapayDonorToken', 'test-session');
+        sessionStorage.setItem('agapayDonorProfile', JSON.stringify(donor));
         sessionStorage.setItem('fixture-initialized', '1');
       }
       Object.defineProperty(navigator, 'standalone', { value: true });
@@ -374,7 +374,7 @@ try {
   expireSession = true;
   await page.reload();
   await page.waitForURL('**/myagapay/login?**');
-  assert.equal(await page.evaluate(() => localStorage.getItem('agapayDonorToken')), null);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('agapayDonorToken')), null);
   assert.equal(new URL(page.url()).searchParams.get('reason'), 'session-expired');
   errors.assertClean();
   console.log(

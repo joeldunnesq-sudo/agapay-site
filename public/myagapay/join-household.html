@@ -29,6 +29,7 @@
     button:disabled { opacity:.55; cursor:wait; }
     .fine { font-size:12px; }
   </style>
+  <script src="/donor/session.js?v=e479b54f91c85d66"></script>
 </head>
 <body>
   <main>
@@ -50,8 +51,10 @@
   <script>
     const params = new URLSearchParams(location.search);
     const shareToken = params.get("token") || "";
-    const authToken = localStorage.getItem("agapayDonorToken") || localStorage.getItem("agapayUserToken") || localStorage.getItem("agapayPlatformToken") || "";
-    const email = localStorage.getItem("agapayDonorEmail") || localStorage.getItem("agapayUserEmail") || localStorage.getItem("agapayPlatformEmail") || "";
+    const donorStore = window.AGAPAYDonorSession;
+    const donorSession = donorStore.session();
+    const authToken = donorSession.token || (!donorStore.installedApp && (localStorage.getItem("agapayUserToken") || localStorage.getItem("agapayPlatformToken"))) || "";
+    const email = donorSession.email || (!donorStore.installedApp && (localStorage.getItem("agapayUserEmail") || localStorage.getItem("agapayPlatformEmail"))) || "";
     const status = document.getElementById("status");
     const actions = document.getElementById("actions");
     const authActions = document.getElementById("authActions");

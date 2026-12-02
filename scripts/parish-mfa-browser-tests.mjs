@@ -170,9 +170,13 @@ try {
       const opened = page.waitForRequest(destination);
       await page.getByRole('button', { name: 'Verify and sign in' }).click();
       await opened;
-      assert.equal(
-        await page.evaluate(() => localStorage.getItem('agapayDonorToken')),
-        'synthetic-consumer-email-session'
+      const token = 'synthetic-consumer-email-session';
+      assert.deepEqual(
+        await page.evaluate(() => [
+          sessionStorage.getItem('agapayDonorToken'),
+          localStorage.getItem('agapayDonorToken'),
+        ]),
+        installed ? [token, null] : [null, token]
       );
       myAgapay.assertClean();
       console.log(`PASS - My AGAPAY passkey prompt and passwordless email sign-in at ${width}px`);
