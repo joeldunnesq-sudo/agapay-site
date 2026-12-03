@@ -1173,19 +1173,31 @@
   border-top: 1px solid #f4e2bd26;
 }
 
-.podcast-up-next > header,
-.podcast-up-next > header > div {
-  display: flex;
+.podcast-up-next > header {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 5px;
+  min-height: 38px;
+  padding-bottom: 1px;
 }
 
-.podcast-up-next > header { justify-content: space-between; min-height: 38px; padding-bottom: 1px; }
 .podcast-up-next h3 {
   margin: 0;
   color: #fff6e5;
   font: 700 14px/1.2 'DM Sans', system-ui, sans-serif;
 }
+
+.podcast-up-next-actions {
+  display: grid;
+  grid-template-columns: 36px auto 36px;
+  grid-template-areas: 'previous edit next';
+  align-items: center;
+  gap: 5px;
+}
+.podcast-up-next-actions [data-up-next-scroll="-1"] { grid-area: previous; }
+.podcast-up-next-actions [data-podcast-queue-action] { grid-area: edit; }
+.podcast-up-next-actions [data-up-next-scroll="1"] { grid-area: next; }
 
 .podcast-up-next > header button {
   min-width: 36px;
@@ -1202,6 +1214,30 @@
 .podcast-up-next > header button[data-up-next-scroll] { font-size: 21px; }
 .podcast-up-next > header button:disabled { color: #9baaaf; cursor: default; }
 .podcast-up-next > header button:hover:not(:disabled) { background: #ffffff15; }
+
+.podcast-up-next-trash {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: 0;
+  width: max-content;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 104px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px dashed #ffb9b2;
+  border-radius: 10px;
+  background: #3c222d;
+  color: #ffded9;
+  font: 700 12px/1 'DM Sans', system-ui, sans-serif;
+  pointer-events: none;
+}
+.podcast-up-next-trash svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.podcast-up-next-trash.is-over { z-index: 128; border-style: solid; background: #8e3443; color: #fff; }
+.podcast-up-next:has(.podcast-up-next-trash:not([hidden])) > header button { visibility: hidden; }
 
 .podcast-up-next-track {
   display: grid;
@@ -1244,6 +1280,8 @@
   overflow: hidden;
   padding: 8px;
   background: #1b384d;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .podcast-up-next-tile::after {
@@ -1255,6 +1293,26 @@
 }
 
 .podcast-up-next-tile:hover { border-color: #ecd08a; }
+.podcast-up-next-track.is-dragging { scroll-snap-type: none; cursor: grabbing; }
+.podcast-up-next-track.is-dragging > button { cursor: grabbing; }
+.podcast-up-next-tile.is-drag-source { opacity: 0.4; }
+.podcast-up-next-tile.is-drop-before::after { box-shadow: inset 4px 0 #f5d691; }
+.podcast-up-next-tile.is-drop-after::after { box-shadow: inset -4px 0 #f5d691; }
+.podcast-up-next-tile.podcast-up-next-drag-preview {
+  position: fixed;
+  z-index: 127;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  border: 2px solid #f5d691;
+  border-radius: 24%;
+  corner-shape: squircle;
+  background: #1b384d;
+  color: #fff6e5;
+  text-align: start;
+  box-shadow: 0 10px 24px #0008;
+  pointer-events: none;
+}
 .podcast-up-next-tile .koinonia-podcast-cover {
   position: absolute;
   inset: 0;

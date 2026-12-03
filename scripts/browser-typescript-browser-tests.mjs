@@ -761,6 +761,78 @@ try {
     const queuedTile = await upNext.getByRole('button', { name: 'Play Second episode' }).boundingBox();
     assert.ok(Math.abs(queuedTile.width - queuedTile.height) <= 1, 'queued episodes should use square tiles too');
 
+    await upNext.getByRole('button', { name: 'Add episodes to Up Next' }).click();
+    for (const title of ['Third episode', 'Fourth episode']) {
+      await picker.getByRole('button', { name: `Add ${title} to Up Next` }).click();
+    }
+    await picker.getByRole('button', { name: 'Close episode picker' }).click();
+    const queueTitles = () => upNext.locator('.podcast-up-next-tile strong').allTextContents();
+    const queuePoint = async (title, fraction = 0.5) => {
+      const box = await upNext.getByRole('button', { name: `Play ${title}`, exact: true }).boundingBox();
+      return { x: Math.round(box.x + box.width * fraction), y: Math.round(box.y + box.height / 2) };
+    };
+    const trash = teachingPage.locator('#podcastUpNextTrash');
+    const preview = teachingPage.locator('.podcast-up-next-drag-preview');
+    const mouseTo = ({ x, y }) => teachingPage.mouse.move(x, y, { steps: 5 });
+
+    await teachingPage.setViewportSize({ width: 1280, height: 900 });
+    await mouseTo(await queuePoint('Second episode'));
+    await teachingPage.mouse.down();
+    await trash.waitFor({ state: 'visible' });
+    await preview.waitFor({ state: 'visible' });
+    assert.equal(
+      await preview.evaluate((tile) => {
+        tile.style.pointerEvents = 'auto';
+        const { x, y, width, height } = tile.getBoundingClientRect();
+        const abovePlayer = tile.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+        tile.style.removeProperty('pointer-events');
+        return abovePlayer;
+      }),
+      true
+    );
+    await mouseTo(await queuePoint('Third episode', 0.75));
+    await teachingPage.mouse.up();
+    await trash.waitFor({ state: 'hidden' });
+    assert.deepEqual(await queueTitles(), ['Third episode', 'Second episode', 'Fourth episode']);
+
+    await mouseTo(await queuePoint('Third episode'));
+    await teachingPage.mouse.down();
+    await trash.waitFor({ state: 'visible' });
+    await teachingPage.keyboard.press('Escape');
+    await teachingPage.mouse.up();
+    assert.equal(await teachingPage.locator('#koinoniaPodcastPlayer.is-expanded').count(), 1);
+    assert.deepEqual(await queueTitles(), ['Third episode', 'Second episode', 'Fourth episode']);
+
+    await teachingPage.setViewportSize({ width: 393, height: 873 });
+    const queueTouch = await teachingContext.newCDPSession(teachingPage);
+    const touchQueue = (type, point) =>
+      queueTouch.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
+    await touchQueue('touchStart', await queuePoint('Second episode'));
+    await trash.waitFor({ state: 'visible' });
+    await touchQueue('touchMove', await queuePoint('Third episode', 0.25));
+    await touchQueue('touchEnd');
+    assert.deepEqual(await queueTitles(), ['Second episode', 'Third episode', 'Fourth episode']);
+
+    await touchQueue('touchStart', await queuePoint('Fourth episode'));
+    await trash.waitFor({ state: 'visible' });
+    const trashBox = await trash.boundingBox();
+    await touchQueue('touchMove', {
+      x: Math.round(trashBox.x + trashBox.width / 2),
+      y: Math.round(trashBox.y + trashBox.height / 2),
+    });
+    await teachingPage.locator('#podcastUpNextTrash.is-over').waitFor();
+    await touchQueue('touchEnd');
+    await queueTouch.detach();
+    await preview.waitFor({ state: 'hidden' });
+    assert.deepEqual(await queueTitles(), ['Second episode', 'Third episode']);
+    assert.deepEqual(
+      await teachingPage.evaluate(() =>
+        JSON.parse(localStorage.getItem('agapay:podcast-queue:v1:listener@example.test')).map(({ title }) => title)
+      ),
+      ['Second episode', 'Third episode']
+    );
+    assert.equal(await teachingPage.locator('#koinoniaPodcastPlayerTitle').textContent(), '<Episode>');
+
     await teachingPage.evaluate(() => {
       const key = 'agapay:podcast-queue:v1:listener@example.test';
       const [episode] = JSON.parse(localStorage.getItem(key));
@@ -806,6 +878,16 @@ try {
     await swipe.detach();
     await teachingPage.waitForFunction(() => document.getElementById('podcastUpNextTrack').scrollLeft > 0);
     assert.equal(await teachingPage.locator('#koinoniaPodcastPlayerTitle').textContent(), '<Episode>');
+
+    await upNext.evaluate((track) => track.scrollTo({ left: 0, behavior: 'instant' }));
+    await teachingPage.waitForFunction(() => document.getElementById('podcastUpNextTrack').scrollLeft <= 1);
+    await mouseTo(await queuePoint('Saved episode 1'));
+    await teachingPage.mouse.down();
+    await trash.waitFor({ state: 'visible' });
+    await mouseTo({ x: trackBox.x + trackBox.width - 5, y: trackBox.y + trackBox.height / 2 });
+    await teachingPage.waitForFunction(() => document.getElementById('podcastUpNextTrack').scrollLeft > 160);
+    await teachingPage.mouse.up();
+    assert.notEqual((await queueTitles())[0], 'Saved episode 1');
 
     await teachingPage.getByRole('button', { name: 'Edit queue' }).click();
     assert.equal(await teachingPage.locator('#koinoniaPodcastQueueList .podcast-queue-row').count(), 12);
@@ -972,7 +1054,7 @@ try {
     );
     assert.deepEqual(teachingErrors, []);
     console.log(
-      'PASS - mobile Teaching read state, RSS resume, live radio, Up Next tiles and touch hold, saved queue order, and offline playback'
+      'PASS - Teaching read state, RSS resume, live radio, Up Next mouse and touch drag, saved queue order, and offline playback'
     );
   } finally {
     await teachingContext.close();

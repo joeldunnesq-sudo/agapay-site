@@ -2107,6 +2107,10 @@ export default [
     rules: { '@typescript-eslint/no-unused-vars': ['error', { varsIgnorePattern: '^()$' }] },
   },
   {
+    files: ['src/browser/myagapay/podcast-up-next-drag.ts'],
+    rules: { '@typescript-eslint/no-unused-vars': ['error', { varsIgnorePattern: '^bindPodcastUpNextDrag$' }] },
+  },
+  {
     files: ['src/browser/myagapay/teaching-presentation.ts'],
     rules: {
       '@typescript-eslint/no-unused-vars': [
