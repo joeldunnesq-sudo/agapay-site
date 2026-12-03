@@ -862,6 +862,16 @@ try {
     await upNext.evaluate((track) => track.scrollTo({ left: 0, behavior: 'instant' }));
     await teachingPage.waitForFunction(() => document.getElementById('podcastUpNextTrack').scrollLeft <= 1);
 
+    await mouseTo(await queuePoint('Saved episode 1'));
+    await teachingPage.mouse.down();
+    await trash.waitFor({ state: 'visible' });
+    await mouseTo({ x: trackBox.x + trackBox.width - 5, y: trackBox.y + trackBox.height / 2 });
+    await teachingPage.waitForFunction(() => document.getElementById('podcastUpNextTrack').scrollLeft > 160);
+    await teachingPage.mouse.up();
+    assert.notEqual((await queueTitles())[0], 'Saved episode 1');
+    await upNext.evaluate((track) => track.scrollTo({ left: 0, behavior: 'instant' }));
+    await teachingPage.waitForFunction(() => document.getElementById('podcastUpNextTrack').scrollLeft <= 1);
+
     const swipeFrom = {
       x: Math.round(trackBox.x + trackBox.width - 30),
       y: Math.round(trackBox.y + trackBox.height / 2),
@@ -878,16 +888,6 @@ try {
     await swipe.detach();
     await teachingPage.waitForFunction(() => document.getElementById('podcastUpNextTrack').scrollLeft > 0);
     assert.equal(await teachingPage.locator('#koinoniaPodcastPlayerTitle').textContent(), '<Episode>');
-
-    await upNext.evaluate((track) => track.scrollTo({ left: 0, behavior: 'instant' }));
-    await teachingPage.waitForFunction(() => document.getElementById('podcastUpNextTrack').scrollLeft <= 1);
-    await mouseTo(await queuePoint('Saved episode 1'));
-    await teachingPage.mouse.down();
-    await trash.waitFor({ state: 'visible' });
-    await mouseTo({ x: trackBox.x + trackBox.width - 5, y: trackBox.y + trackBox.height / 2 });
-    await teachingPage.waitForFunction(() => document.getElementById('podcastUpNextTrack').scrollLeft > 160);
-    await teachingPage.mouse.up();
-    assert.notEqual((await queueTitles())[0], 'Saved episode 1');
 
     await teachingPage.getByRole('button', { name: 'Edit queue' }).click();
     assert.equal(await teachingPage.locator('#koinoniaPodcastQueueList .podcast-queue-row').count(), 12);
