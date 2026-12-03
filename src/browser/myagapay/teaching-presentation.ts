@@ -371,7 +371,7 @@ function renderPodcastUpNext(items: TeachingEpisode[]) {
     (
       episode,
       index
-    ) => `<button class="podcast-up-next-tile" type="button" onclick="playQueuedKoinoniaPodcast(${index})" aria-label="Play ${teachingEscape(episode.title)}">
+    ) => `<button class="podcast-up-next-tile" type="button" data-up-next-index="${index}" onclick="playQueuedKoinoniaPodcast(${index})" aria-label="Play ${teachingEscape(episode.title)}">
       ${podcastCover(episode.image)}<span><strong>${teachingEscape(episode.title)}</strong><small>${teachingEscape(episode.show || 'Podcast')}</small></span>
     </button>`
   );
@@ -380,7 +380,10 @@ function renderPodcastUpNext(items: TeachingEpisode[]) {
   const addTiles = items.length === 0 ? add.repeat(3) : add;
   track.innerHTML = tiles.join('') + (items.length < tileLimit ? addTiles : '');
   track.scrollLeft = offset;
-  if (position >= 0) (track.children[Math.min(position, track.children.length - 1)] as HTMLButtonElement).focus();
+  if (position >= 0)
+    (track.children[Math.min(position, track.children.length - 1)] as HTMLButtonElement | undefined)?.focus({
+      preventScroll: true,
+    });
   updatePodcastUpNextArrows(track);
 }
 
@@ -429,6 +432,31 @@ function bindKoinoniaQueueInteractions() {
   const picker = document.getElementById('koinoniaPodcastEpisodePicker');
   const pickerList = document.getElementById('podcastPickerEpisodes');
   if (!pane || !track || !(picker instanceof HTMLDialogElement) || !pickerList) return;
+  const queueSection = document.getElementById('podcastUpNext');
+  const trash = document.getElementById('podcastUpNextTrash');
+  if (queueSection && trash) {
+    bindPodcastUpNextDrag(
+      track,
+      queueSection,
+      trash,
+      () => koinoniaPodcastState.expanded,
+      (tile, target) => {
+        const index = Number(tile.dataset.upNextIndex);
+        const episode = koinoniaPodcastState.queue[index];
+        if (!episode) return;
+        if (target === 'trash') {
+          window.removeQueuedKoinoniaPodcast(index);
+          announcePodcastQueue(`Removed from Up Next · ${episode.title}`);
+          return;
+        }
+        const restoreFocus = document.activeElement === tile;
+        window.moveQueuedKoinoniaPodcast(index, target);
+        if (restoreFocus)
+          track.querySelector<HTMLElement>(`[data-up-next-index="${target}"]`)?.focus({ preventScroll: true });
+        announcePodcastQueue(`Moved to position ${target + 1} in Up Next · ${episode.title}`);
+      }
+    );
+  }
   const pickerStatus = picker.querySelector<HTMLElement>('.podcast-picker-status')!;
   const renderPicker = (loading: boolean) => {
     const episodes = podcastPickerEpisodes();
