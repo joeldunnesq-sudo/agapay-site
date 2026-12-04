@@ -22,10 +22,15 @@ export interface TeachingEpisode {
   durationSeconds?: number | null;
   description?: string;
   link?: string;
+  video?: TeachingEpisodeVideo | null;
   image?: string;
   xmlUrl?: string;
   trackProgress?: boolean;
   live?: boolean;
+}
+export interface TeachingEpisodeVideo {
+  url: string;
+  kind: 'media' | 'external';
 }
 export interface TeachingDownload extends TeachingEpisode {
   downloadedAt: string;
@@ -100,6 +105,11 @@ export interface TeachingPodcastState {
   subscriptionsPromise: Promise<TeachingSubscription[]> | null;
   latestEpisodes: TeachingEpisode[];
   expanded: boolean;
+  videoControls?: {
+    readonly activeVideo: HTMLVideoElement | null;
+    setEpisode(video: TeachingEpisodeVideo | null, title: string): void;
+    showAudio(): void;
+  };
   sleepTimer: number | null;
   sleepAtEnd: boolean;
   downloads: TeachingDownload[];

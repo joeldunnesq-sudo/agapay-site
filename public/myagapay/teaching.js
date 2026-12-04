@@ -627,7 +627,8 @@ function setKoinoniaPodcastSleepTimer(value) {
   if (Number.isFinite(minutes) && minutes > 0) {
     koinoniaPodcastState.sleepTimer = window.setTimeout(
       () => {
-        document.getElementById('koinoniaPodcastAudio')?.pause();
+        const audio = document.getElementById('koinoniaPodcastAudio');
+        (koinoniaPodcastState.videoControls?.activeVideo ?? audio)?.pause();
         koinoniaPodcastState.sleepTimer = null;
         if (select) select.value = '0';
       },
@@ -753,8 +754,17 @@ function stopKoinoniaPodcastSaveTimer() {
   koinoniaPodcastState.saveTimer = null;
 }
 function toggleKoinoniaPodcastPlayback(forcePlay = false) {
+  const video = koinoniaPodcastState.videoControls?.activeVideo;
+  if (video) {
+    if (!forcePlay) {
+      if (video.paused) void video.play().catch(() => {});
+      else video.pause();
+    }
+    return;
+  }
   const audio = document.getElementById('koinoniaPodcastAudio');
   if (!audio?.src) return;
+  if (!forcePlay) koinoniaPodcastState.videoControls?.showAudio();
   if (!forcePlay && !audio.paused) return audio.pause();
   const episode = koinoniaPodcastState.currentEpisode;
   if (!forcePlay && (audio.error || episode?.live)) {
@@ -764,16 +774,15 @@ function toggleKoinoniaPodcastPlayback(forcePlay = false) {
   const request = koinoniaPodcastState.playbackRequest;
   void audio.play().catch((error) => {
     if (request !== koinoniaPodcastState.playbackRequest || error.name === 'AbortError') return;
-    setKoinoniaPlaybackNotice(
-      error.name === 'NotAllowedError' ? 'Tap Play to start listening.' : playbackErrorMessage()
-    );
+    setKoinoniaPlaybackNotice(error.name === 'NotAllowedError' ? '' : playbackErrorMessage());
   });
 }
 function skipKoinoniaPodcast(seconds) {
   const audio = document.getElementById('koinoniaPodcastAudio');
-  if (!audio?.src || koinoniaPodcastState.currentEpisode?.live) return;
-  const duration = Number.isFinite(audio.duration) ? audio.duration : Number.MAX_SAFE_INTEGER;
-  audio.currentTime = Math.max(0, Math.min(duration, audio.currentTime + Number(seconds || 0)));
+  const media = koinoniaPodcastState.videoControls?.activeVideo ?? audio;
+  if (!media?.src || koinoniaPodcastState.currentEpisode?.live) return;
+  const duration = Number.isFinite(media.duration) ? media.duration : Number.MAX_SAFE_INTEGER;
+  media.currentTime = Math.max(0, Math.min(duration, media.currentTime + Number(seconds || 0)));
 }
 function playbackErrorMessage() {
   return koinoniaPodcastState.currentEpisode?.live
@@ -787,6 +796,7 @@ function bindKoinoniaPodcastPlayer() {
   const fullProgress = document.getElementById('koinoniaPodcastFullProgress');
   const fullSpeed = document.getElementById('koinoniaPodcastFullSpeed');
   if (!audio || !progress || !speed) return;
+  const activeMedia = () => koinoniaPodcastState.videoControls?.activeVideo ?? audio;
   audio.addEventListener('playing', () => setKoinoniaPlaybackNotice(''));
   audio.addEventListener('waiting', () => {
     if (!audio.paused) setKoinoniaPlaybackNotice('Buffering…');
@@ -833,10 +843,11 @@ function bindKoinoniaPodcastPlayer() {
     if (next && saveKoinoniaPodcastQueue()) await playKoinoniaPodcast(next);
   });
   for (const slider of [progress, fullProgress]) {
-    slider?.addEventListener('input', () => previewKoinoniaPodcastSeek(slider, audio));
+    slider?.addEventListener('input', () => previewKoinoniaPodcastSeek(slider, activeMedia()));
     slider?.addEventListener('change', () => {
       delete slider.dataset.scrubbing;
-      if (Number.isFinite(audio.duration)) audio.currentTime = (Number(slider.value) / 1e3) * audio.duration;
+      const media = activeMedia();
+      if (Number.isFinite(media.duration)) media.currentTime = (Number(slider.value) / 1e3) * media.duration;
     });
     slider?.addEventListener('pointercancel', () => {
       delete slider.dataset.scrubbing;
@@ -848,6 +859,8 @@ function bindKoinoniaPodcastPlayer() {
     if (!PODCAST_PLAYBACK_RATES.has(rate)) return;
     koinoniaPodcastState.playbackRate = rate;
     audio.playbackRate = rate;
+    const video = koinoniaPodcastState.videoControls?.activeVideo;
+    if (video) video.playbackRate = rate;
     speed.value = String(rate);
     if (fullSpeed) fullSpeed.value = String(rate);
     void saveKoinoniaPodcastPlaybackRate();
@@ -884,9 +897,9 @@ function bindKoinoniaPodcastPlayer() {
   if ('mediaSession' in navigator) {
     try {
       navigator.mediaSession.setActionHandler('play', () => {
-        if (audio.paused) toggleKoinoniaPodcastPlayback();
+        if (activeMedia().paused) toggleKoinoniaPodcastPlayback();
       });
-      navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+      navigator.mediaSession.setActionHandler('pause', () => activeMedia().pause());
       navigator.mediaSession.setActionHandler('seekbackward', (details) =>
         skipKoinoniaPodcast(-(details.seekOffset || 15))
       );
@@ -894,12 +907,13 @@ function bindKoinoniaPodcastPlayer() {
         skipKoinoniaPodcast(details.seekOffset || 30)
       );
       navigator.mediaSession.setActionHandler('seekto', ({ seekTime }) => {
+        const media = activeMedia();
         if (
           !koinoniaPodcastState.currentEpisode?.live &&
           typeof seekTime === 'number' &&
-          Number.isFinite(audio.duration)
+          Number.isFinite(media.duration)
         )
-          audio.currentTime = Math.max(0, Math.min(audio.duration, seekTime));
+          media.currentTime = Math.max(0, Math.min(media.duration, seekTime));
       });
     } catch {}
   }

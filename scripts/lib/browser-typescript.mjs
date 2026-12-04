@@ -137,7 +137,7 @@ export const browserTypeScriptEntries = Object.freeze([
   },
   {
     source: 'src/browser/myagapay/teaching-presentation.ts',
-    classicSupportSources: ['src/browser/myagapay/podcast-up-next-drag.ts'],
+    classicSupportSources: ['src/browser/myagapay/podcast-up-next-drag.ts', 'src/browser/myagapay/podcast-video.ts'],
     output: 'public/myagapay/teaching-presentation.js',
     declarationsOnly: true,
   },
