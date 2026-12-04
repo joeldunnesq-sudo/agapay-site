@@ -841,10 +841,11 @@ function bindPodcastPlayerTitles() {
   }
   koinoniaPodcastState.titleScroll.motion.addEventListener('change', () => titles.forEach(syncPodcastPlayerTitle));
 }
-function bindKoinoniaAudioLibrary() {
+function bindKoinoniaAudioLibrary(onMediaEvent = () => {}) {
   bindPodcastPlayerTitles();
   koinoniaPodcastState.videoControls = bindPodcastVideoAction({
     updatePlayback: updateKoinoniaPodcastPlayer,
+    onMediaEvent,
     currentEpisode: () => koinoniaPodcastState.currentEpisode,
     loadEpisode: resolveKoinoniaProgressEpisode,
     closeActions: () => toggleKoinoniaPodcastActions(false),
@@ -1085,17 +1086,20 @@ function updateKoinoniaPodcastPlayer() {
   const fullToggle = document.getElementById('koinoniaPodcastFullPlayToggle');
   const fullProgress = document.getElementById('koinoniaPodcastFullProgress');
   if (!audio || !progress || !time || !toggle) return;
-  const media = koinoniaPodcastState.videoControls?.activeVideo ?? audio;
+  const media = koinoniaPodcastState.videoControls?.activeMedia ?? audio;
+  const videoSwitch = document.getElementById('koinoniaPodcastVideoSwitch');
+  if (videoSwitch) videoSwitch.disabled = koinoniaPodcastState.switchingEpisode;
   const live = Boolean(koinoniaPodcastState.currentEpisode?.live);
   const duration = !live && Number.isFinite(media.duration) ? media.duration : 0;
+  const currentTime = media.currentTime;
   updateOrthodoxRadio(audio);
-  const preview = (slider) => (slider?.dataset.scrubbing ? (Number(slider.value) / 1e3) * duration : media.currentTime);
+  const preview = (slider) => (slider?.dataset.scrubbing ? (Number(slider.value) / 1e3) * duration : currentTime);
   for (const slider of [progress, fullProgress]) {
     if (!slider) continue;
     slider.disabled = duration <= 0;
     if (slider.dataset.scrubbing) continue;
-    slider.value = duration ? String(Math.round((media.currentTime / duration) * 1e3)) : '0';
-    updateKoinoniaSliderProgress(slider, media.currentTime, duration);
+    slider.value = duration ? String(Math.round((currentTime / duration) * 1e3)) : '0';
+    updateKoinoniaSliderProgress(slider, currentTime, duration);
   }
   time.textContent = `${podcastTime(preview(progress))} / ${podcastTime(duration)}`;
   for (const button of [toggle, fullToggle]) {
@@ -1112,7 +1116,7 @@ function updateKoinoniaPodcastPlayer() {
     if (duration > 0)
       navigator.mediaSession?.setPositionState?.({
         duration,
-        position: Math.max(0, Math.min(duration, media.currentTime)),
+        position: Math.max(0, Math.min(duration, currentTime)),
         playbackRate: media.playbackRate,
       });
   } catch {}

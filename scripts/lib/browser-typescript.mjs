@@ -137,7 +137,11 @@ export const browserTypeScriptEntries = Object.freeze([
   },
   {
     source: 'src/browser/myagapay/podcast-video.ts',
-    classicSupportSources: ['src/browser/myagapay/podcast-progress.ts', 'src/browser/myagapay/podcast-youtube.ts'],
+    classicSupportSources: [
+      'src/browser/myagapay/podcast-progress.ts',
+      'src/browser/myagapay/podcast-youtube.ts',
+      'src/browser/myagapay/podcast-embed-playback.ts',
+    ],
     output: 'public/myagapay/podcast-player-support.js',
     declarationsOnly: true,
   },
