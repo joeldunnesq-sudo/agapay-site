@@ -754,6 +754,8 @@ try {
     await assertMyAgapayPodcastVideo(teachingPage, origin + resumeUrl);
     await teachingPage.goto(origin + resumeUrl);
     await teachingPage.waitForFunction(() => navigator.mediaSession.metadata?.title === '<Episode>');
+    // Clear the video scenarios' device saves before testing the two-item listening history.
+    await teachingPage.evaluate(() => localStorage.removeItem('agapay:podcast-progress:v1:audio:listener@example.test'));
     assert.equal(await teachingPage.locator('#koinoniaPodcastPlayer.is-expanded').count(), 0);
     const miniTitle = teachingPage.locator('#koinoniaPodcastPlayerTitle');
     const fullTitle = teachingPage.locator('#koinoniaPodcastFullTitle');
