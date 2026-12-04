@@ -174,6 +174,7 @@ function parseKoinoniaPodcastFeed(xml, xmlUrl) {
   const documentNode = new DOMParser().parseFromString(xml, 'application/xml');
   if (documentNode.querySelector('parsererror')) throw new Error('This podcast feed could not be read.');
   const title = podcastText(documentNode, 'channel > title') || 'Podcast';
+  const youtubeChannel = podcastYoutubeChannelId(podcastText(documentNode, 'channel > link'));
   const image =
     documentNode.querySelector('channel image[href]')?.getAttribute('href') ||
     podcastText(documentNode, 'channel > image > url');
@@ -184,6 +185,7 @@ function parseKoinoniaPodcastFeed(xml, xmlUrl) {
       const guid = podcastText(item, 'guid');
       const duration = podcastText(item, 'duration');
       const link = podcastText(item, 'link');
+      const description = podcastDescription(item);
       return {
         title: podcastText(item, 'title') || 'Untitled episode',
         show: title,
@@ -193,9 +195,13 @@ function parseKoinoniaPodcastFeed(xml, xmlUrl) {
         date: podcastText(item, 'pubDate'),
         duration,
         durationSeconds: podcastDurationSeconds(duration),
-        description: podcastDescription(item),
+        episodeNumber: item
+          .getElementsByTagNameNS('http://www.itunes.com/dtds/podcast-1.0.dtd', 'episode')[0]
+          ?.textContent?.trim(),
+        description,
         link,
-        video: parsePodcastEpisodeVideo(item, xmlUrl, link),
+        video: parsePodcastEpisodeVideo(item, xmlUrl, link, description),
+        youtubeChannel,
         image: item.querySelector('image[href]')?.getAttribute('href') || image,
         xmlUrl,
       };
@@ -837,24 +843,13 @@ function bindPodcastPlayerTitles() {
 }
 function bindKoinoniaAudioLibrary() {
   bindPodcastPlayerTitles();
-  koinoniaPodcastState.videoControls = bindPodcastVideoAction(updateKoinoniaPodcastPlayer);
+  koinoniaPodcastState.videoControls = bindPodcastVideoAction({
+    updatePlayback: updateKoinoniaPodcastPlayer,
+    currentEpisode: () => koinoniaPodcastState.currentEpisode,
+    loadEpisode: resolveKoinoniaProgressEpisode,
+    closeActions: () => toggleKoinoniaPodcastActions(false),
+  });
   bindOrthodoxRadio();
-}
-function renderPodcastEpisodeVideo(episode) {
-  const controls = koinoniaPodcastState.videoControls;
-  if (!controls) return;
-  const isPodcast = isPodcastEpisode(episode);
-  controls.setEpisode(isPodcast ? (episode.video ?? null) : null, episode.title, episode.episodeKey);
-  if (isPodcast && episode.video === void 0 && episode.xmlUrl) {
-    void resolveKoinoniaProgressEpisode({ feedUrl: episode.xmlUrl, episodeKey: episode.episodeKey })
-      .then((refreshed) => {
-        episode.video = refreshed.video ?? null;
-        if (koinoniaPodcastState.currentEpisode === episode) {
-          controls.setEpisode(episode.video, episode.title, episode.episodeKey);
-        }
-      })
-      .catch(() => {});
-  }
 }
 function renderKoinoniaNowPlaying(episode) {
   const show = episode.show || 'Orthodox Podcast';
@@ -875,7 +870,7 @@ function renderKoinoniaNowPlaying(episode) {
   if (live) stationLink.href = podcastPublisherUrl(episode);
   setPodcastPlayerTitle('koinoniaPodcastPlayerTitle', episode.title);
   setPodcastPlayerTitle('koinoniaPodcastFullTitle', episode.title);
-  renderPodcastEpisodeVideo(episode);
+  koinoniaPodcastState.videoControls?.setEpisode(isPodcastEpisode(episode) ? episode : null);
   document.getElementById('koinoniaPodcastDetailsTitle').textContent = episode.title;
   document.getElementById('koinoniaRadioNowPlaying').hidden = true;
   setPodcastPlayerTitle('koinoniaRadioProgramTitle', '');

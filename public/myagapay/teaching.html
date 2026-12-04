@@ -13,15 +13,15 @@
   <script src="/pwa-register.js?v=b41a4196ec973449" defer></script>
   <script src="/donor/session.js?v=e479b54f91c85d66"></script>
   <script src="/myagapay-shell.js?v=4bfd665fbbcbe582"></script>
-  <script src="/myagapay/podcast-player-support.js?v=20544f8c396ce9da" defer></script>
-  <script src="/myagapay/teaching-presentation.js?v=43f1d73a50f7954c" defer></script>
+  <script src="/myagapay/podcast-player-support.js?v=bbc5ffbec5754030" defer></script>
+  <script src="/myagapay/teaching-presentation.js?v=1bf4073485f83d9c" defer></script>
   <script src="/myagapay/teaching.js?v=15a3d39862526414" defer></script>
   <link rel="manifest" href="/myagapay/manifest.webmanifest?v=e964b08b0ddac3d9" />
   <link rel="apple-touch-icon" sizes="180x180" href="/images/app/apple-touch-icon-blue.png" />
   <meta name="theme-color" content="#061522" />
   <link rel="stylesheet" href="/myagapay/koinonia-subpages.css?v=2770ac979c51f0f6" />
 <link rel="stylesheet" href="/myagapay/app-header.css?v=7fb89be7cb2a9890" />
-  <link rel="stylesheet" href="/myagapay/podcasts.css?v=d9de106e37deeb0b" />
+  <link rel="stylesheet" href="/myagapay/podcasts.css?v=95dc74ff7591ad1f" />
 <script src="/myagapay/app-header.js?v=829efec6b52c0dc6" defer></script>
 </head>
 <body class="koinonia-design-page donor-mobile-page donor-teaching-page koinonia-inner-page">
@@ -171,6 +171,7 @@
               <button id="koinoniaPodcastActionsToggle" type="button" onclick="toggleKoinoniaPodcastActions()" aria-label="More episode actions" aria-haspopup="menu" aria-expanded="false"><i></i><i></i><i></i></button>
               <div class="koinonia-player-actions-menu" id="koinoniaPodcastActionsMenu" role="menu" hidden>
                 <button type="button" role="menuitem" onclick="openKoinoniaPodcastDetailsFromMenu()"><span aria-hidden="true"><svg class="koinonia-ui-icon" viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg></span><b>Episode notes</b></button>
+                <button id="koinoniaPodcastYoutubeAction" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="koinoniaPodcastYoutubeDialog" hidden><span aria-hidden="true"><svg class="koinonia-ui-icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg></span><b>YouTube channel<small>Match this show’s recent episodes</small></b></button>
                 <button id="koinoniaPodcastDownloadAction" type="button" role="menuitem" onclick="toggleKoinoniaPodcastDownload()"><span aria-hidden="true"><svg class="koinonia-ui-icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 20h14"/></svg></span><b>Download episode<small>Play it offline on this device</small></b></button>
                 <button type="button" role="menuitem" onclick="restartKoinoniaPodcast()"><span aria-hidden="true"><svg class="koinonia-ui-icon" viewBox="0 0 24 24"><path d="M4 4v6h6M5.5 15a8 8 0 1 0 1-8"/></svg></span><b>Restart episode<small>Play again from the beginning</small></b></button>
                 <button type="button" role="menuitem" onclick="copyKoinoniaPodcastLink()"><span aria-hidden="true"><svg class="koinonia-ui-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></span><b>Copy episode link<small id="koinoniaPodcastActionStatus">Ready to share</small></b></button>
@@ -242,6 +243,16 @@
           <div class="podcast-notes-prose" id="koinoniaPodcastPlayerDescription"></div>
           <a class="podcast-notes-publisher" id="koinoniaPodcastNotesPublisher" target="_blank" rel="noopener noreferrer" hidden>Visit the episode page <span aria-hidden="true">↗</span></a>
         </div>
+      </dialog>
+      <dialog class="podcast-notes-dialog" id="koinoniaPodcastYoutubeDialog" aria-labelledby="koinoniaPodcastYoutubeHeading">
+        <header><h2 id="koinoniaPodcastYoutubeHeading">YouTube channel</h2><button class="podcast-notes-close" type="button" data-close-youtube-dialog aria-label="Close YouTube channel">×</button></header>
+        <form class="podcast-notes-content podcast-youtube-form">
+          <label for="koinoniaPodcastYoutubeChannel">Official YouTube channel URL</label>
+          <input id="koinoniaPodcastYoutubeChannel" type="url" inputmode="url" autocomplete="off" aria-describedby="koinoniaPodcastYoutubeHelp" autofocus />
+          <p id="koinoniaPodcastYoutubeHelp">Use a youtube.com/channel/… link. Clear the field to reset the channel.</p>
+          <p role="status"></p>
+          <button type="submit">Save channel</button>
+        </form>
       </dialog>
       <dialog class="podcast-queue-dialog" id="koinoniaPodcastQueueDrawer" aria-labelledby="koinoniaPodcastQueueHeading">
         <header><h2 id="koinoniaPodcastQueueHeading">Up Next</h2><button type="button" onclick="clearKoinoniaPodcastQueue()" data-podcast-queue-action hidden>Clear</button><button class="koinonia-drawer-close" type="button" onclick="toggleKoinoniaPodcastQueue(false)" aria-label="Close Up Next" autofocus>×</button></header>

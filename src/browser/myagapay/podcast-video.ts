@@ -1,4 +1,5 @@
 type PodcastEpisodeVideo = import('./teaching-contracts.js').TeachingEpisodeVideo;
+type PodcastVideoEpisode = import('./teaching-contracts.js').TeachingEpisode;
 
 function podcastVideoUrl(value: string | null | undefined, base: string) {
   if (typeof value !== 'string' || !value.trim()) return null;
@@ -9,6 +10,10 @@ function podcastVideoUrl(value: string | null | undefined, base: string) {
   } catch {
     return null;
   }
+}
+
+function isPodcastMp4(url: URL) {
+  return /\.mp4$/i.test(url.pathname);
 }
 
 function podcastVideoEmbed(url: URL) {
@@ -37,14 +42,23 @@ function podcastVideoEmbed(url: URL) {
   return null;
 }
 
-function parsePodcastEpisodeVideo(item: Element, feedUrl: string, episodeLink: string): PodcastEpisodeVideo | null {
+function parsePodcastEpisodeVideo(
+  item: Element,
+  feedUrl: string,
+  episodeLink: string,
+  description: string
+): PodcastEpisodeVideo | null {
   const media = (element: Element, locationAttribute: string) =>
     podcastVideoUrl(element.getAttribute(locationAttribute), feedUrl);
   const playableVideo = (element: Element) => /^video\//i.test(element.getAttribute('type')?.trim() || '');
 
   for (const enclosure of item.querySelectorAll(':scope > enclosure')) {
     const url = media(enclosure, 'url');
-    if (url && playableVideo(enclosure)) return { url: url.href, kind: 'media' };
+    if (!url) continue;
+    // Some video feeds use the MP3 MIME type even when the enclosure is an MP4.
+    const mislabeledMp4 =
+      isPodcastMp4(url) && /^audio\/mpeg(?:\s*;|$)/i.test(enclosure.getAttribute('type')?.trim() || '');
+    if (playableVideo(enclosure) || mislabeledMp4) return { url: url.href, kind: 'media' };
   }
   for (const namespace of [
     'https://podcastindex.org/namespace/1.0',
@@ -67,7 +81,8 @@ function parsePodcastEpisodeVideo(item: Element, feedUrl: string, episodeLink: s
     }
   }
   const permalink = podcastVideoUrl(episodeLink, feedUrl);
-  return permalink && podcastVideoEmbed(permalink) ? { url: permalink.href, kind: 'external' } : null;
+  if (permalink && podcastVideoEmbed(permalink)) return { url: permalink.href, kind: 'external' };
+  return podcastYoutubeVideoFromNotes(description, feedUrl);
 }
 
 function bindPodcastVideoCast(video: HTMLVideoElement, button: HTMLButtonElement, status: HTMLElement) {
@@ -149,7 +164,17 @@ function bindPodcastVideoCast(video: HTMLVideoElement, button: HTMLButtonElement
   return { start, stop };
 }
 
-function bindPodcastVideoAction(updatePlayback: () => void) {
+function bindPodcastVideoAction({
+  updatePlayback,
+  currentEpisode,
+  loadEpisode,
+  closeActions,
+}: {
+  updatePlayback: () => void;
+  currentEpisode: () => PodcastVideoEpisode | null;
+  loadEpisode: (saved: { feedUrl: string; episodeKey: string }) => Promise<PodcastVideoEpisode>;
+  closeActions: () => void;
+}) {
   const toggle = document.getElementById('koinoniaPodcastVideoSwitch');
   const pane = document.getElementById('koinoniaPodcastVideoPane');
   const audio = document.getElementById('koinoniaPodcastAudio');
@@ -169,6 +194,44 @@ function bindPodcastVideoAction(updatePlayback: () => void) {
   let source: { url: URL; embed: ReturnType<typeof podcastVideoEmbed>; title: string; episodeKey: string } | null =
     null;
   let lastVideoCheckpoint = 0;
+  let episodeRequest = 0;
+  const youtubeAction = document.getElementById('koinoniaPodcastYoutubeAction');
+  const youtube = bindPodcastYoutubeMatching(currentEpisode, setEpisode, closeActions);
+
+  const setSource = (episode: PodcastVideoEpisode | null, video: PodcastEpisodeVideo | null) => {
+    const url = podcastVideoUrl(video?.url, location.href);
+    const embed = url ? podcastVideoEmbed(url) : null;
+    source =
+      url && episode && (video?.kind === 'media' || embed)
+        ? { url, embed, title: episode.title, episodeKey: episode.episodeKey }
+        : null;
+    toggle.hidden = !source;
+    mediaSlot.classList.toggle('has-video', Boolean(source));
+    if (youtubeAction) youtubeAction.hidden = !episode?.xmlUrl || Boolean(episode.video);
+  };
+
+  async function resolveVideo(episode: PodcastVideoEpisode, feedUrl: string, request: number) {
+    const audioUrl = podcastVideoUrl(episode.audioUrl, feedUrl);
+    // Refresh saved metadata that predates video support or MP4 enclosure detection.
+    if (episode.video === undefined || (audioUrl && isPodcastMp4(audioUrl))) {
+      const refreshed = await loadEpisode({ feedUrl, episodeKey: episode.episodeKey }).catch(() => null);
+      if (refreshed) {
+        episode.video = refreshed.video ?? null;
+        episode.youtubeChannel = refreshed.youtubeChannel;
+        episode.episodeNumber = refreshed.episodeNumber;
+      }
+    }
+    if (request !== episodeRequest) return;
+    const video = episode.video ?? (await youtube.find(episode));
+    if (video && request === episodeRequest) setSource(episode, video);
+  }
+
+  function setEpisode(episode: PodcastVideoEpisode | null) {
+    const request = ++episodeRequest;
+    showAudio();
+    setSource(episode, episode?.video ?? null);
+    if (episode?.xmlUrl && !episode.video) void resolveVideo(episode, episode.xmlUrl, request);
+  }
 
   const saveVideoPosition = () => {
     if (!source || pane.hidden || video.hidden || !video.readyState) return;
@@ -298,14 +361,7 @@ function bindPodcastVideoAction(updatePlayback: () => void) {
     get activeVideo() {
       return !pane.hidden && !video.hidden ? video : null;
     },
-    setEpisode(episodeVideo: PodcastEpisodeVideo | null, title: string, episodeKey: string) {
-      showAudio();
-      const url = podcastVideoUrl(episodeVideo?.url, location.href);
-      const embed = url ? podcastVideoEmbed(url) : null;
-      source = url && (episodeVideo?.kind === 'media' || embed) ? { url, embed, title, episodeKey } : null;
-      toggle.hidden = !source;
-      mediaSlot.classList.toggle('has-video', Boolean(source));
-    },
+    setEpisode,
     minimize() {
       if (pane.hidden) return;
       if (video.hidden) showAudio();
