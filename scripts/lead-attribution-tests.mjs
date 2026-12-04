@@ -6,7 +6,7 @@ import { contactTestStore } from './lib/contact-test-store.mjs';
 import { memoryRateLimiter } from './lib/memory-rate-limiter.mjs';
 import { handleContact } from '../src/handlers/contact.js';
 import { handleDonorSignup } from '../src/handlers/donor-authentication.js';
-import { handleDonorVerify } from '../src/handlers/donor-password-recovery.js';
+import { handleDonorVerify, handleDonorVerifyPage } from '../src/handlers/donor-password-recovery.js';
 import { loadDonor } from '../src/lib/core.js';
 import * as attribution from '../public/attribution-core.js';
 import { attributionEmail } from '../src/lib/lead-attribution.js';
@@ -206,6 +206,86 @@ assert.equal(verify.status, 200);
 const verified = await loadDonor(donorEnv, email);
 assert.ok(verified.emailVerifiedAt);
 assert.deepEqual(verified.organicSignup, donor.organicSignup);
+
+const verificationEvents = [];
+const verificationLinks = [];
+const originalLog = console.log;
+const recipient = 'verification-diagnostics@example.test';
+try {
+  console.log = (line) => {
+    if (typeof line === 'string' && line.includes('donor.email_verification.')) {
+      verificationEvents.push(JSON.parse(line));
+    } else {
+      originalLog(line);
+    }
+  };
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, 'https://api.resend.com/emails');
+    const message = JSON.parse(options.body);
+    assert.deepEqual(message.to, [recipient]);
+    const link = message.html.match(/href="([^"]*\/myagapay\/verify\?[^"]+)"/);
+    assert.ok(link);
+    verificationLinks.push(new URL(link[1].replaceAll('&amp;', '&')));
+    return Response.json({ id: `verification-message-${verificationLinks.length}` });
+  };
+  const verificationEnv = { ...donorEnv, RESEND_API_KEY: 'verification-test' };
+  for (const address of [recipient, recipient.toUpperCase()]) {
+    const request = new Request(`${base}/api/donor/signup`, {
+      method: 'POST',
+      body: JSON.stringify({
+        email: address,
+        donorName: 'Verification Test',
+        password: 'test-password',
+        termsAccepted: true,
+      }),
+    });
+    assert.equal((await handleDonorSignup(request, verificationEnv)).status, 201);
+  }
+
+  const [oldLink, latestLink] = verificationLinks;
+  assert.equal((await handleDonorVerifyPage(new Request(oldLink), verificationEnv)).status, 401);
+
+  const verifyRequest = new Request(`${base}/api/donor/verify`, {
+    method: 'POST',
+    body: JSON.stringify({ email: recipient, token: latestLink.searchParams.get('token') }),
+  });
+  assert.equal((await handleDonorVerify(verifyRequest, verificationEnv)).status, 200);
+  assert.equal((await handleDonorVerifyPage(new Request(latestLink), verificationEnv)).status, 200);
+
+  const [firstSend, secondSend, staleCheck, latestCheck, repeatCheck] = verificationEvents.map(
+    (entry) => entry.metadata
+  );
+  assert.deepEqual(
+    verificationEvents.map((entry) => entry.eventType),
+    ['send', 'send', 'check', 'check', 'check'].map((kind) => `donor.email_verification.${kind}`)
+  );
+  assert.deepEqual(
+    [firstSend.providerMessageId, secondSend.providerMessageId],
+    ['verification-message-1', 'verification-message-2']
+  );
+  assert.equal(firstSend.outcome, 'sent');
+  assert.equal(firstSend.saved, true);
+  assert.equal(staleCheck.outcome, 'link_mismatch');
+  assert.equal(staleCheck.status, 401);
+  assert.equal(latestCheck.outcome, 'verified');
+  assert.equal(repeatCheck.outcome, 'already_verified');
+  assert.match(firstSend.linkFingerprint, /^[a-f0-9]{64}$/);
+  assert.notEqual(firstSend.linkFingerprint, secondSend.linkFingerprint);
+  assert.equal(staleCheck.linkFingerprint, firstSend.linkFingerprint);
+  assert.equal(latestCheck.linkFingerprint, secondSend.linkFingerprint);
+  assert.equal(repeatCheck.linkFingerprint, secondSend.linkFingerprint);
+  assert.match(firstSend.emailHash, /^[a-f0-9]{64}$/);
+  assert.ok(verificationEvents.every(({ metadata }) => metadata.emailHash === firstSend.emailHash));
+
+  const logText = JSON.stringify(verificationEvents);
+  assert.ok(!logText.includes(recipient));
+  for (const link of verificationLinks) {
+    assert.ok(!logText.includes(link.searchParams.get('token')));
+  }
+} finally {
+  globalThis.fetch = originalFetch;
+  console.log = originalLog;
+}
 console.log(
-  'PASS - attribution journeys, privacy, storage failures, normalization, legacy submissions, contact emails, and verified signups'
+  'PASS - attribution journeys, privacy, storage failures, normalization, legacy submissions, contact emails, verified signups, and verification diagnostics'
 );
