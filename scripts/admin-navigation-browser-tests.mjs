@@ -10,6 +10,8 @@ const userActivity = {
   totalAccounts: 32,
   newSignups: 7,
   firstTimeGivers: 5,
+  priorSignups: 4,
+  priorFirstTimeGivers: 6,
   activeRecurringGivers: 12,
   recurringPaymentIssues: 1,
   stoppedRecurringGivers: 1,
@@ -22,6 +24,8 @@ const userActivity = {
     { kind: 'campaign', name: 'Advent email', signups: 4, verified: 3, firstGifts: 2 },
     { kind: 'organic', name: '', signups: 3, verified: 2, firstGifts: 1 },
   ],
+  parishSignups: [{ parishId: 'saint-a', name: 'Saint A', signups: 6 }],
+  pledgeCoverage: { accounts: 8, pledged: 3 },
   recentlyStopped: [
     {
       name: '<Test Giver>',
@@ -98,7 +102,24 @@ try {
     assert.equal(await page.locator('#userNewSignups').textContent(), '7');
     assert.equal(await page.locator('#userActiveRecurring').textContent(), '12');
     assert.equal(await page.locator('#userStoppedRecurring').textContent(), '1');
+    assert.equal(await page.locator('#userNewSignupsTrend').textContent(), '+3 vs prior 30 days');
+    assert.match(await page.locator('#userFirstTimeGiversTrend').textContent(), /-1 vs prior 30 days/);
+    assert.equal(await page.locator('#parishPledgePercent').textContent(), '37.5%');
     assert.equal(await page.locator('#adminMetricsCard + #adminUserActivityCard').count(), 1);
+    assert.equal(
+      await page.locator('.admin-metrics-board').evaluate((board) => getComputedStyle(board).gridTemplateColumns.split(' ').length),
+      2
+    );
+    if (width === 1440) {
+      const sizes = await page.locator('.admin-metrics-board > .admin-metrics-card').evaluateAll(
+        (cards) => cards.map((card) => [card.getBoundingClientRect().width, card.getBoundingClientRect().height])
+      );
+      assert.ok(sizes.every(([w, h]) => Math.abs(w - sizes[0][0]) < 1 && Math.abs(h - sizes[0][1]) < 1));
+    }
+    assert.equal(await page.locator('#adminSignupGrowth').isVisible(), false);
+    await page.locator('#adminUserActivityDetails > summary').click();
+    assert.equal(await page.locator('#adminSignupGrowth').isVisible(), true);
+    assert.match(await page.locator('#adminParishSignups').textContent(), /Saint A6/);
     assert.equal(await page.locator('#adminSignupGrowth button').count(), 12);
     await page.getByRole('button', { name: /November 2026/ }).focus();
     assert.match(
@@ -326,10 +347,12 @@ try {
   });
   await fullPage.goto('https://admin.test/admin');
   await fullPage.waitForFunction(() => typeof lastDataLoadedAt !== 'undefined' && lastDataLoadedAt instanceof Date);
+  await fullPage.locator('#adminUserActivityDetails > summary').click();
   await fullPage.locator('#userTotalAccounts').getByText('32').waitFor();
   await fullPage.locator('[data-search-metric="impressions"] dd', { hasText: '556' }).waitFor();
   assert.match(await fullPage.locator('#adminSearchPages').textContent(), /\/give.*8 clicks/);
   searchUnavailable = true;
+  await fullPage.locator('#adminSearchData > details > summary').click();
   await fullPage.getByRole('button', { name: 'Refresh reach' }).click();
   await fullPage.locator('#adminSearchStatus', { hasText: 'Showing the last loaded' }).waitFor();
   assert.equal(await fullPage.locator('[data-search-metric="impressions"] dd').textContent(), '556');

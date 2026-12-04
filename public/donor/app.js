@@ -1263,34 +1263,6 @@ function cacheDonorDashboardPayload(data) {
     writeDonorCache('commemorations', { entries: data.recentCommemorations });
   }
 }
-function learnTermSummary(dashboard) {
-  const term = dashboard?.termProgress || {};
-  const percent = Number(term.percent || 0);
-  const currentWeek = Number(term.currentWeek || 0);
-  const totalWeeks = Number(term.totalWeeks || 0);
-  if (currentWeek > 0 && totalWeeks > 0) {
-    return `${Math.max(0, Math.min(100, Math.round(percent)))}% complete`;
-  }
-  return 'Set up term';
-}
-function learnPlannerSummary(dashboard) {
-  const term = dashboard?.termProgress || {};
-  if (Number(term.currentWeek || 0) > 0 && Number(term.totalWeeks || 0) > 0) {
-    return term.label || 'Current term active';
-  }
-  return 'Ready';
-}
-function renderLearnTierStatus(billing) {
-  const familyAccess = Boolean(billing?.fullAccess || billing?.plan === 'family');
-  const tier = document.getElementById('myAgapayLearnTier');
-  if (!tier) return;
-  tier.classList.toggle('status-good', familyAccess);
-  if (familyAccess) {
-    tier.textContent = 'Ready';
-    return;
-  }
-  tier.innerHTML = `<span class="learn-tier-limited">Limited Free</span><button type="button" class="learn-upgrade-mini" data-myagapay-learn-upgrade>Upgrade now</button>`;
-}
 function renderLearnSubscriptionSettings(payload = {}) {
   const billing = payload.billing || {};
   const fullAccess = Boolean(payload.fullAccess || payload.plan === 'family');
@@ -1362,30 +1334,6 @@ async function cancelLearnSubscription(button) {
     }
   }
 }
-async function renderMyAgapayLearnCard() {
-  const session = donorSession();
-  if (!session.email || !session.token) return;
-  setText('myAgapayLearnPlanner', 'Loading...');
-  setText('myAgapayLearnTerm', 'Loading...');
-  setHtml('myAgapayLearnTier', 'Checking...');
-  const [dashboardResult, billingResult] = await Promise.allSettled([
-    donorApi('/api/learn/dashboard'),
-    donorApi('/api/learn/billing/status'),
-  ]);
-  if (dashboardResult.status === 'fulfilled') {
-    const dashboard = dashboardResult.value?.dashboard || {};
-    setText('myAgapayLearnPlanner', learnPlannerSummary(dashboard));
-    setText('myAgapayLearnTerm', learnTermSummary(dashboard));
-  } else {
-    setText('myAgapayLearnPlanner', 'Ready');
-    setText('myAgapayLearnTerm', 'Set up term');
-  }
-  if (billingResult.status === 'fulfilled') {
-    renderLearnTierStatus(billingResult.value);
-  } else {
-    renderLearnTierStatus({ plan: 'free', fullAccess: false });
-  }
-}
 async function openMyAgapayLearnCheckout(button) {
   const original = button?.textContent || 'Upgrade now';
   if (button) {
@@ -1424,7 +1372,6 @@ function renderMyAgapayDashboard(data) {
   const latestOffering = recentOfferings[0] || null;
   setText('myAgapayGreetingName', donorDisplayName(donor));
   setText('myAgapayDefaultParish', parish?.name || 'Choose a church in Settings');
-  renderMyAgapayLearnCard();
   setText('myAgapayGivingParish', parish?.name || 'Choose church');
   setText('myAgapayRecurringCount', `${summary.recurringCount || 0} Active`);
   const latestAmount = latestOffering?.contributionCents ?? latestOffering?.amountCents;
@@ -1443,13 +1390,6 @@ function renderMyAgapayDashboard(data) {
     href: '/myagapay/giving/history',
   }));
   const fallbackActivities = [
-    {
-      glyph: 'L',
-      title: 'AGAPAY Learn is ready',
-      meta: 'Open your Orthodox homeschool dashboard',
-      value: 'View',
-      href: '/myagapay/learn',
-    },
     {
       glyph: 'C',
       title: `${summary.commemorationCount || 0} commemorations recorded`,

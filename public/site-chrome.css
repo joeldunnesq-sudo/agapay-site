@@ -481,7 +481,7 @@ body.drawer-open .mobile-drawer[data-shell="canonical"] {
 
 .site-footer[data-shell="canonical"] .footer-grid {
   display: grid;
-  grid-template-columns: minmax(220px, 1.25fr) repeat(6, minmax(105px, 0.72fr));
+  grid-template-columns: minmax(220px, 1.25fr) repeat(5, minmax(105px, 0.72fr));
   gap: 1.4rem;
   padding-bottom: 1.8rem;
 }

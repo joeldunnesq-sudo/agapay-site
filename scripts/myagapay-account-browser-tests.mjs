@@ -107,8 +107,11 @@ try {
   assert.equal(await amount.isVisible(), true, 'Pledge links open Giving');
   assert.deepEqual(learnRequests, []);
   errors.assertClean();
-  const legacy = await readFile(new URL('../public/donor/settings.html', import.meta.url), 'utf8');
-  assert.match(legacy, /id="pledgeAmount"[^>]*step="0\.01"/);
+  assert.equal(await page.locator('a[href^="/myagapay/learn"], #learnSubscriptionCard').count(), 0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.reload();
+  await page.waitForFunction(() => document.documentElement.dataset.myagapayPageReady === 'true');
+  assert.equal(await page.locator('a[href^="/myagapay/learn"], #learnSubscriptionCard').count(), 0);
   console.log(
     'PASS - account edits preserve pledge cents, accept cent increments, retain sessions, and survive reloads'
   );

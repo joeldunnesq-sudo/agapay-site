@@ -168,7 +168,7 @@ function renderAdminSignupCharts(activity) {
       bar(source.firstGifts, maxSource, 'first-gifts')
     );
     const counts = document.createElement('small');
-    counts.textContent = `${source.signups.toLocaleString()} signups · ${source.verified.toLocaleString()} verified · ${source.firstGifts.toLocaleString()} ${source.firstGifts === 1 ? 'first gift' : 'first gifts'} (${percent.format(source.firstGifts / source.signups)})`;
+    counts.textContent = `${source.signups.toLocaleString()} ${source.signups === 1 ? 'signup' : 'signups'} · ${source.verified.toLocaleString()} verified · ${source.firstGifts.toLocaleString()} ${source.firstGifts === 1 ? 'first gift' : 'first gifts'} (${percent.format(source.firstGifts / source.signups)})`;
     row.append(title, track, counts);
     sources.append(row);
   }
@@ -188,11 +188,50 @@ function renderAdminUserActivity(activity, loading) {
   for (const [id, count] of Object.entries(counts)) {
     document.getElementById(id).textContent = count?.toLocaleString() ?? '—';
   }
+  const changes = [
+    ['userNewSignupsTrend', activity?.newSignups, activity?.priorSignups],
+    ['userFirstTimeGiversTrend', activity?.firstTimeGivers, activity?.priorFirstTimeGivers],
+  ];
+  const signedCount = new Intl.NumberFormat('en-US', { signDisplay: 'exceptZero' });
+  for (const [id, current, prior] of changes) {
+    const change = current !== void 0 && prior !== void 0 ? current - prior : null;
+    document.getElementById(id).textContent =
+      change === null ? '' : `${change === 0 ? 'No change' : signedCount.format(change)} vs prior 30 days`;
+  }
   renderAdminSignupCharts(activity);
+  const pledge = activity?.pledgeCoverage;
+  const coverage = document.getElementById('parishPledgeCoverage');
+  document.getElementById('parishPledgePercent').textContent = pledge?.accounts
+    ? new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 }).format(
+        pledge.pledged / pledge.accounts
+      )
+    : '—';
+  coverage.textContent = pledge?.accounts
+    ? `${pledge.pledged.toLocaleString()} of ${pledge.accounts.toLocaleString()} accounts with a home parish`
+    : 'No home-parish account records available';
+  const churchSignups = activity?.parishSignups ?? [];
+  document.getElementById('adminParishSignups').replaceChildren(
+    ...churchSignups.map(({ name, signups }) => {
+      const item = document.createElement('li');
+      const church = document.createElement('span');
+      church.textContent = name;
+      const count = document.createElement('strong');
+      count.textContent = signups.toLocaleString();
+      item.append(church, count);
+      return item;
+    })
+  );
+  const parishSignupsEmpty = document.getElementById('adminParishSignupsEmpty');
+  parishSignupsEmpty.hidden = churchSignups.length > 0;
+  parishSignupsEmpty.textContent = loading
+    ? 'Loading signups by church…'
+    : activity
+      ? 'No signups in the last 30 days.'
+      : 'Signup counts are unavailable.';
   document.getElementById('adminUserActivityStatus').textContent = loading
     ? 'Loading user and giving activity…'
     : activity
-      ? 'Giving includes guest checkout. Recurring givers count once per metric across parishes. Overdue timing follows the gift schedule.'
+      ? ''
       : 'User and giving activity is unavailable. Use Refresh activity to try again.';
   const details = document.getElementById('adminStoppedGivers');
   const list = document.getElementById('adminStoppedGiversList');

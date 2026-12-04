@@ -1,4 +1,11 @@
 // Generated from src/routes/learn.ts by npm run build:server. Do not edit.
+function isPausedLearnMarketingPage(pathname) {
+  const path = pathname
+    .toLowerCase()
+    .replace(/\/+$/, '')
+    .replace(/\.html$/, '');
+  return /^\/learn(?:\/(?:index|app|pricing|odyssey(?:\/(?:index|faq))?))?$/.test(path);
+}
 const EXACT_ROUTES = /* @__PURE__ */ new Map([
   ['GET /api/learn/meta', 'handleLearnMeta'],
   ['GET /api/learn/dashboard', 'handleLearnDashboard'],
@@ -34,6 +41,12 @@ const METHOD_AGNOSTIC_ROUTES = /* @__PURE__ */ new Map([
   ['/api/learn/google-calendar/sync', 'handleLearnGoogleCalendarSync'],
 ]);
 async function routeLearnRequest({ request, env, url, actions }) {
+  if (['GET', 'HEAD'].includes(request.method) && isPausedLearnMarketingPage(url.pathname)) {
+    return new Response(null, {
+      status: 302,
+      headers: { Location: '/', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' },
+    });
+  }
   const exactAction = EXACT_ROUTES.get(`${request.method} ${url.pathname}`);
   if (exactAction) {
     return exactAction === 'handleLearnMeta' ? actions[exactAction](env) : actions[exactAction](request, env);
@@ -77,4 +90,4 @@ async function routeLearnRequest({ request, env, url, actions }) {
   }
   return null;
 }
-export { routeLearnRequest };
+export { isPausedLearnMarketingPage, routeLearnRequest };

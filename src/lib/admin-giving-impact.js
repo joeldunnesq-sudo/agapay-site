@@ -44,28 +44,59 @@ async function loadAdminUserActivity(env, now = /* @__PURE__ */ new Date()) {
   const months = calendarMonths(now, 12);
   const row = await d1First(
     env,
-    `WITH account_records AS (
+    `WITH donor_accounts AS (
        SELECT lower(trim(email)) AS email, julianday(created_at) AS joined_day,
          strftime('%Y-%m', created_at) AS month,
          COALESCE(julianday(email_verified_at) <= julianday(?1), 0) AS verified,
          NULLIF(trim(json_extract(data, '$.signupCampaign')), '') AS campaign,
-         json_type(data, '$.organicSignup') = 'object' AS organic
+         json_type(data, '$.organicSignup') = 'object' AS organic,
+         COALESCE(NULLIF(trim(default_parish_id), ''), NULLIF(trim(json_extract(data, '$.defaultParishId')), ''), '') AS parish_id,
+         CAST(COALESCE(json_extract(data, '$.pledgeAmountCents'), 0) AS INTEGER) > 0 AS has_pledge
        FROM donors
        WHERE COALESCE(json_extract(data, '$.passwordRecord'), '') <> ''
           OR COALESCE(json_extract(data, '$.passwordHash'), '') <> ''
-     ), accounts AS (
-       SELECT COUNT(*) FILTER (WHERE joined_day IS NULL OR joined_day <= julianday(?1)) AS totalAccounts,
-         COUNT(*) FILTER (WHERE joined_day BETWEEN julianday(?1) - 30 AND julianday(?1)) AS newSignups
-       FROM account_records
-     ), monthly_signups AS (
-       SELECT month, COUNT(*) AS signups, SUM(verified) AS verified
-       FROM account_records WHERE month >= ?2 AND joined_day <= julianday(?1) GROUP BY month
      ), gifts AS (${ONLINE_GIFTS_SQL}), paid_gifts AS (
        SELECT *, julianday(paid_at) AS event_day FROM gifts
        WHERE cents > 0 AND giver IS NOT NULL AND julianday(paid_at) <= julianday(?1)
          AND COALESCE(stripe_subscription_id, '') NOT GLOB 'sub_demo_*'
      ), first_gifts AS (
        SELECT giver, MIN(event_day) AS first_day FROM paid_gifts GROUP BY giver
+     ), signup_submissions AS (
+       SELECT lower(trim(actor_email)) AS email, MIN(julianday(accepted_at)) AS joined_day
+       FROM legal_acceptances
+       WHERE acceptance_source = 'myagapay_account_creation'
+         AND actor_type = 'adult_account_holder'
+         AND trim(actor_email) <> ''
+       GROUP BY lower(trim(actor_email))
+     ), account_records AS (
+       SELECT * FROM donor_accounts
+       UNION ALL
+       -- Preserve a recorded signup-to-gift conversion when the account row is unavailable.
+       -- Terms acceptance also precedes account creation failures, so it alone is insufficient.
+       SELECT submission.email, submission.joined_day, strftime('%Y-%m', submission.joined_day),
+         0, NULL, 0, '', 0
+       FROM signup_submissions AS submission
+       JOIN first_gifts ON giver = submission.email AND first_day >= submission.joined_day
+       WHERE NOT EXISTS (SELECT 1 FROM donor_accounts WHERE email = submission.email)
+     ), accounts AS (
+       SELECT
+         (SELECT COUNT(*) FROM donor_accounts WHERE joined_day IS NULL OR joined_day <= julianday(?1)) AS totalAccounts,
+         COUNT(*) FILTER (WHERE joined_day BETWEEN julianday(?1) - 30 AND julianday(?1)) AS newSignups,
+         COUNT(*) FILTER (WHERE joined_day >= julianday(?1) - 60 AND joined_day < julianday(?1) - 30) AS priorSignups
+       FROM account_records
+     ), monthly_signups AS (
+       SELECT month, COUNT(*) AS signups, SUM(verified) AS verified
+       FROM account_records WHERE month >= ?2 AND joined_day <= julianday(?1) GROUP BY month
+     ), parish_signups AS (
+       SELECT parish_id, COUNT(*) AS signups
+       FROM account_records WHERE joined_day BETWEEN julianday(?1) - 30 AND julianday(?1)
+       GROUP BY parish_id
+     ), named_parish_signups AS (
+       SELECT parish_id, signups, COALESCE(
+         (SELECT MAX(NULLIF(trim(parish_name), '')) FROM registrations WHERE parish_id = parish_signups.parish_id),
+         NULLIF(parish_id, ''), 'No home parish recorded'
+       ) AS name
+       FROM parish_signups ORDER BY (parish_id = ''), signups DESC, name COLLATE NOCASE, parish_id
      ), recent_sources AS (
        SELECT CASE WHEN campaign IS NOT NULL THEN 'campaign' WHEN organic THEN 'organic' ELSE 'unattributed' END AS kind,
          COALESCE(campaign, '') AS name, COUNT(*) AS signups, SUM(verified) AS verified,
@@ -144,7 +175,13 @@ async function loadAdminUserActivity(env, now = /* @__PURE__ */ new Date()) {
          'firstGifts', first_gifts))
          FROM (SELECT * FROM attribution ORDER BY CASE kind WHEN 'campaign' THEN 0 WHEN 'otherCampaigns' THEN 1
            WHEN 'organic' THEN 2 ELSE 3 END, position)) AS signupAttribution,
+       (SELECT json_group_array(json_object('parishId', parish_id, 'name', name, 'signups', signups))
+         FROM named_parish_signups) AS parishSignups,
+       (SELECT json_object('accounts', COUNT(*), 'pledged', COUNT(*) FILTER (WHERE has_pledge))
+         FROM donor_accounts WHERE parish_id <> '' AND (joined_day IS NULL OR joined_day <= julianday(?1))) AS pledgeCoverage,
        (SELECT COUNT(*) FROM first_gifts WHERE first_day >= julianday(?1) - 30) AS firstTimeGivers,
+       (SELECT COUNT(*) FROM first_gifts WHERE first_day >= julianday(?1) - 60 AND first_day < julianday(?1) - 30)
+         AS priorFirstTimeGivers,
        (SELECT COUNT(*) FROM giver_status WHERE active) AS activeRecurringGivers,
        (SELECT COUNT(*) FROM giver_status WHERE needs_payment) AS recurringPaymentIssues,
        (SELECT COUNT(*) FROM stopped_givers) AS stoppedRecurringGivers,
@@ -164,6 +201,8 @@ async function loadAdminUserActivity(env, now = /* @__PURE__ */ new Date()) {
       (month) => growth.find((item) => item.month === month) ?? { month, signups: 0, verified: 0 }
     ),
     signupAttribution: JSON.parse(row.signupAttribution),
+    parishSignups: JSON.parse(row.parishSignups),
+    pledgeCoverage: JSON.parse(row.pledgeCoverage),
     recentlyStopped: JSON.parse(row.recentlyStopped),
   };
 }

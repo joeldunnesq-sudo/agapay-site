@@ -24,11 +24,15 @@ export interface AdminUserActivity {
   totalAccounts: number;
   newSignups: number;
   firstTimeGivers: number;
+  priorSignups: number;
+  priorFirstTimeGivers: number;
   activeRecurringGivers: number;
   recurringPaymentIssues: number;
   stoppedRecurringGivers: number;
   signupGrowth: (SignupCounts & { month: string })[];
   signupAttribution: SignupAttribution[];
+  parishSignups: { parishId: string; name: string; signups: number }[];
+  pledgeCoverage: { accounts: number; pledged: number };
   recentlyStopped: {
     name: string;
     email: string;

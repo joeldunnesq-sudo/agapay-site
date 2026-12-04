@@ -6,8 +6,8 @@ const checks = [
   { name: "home page", method: "GET", path: "/", ok: [200] },
   { name: "onboarding page", method: "GET", path: "/onboarding", ok: [200] },
   { name: "registration page", method: "GET", path: "/register.html", ok: [200] },
-  { name: "learn overview page", method: "GET", path: "/learn", ok: [200] },
-  { name: "learn pricing page", method: "GET", path: "/learn/pricing", ok: [200] },
+  { name: "paused Learn overview", method: "GET", path: "/learn", redirect: "/", ok: [302] },
+  { name: "paused Learn pricing", method: "GET", path: "/learn/pricing", redirect: "/", ok: [302] },
   { name: "Give platform section", method: "GET", path: "/give#platform", ok: [200] },
   { name: "Give security section", method: "GET", path: "/give#security", ok: [200] },
   { name: "Give pricing section", method: "GET", path: "/give#pricing", ok: [200] },
@@ -22,8 +22,8 @@ const checks = [
   { name: "My AGAPAY Learn shell", method: "GET", path: "/myagapay/learn", ok: [200] },
   { name: "My AGAPAY Learn setup shell", method: "GET", path: "/myagapay/learn/setup", ok: [200] },
   { name: "Learn dashboard", method: "GET", path: "/learn/dashboard", ok: [200, 301, 302, 308] },
-  { name: "Odyssey landing", method: "GET", path: "/learn/odyssey", ok: [200, 404] },
-  { name: "Odyssey landing (trailing slash)", method: "GET", path: "/learn/odyssey/", ok: [200, 404] },
+  { name: "paused Odyssey landing", method: "GET", path: "/learn/odyssey", redirect: "/", ok: [302] },
+  { name: "paused Odyssey landing (trailing slash)", method: "GET", path: "/learn/odyssey/", redirect: "/", ok: [302] },
   { name: "Odyssey dashboard", method: "GET", path: "/learn/odyssey/dashboard", ok: [200, 404] },
   { name: "Odyssey dashboard (trailing slash)", method: "GET", path: "/learn/odyssey/dashboard/", ok: [200, 404] },
   { name: "Odyssey dashboard login", method: "GET", path: "/learn/odyssey/dashboard/login", ok: [200] },
@@ -89,16 +89,17 @@ try {
 }
 
 for (const check of checks) {
-  if (check.method === "POST" || check.path.startsWith("/api/")) {
+  if (check.method === "POST" || check.path.startsWith("/api/") || check.redirect) {
     try {
       const response = await context.request.fetch(`${baseUrl}${check.path}`, {
         method: check.method,
         data: check.body,
-        headers: { "content-type": "application/json" }
+        headers: { "content-type": "application/json" },
+        maxRedirects: check.redirect ? 0 : undefined
       });
       
       const status = response.status();
-      const passed = check.ok.includes(status);
+      const passed = check.ok.includes(status) && (!check.redirect || response.headers().location === check.redirect);
       console.log(`${passed ? "PASS" : "FAIL"} ${status} ${check.name} ${check.path}`);
       if (!passed) {
         failures += 1;

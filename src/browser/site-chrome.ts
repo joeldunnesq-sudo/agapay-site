@@ -74,7 +74,6 @@
     if (path === '/give/request-demo' || path.endsWith('/give/request-demo.html')) return 'demo';
     if (path === '/contact' || path.endsWith('/contact.html')) return 'contact';
     if (path === '/about' || path.endsWith('/about.html')) return 'about';
-    if (path === '/learn' || path === '/learn/' || path.startsWith('/learn/')) return 'learn';
     if (path === '/design' || path.endsWith('/design.html')) return 'design';
     if (path === '/marketplace' || path.endsWith('/marketplace.html')) return 'marketplace';
     if (path === '/directory' || path.endsWith('/directory.html')) return 'directory';
@@ -183,7 +182,6 @@
               <h4>Platform</h4>
               <a href="/">AGAPAY Platform</a>
               <a href="/give">AGAPAY Give</a>
-              <a href="/learn">AGAPAY Learn</a>
               <a href="/design">AGAPAY Design</a>
               ${isHomepage ? '' : '<a href="/marketplace">Marketplace</a><a href="/directory">Directory</a>'}
               <a href="/register">Start for free</a>
@@ -198,11 +196,6 @@
               <a href="/give#parish-council">Parish Council</a>
               <a href="/give#why">Why AGAPAY Give</a>
             </nav>
-            <nav class="footer-col" aria-label="AGAPAY Learn">
-              <h4>Learn</h4>
-              <a href="/learn">Overview</a>
-              <a href="/learn/pricing">Pricing</a>
-            </nav>
             <nav class="footer-col" aria-label="Company">
               <h4>Company</h4>
               <a href="/about">About</a>
@@ -212,7 +205,6 @@
               <h4>Account</h4>
               ${SIGN_IN_LINKS.map((item) => `<a class="${item.className}" href="${item.href}">${item.label}</a>`).join('')}
               <a href="${APP_LINK.href}">${APP_LINK.label}</a>
-              <a href="/myagapay/login?next=%2Fmyagapay%2Flearn%2Fdashboard">AGAPAY Learn</a>
             </nav>
             <nav class="footer-col" aria-label="Legal">
               <h4>Legal</h4>

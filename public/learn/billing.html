@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Learn Subscription | AGAPAY</title>
+  <meta name="robots" content="noindex" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicons/favicon-32x32.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <link rel="stylesheet" href="/donor/style.css?v=4467fee9928701de" />
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/service-worker.js", { scope: "/" });
+}
+</script>
+  <script src="/donor/session.js?v=e479b54f91c85d66"></script>
+  <script src="/myagapay-shell.js?v=4bfd665fbbcbe582" defer></script>
+  <script src="/donor/controllers/calendar.js?v=d4a02be96ed24b8b" defer></script>
+  <script src="/donor/controllers/history.js?v=9be5a061b27e5a45" defer></script>
+  <script src="/donor/controllers/sacraments.js?v=0fcb331d33fa2cd0" defer></script>
+  <script src="/donor/app.js?v=91ad638bdedc4186" defer></script>
+  <link rel="stylesheet" href="/styles/numbers.css" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/app/apple-touch-icon-blue.png" />
+  <meta name="theme-color" content="#061522" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="My AGAPAY" />
+</head>
+<body class="donor-mobile-page donor-settings-page">
+  <main class="content donor-mobile-content">
+    <div class="page">
+      <div class="notice" id="donorStatus" style="display:none;margin-bottom:1rem;" role="status"></div>
+    <section class="card section-gap" id="learnSubscriptionCard">
+      <div class="card-header">
+        <div class="card-title"><span class="card-icon"><svg viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h5a4 4 0 0 1 3 1.35A4 4 0 0 1 17 3h1a2 2 0 0 1 2 2v14.5"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H11a3 3 0 0 1 3 3 3 3 0 0 1 3-3h.5A2.5 2.5 0 0 1 20 19.5"/></svg></span> AGAPAY Learn Subscription</div>
+        <span class="status-pill" id="learnBillingStatusPill">Checking...</span>
+      </div>
+      <div class="card-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Plan</label>
+            <div class="form-help" id="learnBillingPlan">Loading AGAPAY Learn billing...</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Renewal</label>
+            <div class="form-help" id="learnBillingRenewal">Checking subscription status.</div>
+          </div>
+        </div>
+        <p class="form-help" id="learnBillingHelp">Manage the Learn subscription tied to this My AGAPAY account.</p>
+        <div class="btn-row section-gap">
+          <a class="btn btn-ghost" href="/myagapay/learn">Open Learn</a>
+          <button class="btn btn-ghost" id="learnCancelSubscriptionButton" type="button" onclick="cancelLearnSubscription(this)" hidden>Cancel Learn subscription</button>
+        </div>
+      </div>
+    </section>
+    </div>
+  </main>
+  <script>document.addEventListener("DOMContentLoaded", () => loadDonorSettingsPage());</script>
+</body>
+</html>
