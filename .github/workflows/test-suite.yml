@@ -25,7 +25,8 @@ jobs:
 
   suites:
     name: Tests (${{ matrix.group }})
-    runs-on: ubuntu-latest
+    # Pin Chromium's system dependencies and fonts to a stable runner image.
+    runs-on: ${{ startsWith(matrix.group, 'browser-') && 'ubuntu-24.04' || 'ubuntu-latest' }}
     strategy:
       # Preserve results from independent suites even when another suite fails.
       fail-fast: false
