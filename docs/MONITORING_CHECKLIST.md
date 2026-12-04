@@ -42,6 +42,14 @@ Last verified: 2026-08-16 (America/Chicago)
 5. During launch week, review Resend **Emails** and **Logs** for verification, invitation, receipt, and administrative mail. The admin-only **Launch email diagnostics** control sends those four real templates and can add one deliberate Resend test bounce without creating a donor, donation, payment, or parish registration.
 6. Latest owner-run evidence: `/docs/reports/email-monitoring-evidence-2026-08-16.md`.
 
+### Trace a My AGAPAY verification link
+
+1. In Resend **Emails**, find the verification message by recipient and copy its email ID.
+2. In Cloudflare **Workers & Pages → agapay-site → Observability**, find `donor.email_verification.send` using `metadata.providerMessageId`. The event records whether the provider accepted the email and whether AGAPAY saved the new link.
+3. Use `metadata.linkFingerprint` to find `donor.email_verification.check` events for that exact link. Check `metadata.outcome` and `metadata.status`. `link_mismatch` means the submitted link differs from the active link. A newer send with the same `metadata.emailHash` and `metadata.saved: true` shows when a resend replaced it. `already_verified` means the account was already active when the request arrived.
+
+The Worker records a SHA-256 hash of the normalized recipient address and a separate, domain-specific fingerprint of the link credential. Use the Resend message ID to look up the recipient. An invalid credential format may have no fingerprint. Keep the verification URL and credential out of support notes.
+
 ## 3. Stripe webhook monitoring
 
 1. In Stripe Workbench, review both AGAPAY event destinations and their recent deliveries.

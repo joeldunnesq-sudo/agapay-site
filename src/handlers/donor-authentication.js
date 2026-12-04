@@ -54,7 +54,7 @@ import {
 } from './parish.js';
 import './parish-commemorations.js';
 import './parish-giving-catalog.js';
-import { sendDonorVerificationEmail } from './donor-password-recovery.js';
+import { logDonorEmailVerification, sendDonorVerificationEmail } from './donor-password-recovery.js';
 import './donor.js';
 import './donor-profile.js';
 import './donor-giving.js';
@@ -249,7 +249,18 @@ async function handleDonorSignup(request, env) {
   const emailResult = await sendDonorVerificationEmail(env, donor, verificationUrl);
   donor.emailVerificationStatus = emailResult.status || '';
   donor.emailVerificationDetail = emailResult.detail || '';
-  await saveDonor(env, donor);
+  let saved = false;
+  try {
+    await saveDonor(env, donor);
+    saved = true;
+  } finally {
+    await logDonorEmailVerification(env, email, verificationToken, {
+      kind: 'send',
+      outcome: emailResult.status,
+      providerMessageId: emailResult.id || null,
+      saved,
+    });
+  }
   return json(
     {
       ok: true,
