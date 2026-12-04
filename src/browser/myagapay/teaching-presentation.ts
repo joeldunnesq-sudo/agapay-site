@@ -695,7 +695,7 @@ function toggleKoinoniaPodcastPlayerExpanded(force?: boolean) {
   button?.setAttribute('aria-expanded', String(expanded));
   if (expanded) full?.querySelector<HTMLElement>('header > button')?.focus();
   else {
-    koinoniaPodcastState.videoControls?.showAudio();
+    koinoniaPodcastState.videoControls?.minimize();
     toggleKoinoniaPodcastActions(false);
     toggleKoinoniaPodcastDetails(false);
     toggleKoinoniaPodcastQueue(false);
@@ -779,14 +779,16 @@ function renderPodcastEpisodeVideo(episode: TeachingEpisode) {
   const controls = koinoniaPodcastState.videoControls;
   if (!controls) return;
   const isPodcast = isPodcastEpisode(episode);
-  controls.setEpisode(isPodcast ? (episode.video ?? null) : null, episode.title);
+  controls.setEpisode(isPodcast ? (episode.video ?? null) : null, episode.title, episode.episodeKey);
 
   // Saved episodes from before video support may still have the older metadata.
   if (isPodcast && episode.video === undefined && episode.xmlUrl) {
     void resolveKoinoniaProgressEpisode({ feedUrl: episode.xmlUrl, episodeKey: episode.episodeKey })
       .then((refreshed) => {
         episode.video = refreshed.video ?? null;
-        if (koinoniaPodcastState.currentEpisode === episode) controls.setEpisode(episode.video, episode.title);
+        if (koinoniaPodcastState.currentEpisode === episode) {
+          controls.setEpisode(episode.video, episode.title, episode.episodeKey);
+        }
       })
       .catch(() => {});
   }
@@ -1056,11 +1058,10 @@ function updateKoinoniaPodcastPlayer() {
     updateKoinoniaSliderProgress(slider, media.currentTime, duration);
   }
   time.textContent = `${podcastTime(preview(progress))} / ${podcastTime(duration)}`;
-  toggle.innerHTML = koinoniaIcon(audio.paused ? 'play' : 'pause');
-  toggle.setAttribute('aria-label', audio.paused ? 'Play' : 'Pause');
-  if (fullToggle) {
-    fullToggle.innerHTML = koinoniaIcon(media.paused ? 'play' : 'pause');
-    fullToggle.setAttribute('aria-label', media.paused ? 'Play' : 'Pause');
+  for (const button of [toggle, fullToggle]) {
+    if (!button) continue;
+    button.innerHTML = koinoniaIcon(media.paused ? 'play' : 'pause');
+    button.setAttribute('aria-label', media.paused ? 'Play' : 'Pause');
   }
   const elapsed = document.getElementById('koinoniaPodcastElapsed');
   const remaining = document.getElementById('koinoniaPodcastRemaining');

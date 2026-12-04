@@ -1,0 +1,95 @@
+type PodcastCheckpoint = import('./teaching-contracts.js').TeachingProgress & { completed?: boolean };
+type PodcastCheckpointEpisode = import('./teaching-contracts.js').TeachingEpisode;
+
+function podcastNearEnd(position: number, duration: number) {
+  return duration > 0 && Math.round(position) >= Math.max(0, Math.round(duration) - 5);
+}
+
+function readPodcastAudioCheckpoint(
+  episode: PodcastCheckpointEpisode | null,
+  { completed = false, allowStart = false }: { completed?: boolean; allowStart?: boolean } = {}
+): PodcastCheckpoint | null {
+  const audio = document.getElementById('koinoniaPodcastAudio') as HTMLAudioElement | null;
+  if (!audio?.src || !episode || episode.live || episode.trackProgress === false) return null;
+  if (!allowStart && !completed && audio.currentTime < 1) return null;
+  const duration = Number.isFinite(audio.duration) ? audio.duration : Number(episode.durationSeconds || 0);
+  return {
+    episodeKey: episode.episodeKey,
+    feedUrl: episode.xmlUrl,
+    showTitle: episode.show || 'Orthodox Podcast',
+    episodeTitle: episode.title || 'Untitled episode',
+    positionSeconds: completed ? Math.max(audio.currentTime, duration) : audio.currentTime,
+    durationSeconds: duration || null,
+    updatedAt: new Date().toISOString(),
+    completed: completed || podcastNearEnd(audio.currentTime, duration),
+  };
+}
+
+function podcastCheckpointDue(lastSaved: number) {
+  return performance.now() - lastSaved >= 2000;
+}
+
+function podcastCheckpointStorageKey(mode: 'audio' | 'video') {
+  try {
+    const session = window.AGAPAYDonorSession?.session();
+    const email = session?.email.trim().toLowerCase();
+    return session?.token && email ? `agapay:podcast-progress:v1:${mode}:${email}` : '';
+  } catch {
+    return '';
+  }
+}
+
+function readPodcastCheckpoints(key: string): PodcastCheckpoint[] {
+  if (!key) return [];
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(saved)
+      ? saved.filter(
+          (item) =>
+            typeof item?.episodeKey === 'string' &&
+            Number.isFinite(item.positionSeconds) &&
+            typeof item.updatedAt === 'string'
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function updatePodcastCheckpoint(key: string, checkpoint: PodcastCheckpoint, acknowledged = false) {
+  if (!key) return;
+  try {
+    const items = readPodcastCheckpoints(key);
+    const current = items.find((item) => item.episodeKey === checkpoint.episodeKey);
+    if (
+      acknowledged &&
+      (!current ||
+        current.updatedAt !== checkpoint.updatedAt ||
+        current.positionSeconds !== checkpoint.positionSeconds ||
+        current.completed !== checkpoint.completed)
+    ) {
+      return;
+    }
+    const remaining = items.filter((item) => item.episodeKey !== checkpoint.episodeKey);
+    if (!acknowledged) remaining.unshift(checkpoint);
+    localStorage.setItem(key, JSON.stringify(remaining.slice(0, 50)));
+  } catch {
+    // Server-side saves can continue if this device cannot write to storage.
+  }
+}
+
+function podcastCheckpointTime(value?: string) {
+  // The server stores UTC timestamps in SQLite's date-time format.
+  const timestamp = value?.includes(' ') ? value.replace(' ', 'T') + 'Z' : value;
+  return Date.parse(timestamp || '') || 0;
+}
+
+function mergePodcastCheckpoints(items: PodcastCheckpoint[]) {
+  const saved = new Map(items.map((item) => [item.episodeKey, item]));
+  for (const item of readPodcastCheckpoints(podcastCheckpointStorageKey('audio'))) {
+    if (podcastCheckpointTime(item.updatedAt) < podcastCheckpointTime(saved.get(item.episodeKey)?.updatedAt)) continue;
+    if (item.completed) saved.delete(item.episodeKey);
+    else saved.set(item.episodeKey, item);
+  }
+  return [...saved.values()].sort((a, b) => podcastCheckpointTime(b.updatedAt) - podcastCheckpointTime(a.updatedAt));
+}

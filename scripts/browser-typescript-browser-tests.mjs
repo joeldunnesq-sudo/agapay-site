@@ -5,7 +5,11 @@ import { readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import { appAssetUrl } from './lib/app-asset-versions.mjs';
-import { assertMyAgapayPodcastVideo, servePodcastVideoFixture } from './lib/myagapay-podcast-video-browser.mjs';
+import {
+  assertMyAgapayPodcastResume,
+  assertMyAgapayPodcastVideo,
+  servePodcastVideoFixture,
+} from './lib/myagapay-podcast-video-browser.mjs';
 import { repoRoot } from './lib/server-typescript.mjs';
 
 const publicRoot = resolve(repoRoot, 'public');
@@ -499,7 +503,8 @@ try {
     teachingContext.on('page', (page) => page.on('pageerror', (error) => teachingErrors.push(error.message)));
     let position = 42,
       postRead = false,
-      offlineMedia = false;
+      offlineMedia = false,
+      blockProgressSync = false;
     const feedUrl = 'https://feed.test/show.xml';
     const longPodcastTitle =
       'On the road to Emmaus: finding prayer, hope, and hospitality in the ordinary parts of our lives';
@@ -616,6 +621,11 @@ try {
           queueMicrotask(() => this.dispatchEvent(new Event('seeked')));
         },
       });
+      window.teachingFixture.advanceAudio = (position, event) => {
+        const audio = document.getElementById('koinoniaPodcastAudio');
+        positions.set(audio, position);
+        if (event) audio.dispatchEvent(new Event(event));
+      };
       HTMLAudioElement.prototype.play = function () {
         if (window.teachingFixture.blockNextAudioPlay) {
           window.teachingFixture.blockNextAudioPlay = false;
@@ -644,7 +654,14 @@ try {
       if (url.href === 'https://media.test/two.webm')
         return servePodcastVideoFixture(route, resolve(publicRoot, 'videos/design/the-elc.webm'));
       if (request.resourceType() === 'script') {
-        if (['/donor/session.js', '/myagapay/teaching.js', '/myagapay/teaching-presentation.js'].includes(url.pathname))
+        if (
+          [
+            '/donor/session.js',
+            '/myagapay/teaching.js',
+            '/myagapay/teaching-presentation.js',
+            '/myagapay/podcast-player-support.js',
+          ].includes(url.pathname)
+        )
           return route.continue();
         return route.fulfill({ contentType: 'text/javascript', body: '' });
       }
@@ -675,6 +692,7 @@ try {
         return route.fulfill({ json: { ok: true } });
       }
       if (url.pathname === '/api/listen/progress') {
+        if (blockProgressSync) return route.abort('internetdisconnected');
         if (request.method() === 'POST') {
           if (body?.episodeKey === 'episode-one' && typeof body.positionSeconds === 'number')
             position = body.positionSeconds;
@@ -1076,6 +1094,9 @@ try {
     await teachingPage.waitForFunction(() => window.teachingFixture.played.at(-1)?.startsWith('blob:'));
     await teachingPage.locator('#koinoniaPodcastAudio').evaluate((audio) => audio.pause());
     assert.ok(teachingApi.some((r) => r.path === '/api/listen/progress' && r.body?.positionSeconds === 80));
+    offlineMedia = false;
+    blockProgressSync = true;
+    await assertMyAgapayPodcastResume(teachingPage, origin + resumeUrl + '&player=full');
     assert.ok(
       teachingApi
         .filter((r) => r.path !== '/api/listen/rss' && r.path !== '/api/listen/search')

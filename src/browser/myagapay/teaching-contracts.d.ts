@@ -107,7 +107,8 @@ export interface TeachingPodcastState {
   expanded: boolean;
   videoControls?: {
     readonly activeVideo: HTMLVideoElement | null;
-    setEpisode(video: TeachingEpisodeVideo | null, title: string): void;
+    setEpisode(video: TeachingEpisodeVideo | null, title: string, episodeKey: string): void;
+    minimize(): void;
     showAudio(): void;
   };
   sleepTimer: number | null;

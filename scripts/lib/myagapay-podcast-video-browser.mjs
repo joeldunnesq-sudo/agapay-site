@@ -68,17 +68,37 @@ export async function assertMyAgapayPodcastVideo(teachingPage, episodeUrl) {
   });
   if (await video.evaluate((element) => element.paused)) await play.click();
   await hasPlaybackState(false);
+  const positionBeforeMinimizing = await video.evaluate((element) => element.currentTime);
+  await fullPlayer.getByRole('button', { name: 'Close full-screen player' }).click();
+  assert.equal(await fullPlayer.isVisible(), false);
+  const miniPlay = teachingPage.locator('#koinoniaPodcastPlayToggle');
+  assert.equal(await miniPlay.getAttribute('aria-label'), 'Pause');
+  await teachingPage.waitForFunction(
+    (position) => document.querySelector('#koinoniaPodcastVideoPane video').currentTime > position + 0.25,
+    positionBeforeMinimizing
+  );
+  await miniPlay.click();
+  await hasPlaybackState(true);
+  const minimizedPosition = await video.evaluate((element) => element.currentTime);
+  await teachingPage.getByRole('button', { name: 'Open Now Playing' }).click();
+  assert.equal(await videoSwitch.getAttribute('aria-checked'), 'true');
+  assert.equal(await video.evaluate((element) => element.currentTime), minimizedPosition);
+  await play.click();
+  await hasPlaybackState(false);
   await play.click();
   await hasPlaybackState(true);
-  await timeline.evaluate((slider) => {
-    slider.value = '500';
-    slider.dispatchEvent(new Event('input', { bubbles: true }));
-    slider.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-  await teachingPage.waitForFunction(() => {
-    const media = document.querySelector('#koinoniaPodcastVideoPane video');
-    return Math.abs(media.currentTime - media.duration / 2) < 0.1;
-  });
+  const seekToMiddle = async () => {
+    await timeline.evaluate((slider) => {
+      slider.value = '500';
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+      slider.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await teachingPage.waitForFunction(() => {
+      const media = document.querySelector('#koinoniaPodcastVideoPane video');
+      return !media.seeking && Math.abs(media.currentTime - media.duration / 2) < 0.1;
+    });
+  };
+  await seekToMiddle();
   await skipBack.click();
   await teachingPage.waitForFunction(() => {
     const media = document.querySelector('#koinoniaPodcastVideoPane video');
@@ -93,6 +113,8 @@ export async function assertMyAgapayPodcastVideo(teachingPage, episodeUrl) {
   assert.equal(await video.evaluate((element) => element.playbackRate), 1.5);
   await fullPlayer.getByRole('combobox', { name: 'Playback speed' }).selectOption('1.25');
   assert.equal(await audio.evaluate((element) => element.currentTime), audioPosition);
+  await seekToMiddle();
+  const savedVideoPosition = await video.evaluate((element) => element.currentTime);
   assert.equal(await videoSwitch.getAttribute('aria-checked'), 'true');
   await teachingPage.evaluate(async () => {
     await window.loadKoinoniaPodcastLatest();
@@ -107,7 +129,13 @@ export async function assertMyAgapayPodcastVideo(teachingPage, episodeUrl) {
   assert.equal(await play.getAttribute('aria-label'), 'Play');
 
   await openFullEpisode('episode-two');
-  await videoSwitch.waitFor();
+  await videoSwitch.click();
+  await teachingPage.waitForFunction(
+    (position) => Math.abs(document.querySelector('#koinoniaPodcastVideoPane video').currentTime - position) < 0.5,
+    savedVideoPosition,
+    { timeout: 2500 }
+  );
+  await videoSwitch.click();
   const upNext = fullPlayer.locator('#podcastUpNext');
   const sleep = fullPlayer.getByRole('combobox', { name: 'Sleep timer' });
   const originalViewport = teachingPage.viewportSize();
@@ -150,4 +178,28 @@ export async function assertMyAgapayPodcastVideo(teachingPage, episodeUrl) {
     await videoSwitch.click();
     assert.equal(await videoPane.locator(element).getAttribute('src'), null);
   }
+}
+
+export async function assertMyAgapayPodcastResume(teachingPage, episodeUrl) {
+  await teachingPage.setViewportSize({ width: 393, height: 873 });
+  await teachingPage.goto(episodeUrl);
+  const audio = teachingPage.locator('#koinoniaPodcastAudio');
+  await teachingPage.waitForFunction(() => !document.getElementById('koinoniaPodcastAudio').paused);
+  const localPosition = () => {
+    const key = 'agapay:podcast-progress:v1:audio:listener@example.test';
+    const saved = JSON.parse(localStorage.getItem(key) ?? '[]');
+    return saved.find((item) => item.episodeKey === 'episode-one')?.positionSeconds;
+  };
+  await teachingPage.evaluate(() => window.teachingFixture.advanceAudio(121));
+  await teachingPage.waitForFunction(() => performance.now() >= 2000);
+  await teachingPage.evaluate(() => window.teachingFixture.advanceAudio(121, 'timeupdate'));
+  assert.equal(await teachingPage.evaluate(localPosition), 121);
+  await teachingPage.evaluate(() => {
+    window.teachingFixture.advanceAudio(124);
+    window.dispatchEvent(new PageTransitionEvent('pagehide'));
+  });
+  assert.equal(await teachingPage.evaluate(localPosition), 124);
+  await teachingPage.reload();
+  await teachingPage.waitForFunction(() => !document.getElementById('koinoniaPodcastAudio').paused);
+  assert.equal(await audio.evaluate((element) => element.currentTime), 124);
 }

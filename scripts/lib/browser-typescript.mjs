@@ -136,15 +136,25 @@ export const browserTypeScriptEntries = Object.freeze([
     ],
   },
   {
+    source: 'src/browser/myagapay/podcast-video.ts',
+    classicSupportSources: ['src/browser/myagapay/podcast-progress.ts'],
+    output: 'public/myagapay/podcast-player-support.js',
+    declarationsOnly: true,
+  },
+  {
     source: 'src/browser/myagapay/teaching-presentation.ts',
-    classicSupportSources: ['src/browser/myagapay/podcast-up-next-drag.ts', 'src/browser/myagapay/podcast-video.ts'],
+    classicSupportSources: ['src/browser/myagapay/podcast-up-next-drag.ts'],
+    runtimeSupportSources: ['src/browser/myagapay/podcast-video.ts'],
     output: 'public/myagapay/teaching-presentation.js',
     declarationsOnly: true,
   },
   {
     source: 'src/browser/myagapay/teaching.ts',
     output: 'public/myagapay/teaching.js',
-    runtimeSupportSources: ['src/browser/myagapay/teaching-presentation.ts'],
+    runtimeSupportSources: [
+      'src/browser/myagapay/teaching-presentation.ts',
+      'src/browser/myagapay/podcast-progress.ts',
+    ],
   },
   {
     source: 'src/browser/myagapay/groups-presentation.ts',
