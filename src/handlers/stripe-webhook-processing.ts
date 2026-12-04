@@ -590,9 +590,10 @@ export async function processStripeWebhookEvent(env: StripeHandlerEnv, event: St
     // the actionable stewardship signal; created/updated/paused/resumed
     // aren't needed for that metric.
     if (object.metadata?.donor_email && event.type === 'customer.subscription.deleted') {
-      const cancelledAt = object.canceled_at || event.created || Math.floor(Date.now() / 1000);
+      const cancellationKey = object.canceled_at || event.created || Math.floor(Date.now() / 1000);
+      const endedAt = new Date((object.ended_at || event.created || cancellationKey) * 1000).toISOString();
       await storeDonorOffering(env, {
-        id: `sub_cancel_${object.id}_${cancelledAt}`,
+        id: `sub_cancel_${object.id}_${cancellationKey}`,
         donorEmail: object.metadata.donor_email,
         donorName: object.metadata.donor_name || '',
         parishId: object.metadata.parish_id || '',
@@ -609,8 +610,9 @@ export async function processStripeWebhookEvent(env: StripeHandlerEnv, event: St
         stripeCustomerId: object.customer || '',
         stripeSubscriptionId: object.id || '',
         stripeLivemode: event.livemode,
-        createdAt: new Date(cancelledAt * 1000).toISOString(),
-      }).catch(() => {});
+        cancelledAt: endedAt,
+        createdAt: endedAt,
+      });
       return;
     }
 

@@ -282,6 +282,7 @@ function renderGrowthBars(summary, mode) {
 }
 function renderPlatformGrowth(summary, givingLoading = false) {
   if (summary?.overviewMetrics) renderAdminOverviewMetrics(summary.overviewMetrics);
+  renderAdminUserActivity(summary.userActivity, givingLoading);
   latestPlatformSummary = summary || null;
   renderProductOverview();
   const givingPane = document.getElementById('givingImpactPane');
@@ -1318,6 +1319,7 @@ async function setSacramentsEnabledFromDetail(parishId, enabled, btn) {
 }
 async function loadPlatformSummary(btn) {
   window.loadParishRelationships?.();
+  void loadAdminSearchConsole();
   if (btn) {
     btn.classList.add('loading');
     btn.disabled = true;

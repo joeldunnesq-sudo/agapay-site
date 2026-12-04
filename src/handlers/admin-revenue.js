@@ -20,11 +20,13 @@ import {
   loadAdminPaymentAttention,
   loadAdminRecurringGivingMetrics,
   loadAdminReportedOutsideGiving,
+  loadAdminUserActivity,
   validGivingReportDate,
 } from '../lib/admin-giving-impact.js';
 import { nonprofitThresholdRisk } from '../lib/nonprofit-pricing.js';
 import { summarizeStoredStripeVolume } from '../lib/stripe-volume.js';
 import { buildAdminOverviewMetrics } from '../lib/admin-overview-metrics.js';
+import { loadAdminSearchConsole } from '../lib/admin-search-console.js';
 import '../lib/registrations.js';
 import { monthLabel } from '../lib/format.js';
 import { subscriptionReady, subscriptionTier } from '../lib/subscriptions.js';
@@ -168,6 +170,13 @@ async function handleAdminPlatformSummary(request, env) {
   const now = /* @__PURE__ */ new Date();
   const search = new URL(request.url).searchParams;
   const view = search.get('view');
+  if (view === 'search-console') {
+    try {
+      return json(await loadAdminSearchConsole(env));
+    } catch {
+      return json({ status: 'unavailable' }, { status: 503 });
+    }
+  }
   if (view === 'church-csv') {
     const start = search.get('start') || '';
     const end = search.get('end') || '';
@@ -316,13 +325,17 @@ async function handleAdminPlatformSummary(request, env) {
   const ytdDonationsCents = monthly.reduce((sum, item) => sum + item.ytdDonationsCents, 0);
   const giftCount = monthly.reduce((sum, item) => sum + item.giftCount, 0);
   const subscriptionRevenue = buildSubscriptionRevenueSummary(revenueRegistrations);
-  const [givingImpact, organicSignups] = await Promise.all([
+  const [givingImpact, organicSignups, userActivity] = await Promise.all([
     loadAdminGivingImpact(env, now).catch((error) => {
       console.error('Admin giving impact query failed', error);
       return null;
     }),
     loadOrganicSignups(env, now).catch((error) => {
       console.error('Admin organic signups query failed', error);
+      return null;
+    }),
+    loadAdminUserActivity(env, now).catch((error) => {
+      console.error('Admin user activity query failed', error);
       return null;
     }),
   ]);
@@ -333,6 +346,7 @@ async function handleAdminPlatformSummary(request, env) {
       generatedAt: now.toISOString(),
       overviewMetrics: buildAdminOverviewMetrics(revenueRegistrations, now, totalRegistered),
       organicSignups,
+      userActivity,
       totalRegistered,
       totalVerified,
       connectedStripeAccounts,

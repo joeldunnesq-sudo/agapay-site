@@ -22,6 +22,231 @@ interface AdminOverviewMetrics extends AdminTierMetrics {
 // Missing/incomplete results are deliberately rendered as unavailable, never as zero.
 type AdminOverviewMetricsInput = AdminOverviewMetrics | { readonly complete?: false } | null | undefined;
 
+type AdminUserActivityData = import('../../lib/admin-giving-impact-contracts.js').AdminUserActivity;
+type AdminSearchConsoleReport = import('../../lib/admin-search-console-contracts.js').SearchConsoleReport;
+type AdminSearchConsoleReply = import('../../lib/admin-search-console-contracts.js').SearchConsoleReply;
+
+function renderSearchTrend(svg: Element, values: number[], label: string) {
+  const width = 400;
+  const height = 62;
+  const peak = Math.max(1, ...values);
+  const points = values.map(
+    (value, index) => `${(width * index) / Math.max(1, values.length - 1)},${height - (height * value) / peak}`
+  );
+  const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  line.setAttribute('points', points.join(' '));
+  line.setAttribute('vector-effect', 'non-scaling-stroke');
+  svg.setAttribute('aria-label', `${label} by day, from 0 to ${Math.max(0, ...values)}`);
+  svg.replaceChildren(line);
+}
+
+function renderAdminSearchConsole(report: AdminSearchConsoleReport) {
+  const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  document.getElementById('adminSearchPeriod')!.textContent =
+    `${shortDate.format(new Date(report.startDate))} – ${shortDate.format(new Date(report.endDate))} · 28 days of Google web search`;
+  const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
+  const { current, previous } = report;
+  const metrics = {
+    impressions: current.impressions.toLocaleString(),
+    clicks: current.clicks.toLocaleString(),
+    ctr: current.ctr == null ? '—' : percent.format(current.ctr),
+    position: current.position == null ? '—' : current.position.toFixed(1),
+  };
+  for (const [metric, value] of Object.entries(metrics)) {
+    const tile = document.querySelector(`[data-search-metric="${metric}"]`)!;
+    tile.querySelector('dd')!.textContent = value;
+    const prior = previous[metric as keyof typeof previous];
+    const formatted =
+      prior == null
+        ? '—'
+        : metric === 'ctr'
+          ? percent.format(prior)
+          : prior.toLocaleString('en-US', {
+              maximumFractionDigits: metric === 'position' ? 1 : 0,
+            });
+    tile.querySelector('small')!.textContent = `${formatted} in the prior 28 days`;
+  }
+  renderSearchTrend(
+    document.getElementById('adminSearchImpressionsTrend')!,
+    report.daily.map((day) => day.impressions),
+    'Impressions'
+  );
+  renderSearchTrend(
+    document.getElementById('adminSearchClicksTrend')!,
+    report.daily.map((day) => day.clicks),
+    'Clicks'
+  );
+  const pageList = document.getElementById('adminSearchPages')!;
+  document.getElementById('adminSearchPagesEmpty')!.hidden = report.pages.length > 0;
+  pageList.replaceChildren(
+    ...report.pages.map((page) => {
+      const entry = document.createElement('li');
+      const title = document.createElement('strong');
+      const parsed = URL.canParse(page.url) ? new URL(page.url) : null;
+      title.textContent = parsed?.pathname ?? page.url;
+      title.title = page.url;
+      const counts = document.createElement('small');
+      counts.textContent = `${page.clicks.toLocaleString()} ${page.clicks === 1 ? 'click' : 'clicks'} · ${page.impressions.toLocaleString()} ${page.impressions === 1 ? 'impression' : 'impressions'}`;
+      entry.append(title, counts);
+      return entry;
+    })
+  );
+}
+
+/* exported loadAdminSearchConsole */
+async function loadAdminSearchConsole(): Promise<void> {
+  const card = document.getElementById('adminSearchConsoleCard');
+  const button = document.getElementById('adminSearchRefresh') as HTMLButtonElement | null;
+  if (!card || !button || button.disabled) return;
+  const data = document.getElementById('adminSearchData')!;
+  const status = document.getElementById('adminSearchStatus')!;
+  button.disabled = true;
+  card.setAttribute('aria-busy', 'true');
+  status.textContent = 'Loading Google Search reach…';
+  try {
+    const response = await fetch('/api/admin/platform-summary?view=search-console', { headers: authHeaders() });
+    const result = (await response.json()) as AdminSearchConsoleReply & { error?: string };
+    if (handleAuthFailure(response, result)) return;
+    if (response.ok && result.status === 'ready') {
+      renderAdminSearchConsole(result.report);
+      data.hidden = false;
+      const syncedAt = new Date(result.syncedAt);
+      const syncNote = Number.isFinite(syncedAt.getTime())
+        ? ` Last synced ${new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(syncedAt)}.`
+        : '';
+      status.textContent = 'Finalized Google Search Console data. Reporting dates use Pacific Time.' + syncNote;
+    } else if (result.status === 'awaitingSync') {
+      data.hidden = true;
+      status.textContent = 'Waiting for the first Google Search Console sync.';
+    } else {
+      throw new Error('Search Console unavailable');
+    }
+  } catch {
+    status.textContent = data.hidden
+      ? 'Google Search reach is unavailable. Use Refresh reach to try again.'
+      : 'Refresh unavailable. Showing the last loaded Search Console report.';
+  } finally {
+    card.setAttribute('aria-busy', 'false');
+    button.disabled = false;
+  }
+}
+
+function renderAdminSignupCharts(activity: AdminUserActivityData | null | undefined) {
+  const charts = document.getElementById('adminSignupCharts')!;
+  const growth = document.getElementById('adminSignupGrowth')!;
+  const readout = document.getElementById('adminSignupGrowthReadout')!;
+  const sources = document.getElementById('adminSignupSources')!;
+  const months = activity?.signupGrowth ?? [];
+  charts.hidden = !months.length;
+  growth.replaceChildren();
+  sources.replaceChildren();
+  if (!months.length) return;
+
+  const formatMonth = (month: string, monthStyle: 'short' | 'long', year?: 'numeric') =>
+    new Intl.DateTimeFormat('en-US', { month: monthStyle, year, timeZone: 'UTC' }).format(new Date(month + '-01'));
+  const maxSignups = Math.max(1, ...months.map((month) => month.signups));
+  document.getElementById('adminSignupGrowthMax')!.textContent = new Intl.NumberFormat('en-US', {
+    notation: 'compact',
+  }).format(maxSignups);
+  const bar = (count: number, max: number, color: 'signups' | 'verified' | 'first-gifts') => {
+    const segment = document.createElement('span');
+    segment.className = 'signup-bar signup-bar-' + color;
+    segment.style.setProperty('--signup-share', `${(count / max) * 100}%`);
+    return segment;
+  };
+  const columns = months.map((month) => {
+    const column = document.createElement('button');
+    column.type = 'button';
+    column.className = 'signup-month';
+    const name = formatMonth(month.month, 'long', 'numeric');
+    const label = `${name} · ${month.signups.toLocaleString()} signups · ${month.verified.toLocaleString()} verified`;
+    column.setAttribute('aria-label', label);
+    column.title = label;
+    const track = document.createElement('span');
+    track.className = 'signup-month-track';
+    track.setAttribute('aria-hidden', 'true');
+    track.append(bar(month.signups, maxSignups, 'signups'), bar(month.verified, maxSignups, 'verified'));
+    const caption = document.createElement('span');
+    caption.textContent = formatMonth(month.month, 'short');
+    column.append(track, caption);
+    const select = () => {
+      growth.querySelector('.selected')?.classList.remove('selected');
+      column.classList.add('selected');
+      readout.textContent = label;
+    };
+    column.addEventListener('click', select);
+    column.addEventListener('focus', select);
+    return column;
+  });
+  growth.append(...columns);
+  columns.at(-1)?.click();
+
+  const attribution = activity?.signupAttribution ?? [];
+  document.getElementById('adminSignupSourcesEmpty')!.hidden = attribution.length > 0;
+  const maxSource = Math.max(1, ...attribution.map((source) => source.signups));
+  const labels = { otherCampaigns: 'Other tagged campaigns', organic: 'Organic search', unattributed: 'Unattributed' };
+  const percent = new Intl.NumberFormat('en-US', { style: 'percent' });
+  for (const source of attribution) {
+    const row = document.createElement('li');
+    const title = document.createElement('strong');
+    title.textContent = source.kind === 'campaign' ? source.name : labels[source.kind];
+    const track = document.createElement('div');
+    track.className = 'signup-source-track';
+    track.setAttribute('aria-hidden', 'true');
+    track.append(
+      bar(source.signups, maxSource, 'signups'),
+      bar(source.verified, maxSource, 'verified'),
+      bar(source.firstGifts, maxSource, 'first-gifts')
+    );
+    const counts = document.createElement('small');
+    counts.textContent = `${source.signups.toLocaleString()} signups · ${source.verified.toLocaleString()} verified · ${source.firstGifts.toLocaleString()} ${source.firstGifts === 1 ? 'first gift' : 'first gifts'} (${percent.format(source.firstGifts / source.signups)})`;
+    row.append(title, track, counts);
+    sources.append(row);
+  }
+}
+
+/* exported renderAdminUserActivity */
+function renderAdminUserActivity(activity: AdminUserActivityData | null | undefined, loading: boolean): void {
+  const card = document.getElementById('adminUserActivityCard');
+  if (!card) return;
+  card.setAttribute('aria-busy', String(loading));
+  const counts = {
+    userTotalAccounts: activity?.totalAccounts,
+    userNewSignups: activity?.newSignups,
+    userFirstTimeGivers: activity?.firstTimeGivers,
+    userActiveRecurring: activity?.activeRecurringGivers,
+    userPaymentIssues: activity?.recurringPaymentIssues,
+    userStoppedRecurring: activity?.stoppedRecurringGivers,
+  };
+  for (const [id, count] of Object.entries(counts)) {
+    document.getElementById(id)!.textContent = count?.toLocaleString() ?? '—';
+  }
+  renderAdminSignupCharts(activity);
+  document.getElementById('adminUserActivityStatus')!.textContent = loading
+    ? 'Loading user and giving activity…'
+    : activity
+      ? 'Giving includes guest checkout. Recurring givers count once per metric across parishes. Overdue timing follows the gift schedule.'
+      : 'User and giving activity is unavailable. Use Refresh activity to try again.';
+  const details = document.getElementById('adminStoppedGivers')!;
+  const list = document.getElementById('adminStoppedGiversList')!;
+  const givers = activity?.recentlyStopped ?? [];
+  details.hidden = givers.length === 0;
+  document.getElementById('adminStoppedGiversSummary')!.textContent =
+    `Most recent givers who stopped (${givers.length.toLocaleString()} of ${activity?.stoppedRecurringGivers.toLocaleString() ?? '0'})`;
+  const date = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  list.replaceChildren(
+    ...givers.map((giver) => {
+      const item = document.createElement('li');
+      const identity = document.createElement('strong');
+      identity.textContent = giver.name && giver.name !== giver.email ? `${giver.name} · ${giver.email}` : giver.email;
+      const status = document.createElement('span');
+      status.textContent = `${giver.reason === 'canceled' ? 'Canceled' : 'Went overdue'} · ${date.format(new Date(giver.stoppedOn))}`;
+      item.append(identity, status);
+      return item;
+    })
+  );
+}
+
 /* exported renderAdminOverviewMetrics */
 function renderAdminOverviewMetrics(metrics: AdminOverviewMetricsInput): void {
   const card = document.getElementById('adminMetricsCard');

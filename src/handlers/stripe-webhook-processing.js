@@ -551,9 +551,10 @@ async function processStripeWebhookEvent(env, event) {
     event.type === 'customer.subscription.resumed'
   ) {
     if (object.metadata?.donor_email && event.type === 'customer.subscription.deleted') {
-      const cancelledAt = object.canceled_at || event.created || Math.floor(Date.now() / 1e3);
+      const cancellationKey = object.canceled_at || event.created || Math.floor(Date.now() / 1e3);
+      const endedAt = new Date((object.ended_at || event.created || cancellationKey) * 1e3).toISOString();
       await storeDonorOffering(env, {
-        id: `sub_cancel_${object.id}_${cancelledAt}`,
+        id: `sub_cancel_${object.id}_${cancellationKey}`,
         donorEmail: object.metadata.donor_email,
         donorName: object.metadata.donor_name || '',
         parishId: object.metadata.parish_id || '',
@@ -570,8 +571,9 @@ async function processStripeWebhookEvent(env, event) {
         stripeCustomerId: object.customer || '',
         stripeSubscriptionId: object.id || '',
         stripeLivemode: event.livemode,
-        createdAt: new Date(cancelledAt * 1e3).toISOString(),
-      }).catch(() => {});
+        cancelledAt: endedAt,
+        createdAt: endedAt,
+      });
       return;
     }
     if (object.metadata?.product === 'learn') {

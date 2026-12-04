@@ -124,6 +124,7 @@ export const pageAssets = Object.freeze([
   '/site-chrome.js',
   '/give/parish-giving/embed.js',
   '/marketing-funnel.js',
+  '/attribution.js',
   '/meta-pixel.js',
   '/home-giving-impact.js',
   '/pwa-register.js',

@@ -159,7 +159,7 @@ export default [
         'error',
         {
           varsIgnorePattern:
-            '^(renderAdminOverviewMetrics|renderAdminTierBreakdown|renderGivingImpact|bindGivingImpactDownloads)$',
+            '^(renderAdminOverviewMetrics|renderAdminTierBreakdown|renderAdminUserActivity|loadAdminSearchConsole|renderGivingImpact|bindGivingImpactDownloads)$',
         },
       ],
     },

@@ -391,6 +391,7 @@ async function setSacramentsEnabledFromDetail(parishId: string, enabled: boolean
 
 async function loadPlatformSummary(btn?: HTMLButtonElement | null) {
   window.loadParishRelationships?.();
+  void loadAdminSearchConsole();
   if (btn) {
     btn.classList.add('loading');
     btn.disabled = true;

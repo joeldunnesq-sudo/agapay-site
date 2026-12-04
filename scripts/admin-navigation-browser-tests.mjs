@@ -6,6 +6,31 @@ import { chromium } from 'playwright';
 
 const html = readFileSync('public/admin.html', 'utf8');
 const app = readAdminAppSource();
+const userActivity = {
+  totalAccounts: 32,
+  newSignups: 7,
+  firstTimeGivers: 5,
+  activeRecurringGivers: 12,
+  recurringPaymentIssues: 1,
+  stoppedRecurringGivers: 1,
+  signupGrowth: Array.from({ length: 12 }, (_, month) => ({
+    month: `2026-${String(month + 1).padStart(2, '0')}`,
+    signups: month + 3,
+    verified: month + 1,
+  })),
+  signupAttribution: [
+    { kind: 'campaign', name: 'Advent email', signups: 4, verified: 3, firstGifts: 2 },
+    { kind: 'organic', name: '', signups: 3, verified: 2, firstGifts: 1 },
+  ],
+  recentlyStopped: [
+    {
+      name: '<Test Giver>',
+      email: 'giver-with-a-very-long-address-to-check-mobile-wrapping@example.test',
+      reason: 'canceled',
+      stoppedOn: '2026-11-29',
+    },
+  ],
+};
 // Exercise the real tab navigation without making authenticated API requests.
 const ast = ts.createSourceFile('admin-app.js', app, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 const navigationFunctions = ast.statements.filter(
@@ -69,6 +94,27 @@ try {
       }
     });
     await page.goto('https://admin.test');
+    await page.evaluate((activity) => renderAdminUserActivity(activity, false), userActivity);
+    assert.equal(await page.locator('#userNewSignups').textContent(), '7');
+    assert.equal(await page.locator('#userActiveRecurring').textContent(), '12');
+    assert.equal(await page.locator('#userStoppedRecurring').textContent(), '1');
+    assert.equal(await page.locator('#adminMetricsCard + #adminUserActivityCard').count(), 1);
+    assert.equal(await page.locator('#adminSignupGrowth button').count(), 12);
+    await page.getByRole('button', { name: /November 2026/ }).focus();
+    assert.match(
+      await page.locator('#adminSignupGrowthReadout').textContent(),
+      /November 2026 · 13 signups · 11 verified/
+    );
+    assert.match(
+      await page.locator('#adminSignupSources').textContent(),
+      /Advent email.*4 signups · 3 verified · 2 first gifts/
+    );
+    await page.locator('#adminStoppedGiversSummary').click();
+    assert.match(await page.locator('#adminStoppedGiversList').textContent(), /<Test Giver>.*Canceled · Nov 29, 2026/);
+    assert.equal(
+      await page.locator('#adminStoppedGiversList li').evaluate((row) => row.scrollWidth <= row.clientWidth),
+      true
+    );
     assert.equal(await page.locator('#adminWorkspaceLinks').count(), 0);
     assert.equal(await page.locator('.sidebar-toolbox').evaluate((el) => el.open), false);
     await page.evaluate(() =>
@@ -118,6 +164,10 @@ try {
     await page.locator('#adminToolSearch').press('Enter');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'givingImpactCard');
     assert.equal(await page.getByRole('heading', { name: 'AGAPAY Giving Impact' }).isVisible(), true);
+    await trigger.click();
+    await page.locator('#adminToolSearch').fill('users');
+    await page.locator('#adminToolSearch').press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'adminUserActivityCard');
     assert.equal(await page.locator('.admin-secondary-workspace').evaluate((el) => el.open), false);
     await trigger.click();
     await page.locator('#adminToolSearch').fill('contacts');
@@ -132,7 +182,10 @@ try {
     const exceptions = page.locator('#paymentExceptionsCard');
     await exceptions.getByRole('button', { name: 'Refresh' }).click();
     await exceptions.getByText('refund.updated', { exact: true }).waitFor();
-    assert.equal(await exceptions.locator('#paymentExceptionList').getByText('Failed', { exact: true }).isVisible(), true);
+    assert.equal(
+      await exceptions.locator('#paymentExceptionList').getByText('Failed', { exact: true }).isVisible(),
+      true
+    );
     assert.equal(
       await exceptions.locator('li').evaluate((entry) => entry.scrollWidth <= entry.clientWidth),
       true,
@@ -191,6 +244,8 @@ try {
     apiRequests = [],
     helperRequests = [];
   let expired = false;
+  let activityUnavailable = false;
+  let searchUnavailable = false;
   fullPage.on('pageerror', (error) => fullErrors.push(error.message));
   await fullPage.route('**/*', async (route) => {
     const request = route.request(),
@@ -206,6 +261,33 @@ try {
         return route.fulfill({ status: 401, json: { error: 'Session expired' } });
       if (url.pathname === '/api/admin/relationships')
         return route.fulfill({ json: { parishes: [], baselineDay: '2026-10-01' } });
+      if (url.searchParams.get('view') === 'search-console') {
+        return route.fulfill(
+          searchUnavailable
+            ? { status: 503, json: { status: 'unavailable' } }
+            : {
+                json: {
+                  status: 'ready',
+                  syncedAt: '2026-12-04T18:00:00Z',
+                  report: {
+                    startDate: '2026-11-04',
+                    endDate: '2026-12-01',
+                    current: { clicks: 23, impressions: 556, ctr: 0.041, position: 6.2 },
+                    previous: { clicks: 17, impressions: 489, ctr: 0.034, position: 7.2 },
+                    daily: [
+                      { date: '2026-11-04', clicks: 4, impressions: 28 },
+                      { date: '2026-11-05', clicks: 1, impressions: 21 },
+                    ],
+                    pages: [{ url: 'https://agapay.app/give', clicks: 8, impressions: 92 }],
+                  },
+                },
+              }
+        );
+      }
+      if (url.pathname === '/api/admin/platform-summary')
+        return route.fulfill({
+          json: { summary: { year: 2026, monthly: [], userActivity: activityUnavailable ? null : userActivity } },
+        });
       if (url.pathname === '/api/health') return route.fulfill({ json: { ok: true, version: 'fixture', checks: {} } });
       return route.fulfill({
         json: {
@@ -244,6 +326,22 @@ try {
   });
   await fullPage.goto('https://admin.test/admin');
   await fullPage.waitForFunction(() => typeof lastDataLoadedAt !== 'undefined' && lastDataLoadedAt instanceof Date);
+  await fullPage.locator('#userTotalAccounts').getByText('32').waitFor();
+  await fullPage.locator('[data-search-metric="impressions"] dd', { hasText: '556' }).waitFor();
+  assert.match(await fullPage.locator('#adminSearchPages').textContent(), /\/give.*8 clicks/);
+  searchUnavailable = true;
+  await fullPage.getByRole('button', { name: 'Refresh reach' }).click();
+  await fullPage.locator('#adminSearchStatus', { hasText: 'Showing the last loaded' }).waitFor();
+  assert.equal(await fullPage.locator('[data-search-metric="impressions"] dd').textContent(), '556');
+  activityUnavailable = true;
+  await fullPage.getByRole('button', { name: 'Refresh activity' }).click();
+  await fullPage
+    .locator('#adminUserActivityStatus')
+    .getByText(/unavailable/)
+    .waitFor();
+  assert.equal(await fullPage.locator('#userTotalAccounts').textContent(), '—');
+  assert.equal(await fullPage.locator('#adminStoppedGivers').isVisible(), false);
+  assert.equal(await fullPage.locator('#adminSignupCharts').isVisible(), false);
   assert.equal(helperRequests.length, 1, 'The owned Admin helper loads once on the real dashboard');
   assert.equal(
     await fullPage.evaluate(() => typeof runAdminIntegrityScan),

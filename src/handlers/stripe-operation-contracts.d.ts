@@ -26,6 +26,7 @@ export interface StripeWebhookObject extends DonationInvoice {
   balance_transaction?: string | { id?: string | null; fee?: unknown; net?: unknown } | null;
   failure_balance_transaction?: StripeObjectReference;
   canceled_at?: number;
+  ended_at?: number;
   amount_refunded?: number;
   charge?: StripeObjectReference;
   reason?: string;

@@ -35,7 +35,7 @@ function page(url, referrer = '', localStorage = storage()) {
     document: { referrer },
   });
   vm.runInContext(browserSource, context);
-  return context.module.exports.getAttribution();
+  return { ...context.module.exports.getAttribution(), signupLanding: context.window.getAgapaySignupLanding() };
 }
 const base = 'https://agapay.app';
 const chatStore = storage();
@@ -65,6 +65,8 @@ const decorated = page(
   metaStore
 );
 assert.equal(decorated.lastTouch.rawReferrer, meta.firstTouch.rawReferrer);
+assert.equal(page(`${base}/myagapay/signup`, `${base}/contact`, metaStore).signupLanding.campaign, 'agapay-give');
+assert.equal(page(`${base}/myagapay/signup?utm_campaign=winter-email`).signupLanding.campaign, 'winter-email');
 assert.equal(page(base, 'https://www.google.com/search?q=private').firstTouch.category, 'Google / Organic');
 assert.equal(page(base).firstTouch.category, 'Direct');
 assert.equal(page(base, 'https://www.oca.org/news').firstTouch.category, 'Referral');
@@ -206,6 +208,32 @@ assert.equal(verify.status, 200);
 const verified = await loadDonor(donorEnv, email);
 assert.ok(verified.emailVerifiedAt);
 assert.deepEqual(verified.organicSignup, donor.organicSignup);
+
+function taggedSignup(email, page, campaign) {
+  return handleDonorSignup(
+    new Request(`${base}/api/donor/signup`, {
+      method: 'POST',
+      body: JSON.stringify({
+        email,
+        donorName: 'Synthetic Member',
+        password: 'synthetic-password',
+        termsAccepted: true,
+        signupLanding: { page, campaign, timestamp: new Date().toISOString() },
+      }),
+    }),
+    donorEnv
+  );
+}
+const taggedEmail = 'campaign-signup@example.test';
+const tagged = await taggedSignup(taggedEmail, `${base}/myagapay/signup`, 'winter-email');
+assert.equal(tagged.status, 201);
+assert.equal((await tagged.json()).donor.signupCampaign, undefined);
+assert.equal((await loadDonor(donorEnv, taggedEmail)).signupCampaign, 'winter-email');
+assert.equal((await taggedSignup(taggedEmail, `${base}/myagapay/signup`, 'spring-email')).status, 201);
+assert.equal((await loadDonor(donorEnv, taggedEmail)).signupCampaign, 'winter-email', 'Signup retries keep the original campaign');
+const untrustedEmail = 'untrusted-campaign@example.test';
+assert.equal((await taggedSignup(untrustedEmail, 'https://example.test/', 'winter-email')).status, 201);
+assert.equal((await loadDonor(donorEnv, untrustedEmail)).signupCampaign, undefined);
 
 const verificationEvents = [];
 const verificationLinks = [];
