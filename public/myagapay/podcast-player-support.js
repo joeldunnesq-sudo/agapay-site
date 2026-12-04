@@ -34,14 +34,18 @@ function readPodcastCheckpoints(key) {
   if (!key) return [];
   try {
     const saved = JSON.parse(localStorage.getItem(key) || '[]');
-    return Array.isArray(saved)
-      ? saved.filter(
-          (item) =>
-            typeof item?.episodeKey === 'string' &&
-            Number.isFinite(item.positionSeconds) &&
-            typeof item.updatedAt === 'string'
-        )
-      : [];
+    const items = Array.isArray(saved) ? saved : [];
+    return items.filter((item) => {
+      if (item === null || typeof item !== 'object') return false;
+      return (
+        'episodeKey' in item &&
+        typeof item.episodeKey === 'string' &&
+        'positionSeconds' in item &&
+        Number.isFinite(item.positionSeconds) &&
+        'updatedAt' in item &&
+        typeof item.updatedAt === 'string'
+      );
+    });
   } catch {
     return [];
   }
