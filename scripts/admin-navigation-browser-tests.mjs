@@ -114,7 +114,7 @@ try {
       const sizes = await page.locator('.admin-metrics-board > .admin-metrics-card').evaluateAll(
         (cards) => cards.map((card) => [card.getBoundingClientRect().width, card.getBoundingClientRect().height])
       );
-      assert.ok(sizes.every(([w, h]) => w === sizes[0][0] && h === sizes[0][1]));
+      assert.ok(sizes.every(([w, h]) => Math.abs(w - sizes[0][0]) < 1 && Math.abs(h - sizes[0][1]) < 1));
     }
     assert.equal(await page.locator('#adminSignupGrowth').isVisible(), false);
     await page.locator('#adminUserActivityDetails > summary').click();

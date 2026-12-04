@@ -130,7 +130,8 @@
   .signup-plot { --signup-plot-height: 128px; }
 }
 @media (max-width: 760px) {
-  .topbar-actions { display: flex !important; flex-wrap: wrap; }
+  .topbar > .topbar-actions:last-child { display: flex !important; flex-wrap: wrap; }
+  .topbar-actions > button { width: auto; }
   .topbar-actions .admin-find-button { flex: 1; min-height: 44px; }
   .topbar-actions .topbar-refresh { flex: 0 0 auto; }
   .topbar-account-menu > summary { min-height: 44px; }
