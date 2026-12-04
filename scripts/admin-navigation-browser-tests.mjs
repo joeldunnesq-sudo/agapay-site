@@ -268,6 +268,7 @@ try {
             : {
                 json: {
                   status: 'ready',
+                  syncedAt: '2026-12-04T18:00:00Z',
                   report: {
                     startDate: '2026-11-04',
                     endDate: '2026-12-01',

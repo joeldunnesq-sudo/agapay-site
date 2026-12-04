@@ -103,8 +103,6 @@ export interface AdminMutation extends Partial<AdminRegistration> {
   manifest?: Record<string, unknown>;
 }
 export type AdminEnvironment = Partial<Env> & {
-  AGAPAY_SEARCH_CONSOLE_SERVICE_ACCOUNT?: string;
-  AGAPAY_SEARCH_CONSOLE_PROPERTY?: string;
   STRIPE_SECRET_KEY?: string;
   RESEND_API_KEY?: string;
   DB?: D1Database;

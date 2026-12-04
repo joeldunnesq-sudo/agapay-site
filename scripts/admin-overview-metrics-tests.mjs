@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
-import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { buildAdminOverviewMetrics } from '../src/lib/admin-overview-metrics.js';
-import { loadAdminSearchConsole } from '../src/lib/admin-search-console.js';
+import { fetchSearchConsoleReport, loadAdminSearchConsole, SEARCH_CONSOLE_REPORT_KEY } from '../src/lib/admin-search-console.js';
 import {
   buildChurchGivingCsv,
   loadAdminChurchGivingComparison,
@@ -120,31 +119,14 @@ const searchPath = '/api/admin/platform-summary?view=search-console';
 const adminHeaders = { Authorization: `Bearer ${session.token}` };
 assert.equal((await worker.fetch(request(searchPath), env)).status, 401);
 const searchUnconfigured = await worker.fetch(request(searchPath, { headers: adminHeaders }), env);
-assert.deepEqual(await searchUnconfigured.json(), { status: 'notConfigured' });
+assert.deepEqual(await searchUnconfigured.json(), { status: 'awaitingSync' });
 console.log('PASS - Authenticated summary API and replay-safe Stripe cancellation timestamp');
 
-const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-const searchCache = new Map();
-const searchEnv = {
-  AGAPAY_SEARCH_CONSOLE_SERVICE_ACCOUNT: JSON.stringify({
-    client_email: 'search@example.test',
-    private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }),
-  }),
-  AGAPAY_REGISTRATIONS: {
-    get: async (key) => JSON.parse(searchCache.get(key) ?? 'null'),
-    put: async (key, value) => searchCache.set(key, value),
-  },
-};
 const originalFetch = globalThis.fetch;
 let googleRequests = 0;
 try {
   globalThis.fetch = async (url, init) => {
     googleRequests++;
-    if (url === 'https://oauth2.googleapis.com/token') {
-      const [, claims] = init.body.get('assertion').split('.');
-      assert.equal(JSON.parse(Buffer.from(claims, 'base64url')).scope, 'https://www.googleapis.com/auth/webmasters.readonly');
-      return Response.json({ access_token: 'test-token' });
-    }
     assert.match(url, /^https:\/\/www\.googleapis\.com\/webmasters\/v3\/sites\/sc-domain%3Aagapay\.app\//);
     assert.equal(init.headers.Authorization, 'Bearer test-token');
     const query = JSON.parse(init.body);
@@ -162,19 +144,32 @@ try {
     ] });
   };
   const searchDate = new Date('2026-12-05T04:00:00Z');
-  const result = await loadAdminSearchConsole(searchEnv, searchDate);
-  assert.equal(result.status, 'ready');
-  assert.deepEqual(result.report.current, { clicks: 8, impressions: 40, ctr: 0.2, position: 7 });
-  assert.deepEqual(result.report.previous, { clicks: 2, impressions: 12, ctr: 2 / 12, position: 9 });
-  assert.equal(result.report.daily.length, 28);
-  assert.deepEqual(result.report.daily[0], { date: '2026-11-04', clicks: 0, impressions: 0 });
-  assert.deepEqual(result.report.pages, [{ url: 'https://agapay.app/give', clicks: 8, impressions: 30 }]);
-  assert.deepEqual(await loadAdminSearchConsole(searchEnv, searchDate), result);
-  assert.equal(googleRequests, 3);
+  const report = await fetchSearchConsoleReport('sc-domain:agapay.app', 'test-token', searchDate);
+  assert.deepEqual(report.current, { clicks: 8, impressions: 40, ctr: 0.2, position: 7 });
+  assert.deepEqual(report.previous, { clicks: 2, impressions: 12, ctr: 2 / 12, position: 9 });
+  assert.equal(report.daily.length, 28);
+  assert.deepEqual(report.daily[0], { date: '2026-11-04', clicks: 0, impressions: 0 });
+  assert.deepEqual(report.pages, [{ url: 'https://agapay.app/give', clicks: 8, impressions: 30 }]);
+  const syncedAt = searchDate.toISOString();
+  const searchDatabase = new DatabaseSync(':memory:');
+  try {
+    searchDatabase.exec('CREATE TABLE app_settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)');
+    const db = {
+      AGAPAY_DB: { prepare: (sql) => ({
+        bind: (...args) => ({ first: async () => searchDatabase.prepare(sql).get(...args) }),
+      }) },
+    };
+    assert.deepEqual(await loadAdminSearchConsole(db), { status: 'awaitingSync' });
+    searchDatabase.prepare('INSERT INTO app_settings VALUES (?, ?, ?)').run(SEARCH_CONSOLE_REPORT_KEY, JSON.stringify(report), syncedAt);
+    assert.deepEqual(await loadAdminSearchConsole(db), { status: 'ready', report, syncedAt });
+  } finally {
+    searchDatabase.close();
+  }
+  assert.equal(googleRequests, 2);
 } finally {
   globalThis.fetch = originalFetch;
 }
-console.log('PASS - Google Search Console readonly requests, Pacific date windows, weighted totals, and cache reuse');
+console.log('PASS - Google Search Console Pacific date windows, weighted totals, and reading the synced snapshot');
 
 const database = new DatabaseSync(':memory:');
 try {

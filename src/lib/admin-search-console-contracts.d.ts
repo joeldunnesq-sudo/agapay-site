@@ -15,4 +15,4 @@ export interface SearchConsoleReport {
 }
 
 export type SearchConsoleReply =
-  { status: 'ready'; report: SearchConsoleReport } | { status: 'notConfigured' | 'unavailable' };
+  { status: 'ready'; report: SearchConsoleReport; syncedAt: string } | { status: 'awaitingSync' | 'unavailable' };

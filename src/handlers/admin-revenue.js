@@ -172,7 +172,7 @@ async function handleAdminPlatformSummary(request, env) {
   const view = search.get('view');
   if (view === 'search-console') {
     try {
-      return json(await loadAdminSearchConsole(env, now));
+      return json(await loadAdminSearchConsole(env));
     } catch {
       return json({ status: 'unavailable' }, { status: 503 });
     }

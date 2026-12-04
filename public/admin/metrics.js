@@ -80,10 +80,14 @@ async function loadAdminSearchConsole() {
     if (response.ok && result.status === 'ready') {
       renderAdminSearchConsole(result.report);
       data.hidden = false;
-      status.textContent = 'Finalized Google Search Console data. Reporting dates use Pacific Time.';
-    } else if (result.status === 'notConfigured') {
+      const syncedAt = new Date(result.syncedAt);
+      const syncNote = Number.isFinite(syncedAt.getTime())
+        ? ` Last synced ${new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(syncedAt)}.`
+        : '';
+      status.textContent = 'Finalized Google Search Console data. Reporting dates use Pacific Time.' + syncNote;
+    } else if (result.status === 'awaitingSync') {
       data.hidden = true;
-      status.textContent = 'A read-only Google Search Console connection is needed to show reach.';
+      status.textContent = 'Waiting for the first Google Search Console sync.';
     } else {
       throw new Error('Search Console unavailable');
     }

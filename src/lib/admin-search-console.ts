@@ -1,11 +1,5 @@
-import { sign } from 'node:crypto';
 import type { SearchConsoleReply, SearchConsoleReport } from './admin-search-console-contracts.js';
-
-export interface SearchConsoleEnvironment {
-  AGAPAY_SEARCH_CONSOLE_SERVICE_ACCOUNT?: string;
-  AGAPAY_SEARCH_CONSOLE_PROPERTY?: string;
-  AGAPAY_REGISTRATIONS?: KVNamespace;
-}
+import { d1First, type DatabaseReadEnv } from './database-reads.js';
 
 interface SearchConsoleRow {
   keys?: string[];
@@ -14,8 +8,7 @@ interface SearchConsoleRow {
   position: number;
 }
 
-const TOKEN_URL = 'https://oauth2.googleapis.com/token';
-const SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
+export const SEARCH_CONSOLE_REPORT_KEY = '__agapay_admin_search_console_report_v1';
 const PERIOD_DAYS = 28;
 const DATA_LAG_DAYS = 3;
 const DAY = 86400000;
@@ -35,35 +28,6 @@ function pacificMidnightAsUtc(now: Date) {
   return Date.UTC(fields.year, fields.month - 1, fields.day);
 }
 
-async function requestSearchToken(secret: string, now: Date) {
-  const account = JSON.parse(secret) as { client_email?: string; private_key?: string };
-  if (!account?.client_email || !account.private_key) throw new Error('Missing Search Console service account fields');
-  const issuedAt = Math.floor(now.getTime() / 1000);
-  const encode = (data: object) => Buffer.from(JSON.stringify(data)).toString('base64url');
-  const claim = encode({
-    iss: account.client_email,
-    scope: SCOPE,
-    aud: TOKEN_URL,
-    iat: issuedAt,
-    exp: issuedAt + 3600,
-  });
-  const input = `${encode({ alg: 'RS256', typ: 'JWT' })}.${claim}`;
-  const signature = sign('sha256', Buffer.from(input), account.private_key).toString('base64url');
-  const response = await fetch(TOKEN_URL, {
-    method: 'POST',
-    body: new URLSearchParams({
-      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-      assertion: `${input}.${signature}`,
-    }),
-    redirect: 'error',
-    signal: AbortSignal.timeout(7500),
-  });
-  if (!response.ok) throw new Error('Search Console token request failed');
-  const { access_token: token } = (await response.json()) as { access_token?: string };
-  if (!token) throw new Error('Search Console token was missing');
-  return token;
-}
-
 async function querySearch(
   property: string,
   token: string,
@@ -80,7 +44,7 @@ async function querySearch(
     redirect: 'error',
     signal: AbortSignal.timeout(7500),
   });
-  if (!response.ok) throw new Error('Google Search Console query failed');
+  if (!response.ok) throw new Error(`Google Search Console ${dimension} query returned HTTP ${response.status}`);
   const { rows } = (await response.json()) as { rows?: SearchConsoleRow[] };
   return rows ?? [];
 }
@@ -101,24 +65,16 @@ function summarizeSearch(rows: readonly SearchConsoleRow[]): SearchConsoleReport
   };
 }
 
-export async function loadAdminSearchConsole(
-  env: SearchConsoleEnvironment,
+export async function fetchSearchConsoleReport(
+  property: string,
+  token: string,
   now = new Date()
-): Promise<SearchConsoleReply> {
-  const secret = env.AGAPAY_SEARCH_CONSOLE_SERVICE_ACCOUNT;
-  if (!secret) return { status: 'notConfigured' };
-  const property = env.AGAPAY_SEARCH_CONSOLE_PROPERTY?.trim() || 'sc-domain:agapay.app';
+): Promise<SearchConsoleReport> {
   const end = pacificMidnightAsUtc(now) - DATA_LAG_DAYS * DAY;
   const endDate = searchDate(end);
   const start = end - (PERIOD_DAYS - 1) * DAY;
   const startDate = searchDate(start);
   const previousStartDate = searchDate(start - PERIOD_DAYS * DAY);
-  const cache = env.AGAPAY_REGISTRATIONS;
-  const cacheKey = `__agapay_admin_search_console:v1:${property}:${endDate}`;
-  const cached = await cache?.get<SearchConsoleReport>(cacheKey, 'json').catch(() => null);
-  if (cached) return { status: 'ready', report: cached };
-
-  const token = await requestSearchToken(secret, now);
   const [rows, pageRows] = await Promise.all([
     querySearch(property, token, previousStartDate, endDate, 'date', PERIOD_DAYS * 2),
     querySearch(property, token, startDate, endDate, 'page', 5),
@@ -126,7 +82,7 @@ export async function loadAdminSearchConsole(
   const current = rows.filter((row) => (row.keys?.[0] ?? '') >= startDate);
   const previous = rows.filter((row) => (row.keys?.[0] ?? '') < startDate);
   const byDay = new Map(current.map((row) => [row.keys?.[0], row]));
-  const report: SearchConsoleReport = {
+  return {
     startDate,
     endDate,
     current: summarizeSearch(current),
@@ -140,6 +96,15 @@ export async function loadAdminSearchConsole(
       keys?.[0] ? [{ url: keys[0], clicks, impressions }] : []
     ),
   };
-  await cache?.put(cacheKey, JSON.stringify(report), { expirationTtl: 3600 }).catch(() => {});
-  return { status: 'ready', report };
+}
+
+export async function loadAdminSearchConsole(env: DatabaseReadEnv): Promise<SearchConsoleReply> {
+  const row = await d1First<{ value: string; updated_at: string }>(
+    env,
+    'SELECT value, updated_at FROM app_settings WHERE key = ?',
+    SEARCH_CONSOLE_REPORT_KEY
+  );
+  if (!row) return { status: 'awaitingSync' };
+  const report = JSON.parse(row.value) as SearchConsoleReport;
+  return { status: 'ready', report, syncedAt: row.updated_at };
 }
