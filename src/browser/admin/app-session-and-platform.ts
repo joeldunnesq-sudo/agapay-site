@@ -129,7 +129,7 @@ function restoreAdminSession() {
   if (!onLoginPage && storedToken) {
     if (requestedTab && document.getElementById('tab-' + requestedTab)) switchTab(requestedTab);
     toggleAutoRefresh(autoRefreshEnabled);
-    setTimeout(() => loadRegistrations(), 80);
+    setTimeout(() => loadRegistrations({ silent: true }), 80);
   }
 }
 

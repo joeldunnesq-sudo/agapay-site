@@ -21,7 +21,7 @@ assert.match(html, /id="topbarDescription"/);
 assert.match(html, /class="topbar-account-menu"/);
 assert.match(html, /class="admin-focus-hero"/);
 assert.match(html, /class="admin-summary-strip"/);
-assert.match(html, /id="adminStartHereTitle">Next parish actions/);
+assert.match(html, /id="adminStartHereTitle"[^>]*>Next parish actions/);
 assert.match(html, /id="nextActionQueue"/);
 assert.match(html, /Answer support/);
 assert.match(html, /class="admin-health-overview"/);

@@ -15,7 +15,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/admin/style.css?v=c4029bb605f48556" />
   <link rel="stylesheet" href="/admin/relationships.css?v=20260930-care1" />
-  <link rel="stylesheet" href="/admin/navigation.css?v=20261204-today" />
+  <link rel="stylesheet" href="/admin/navigation.css?v=20261204-today-cards" />
   <link rel="stylesheet" href="/styles/privileged-mfa.css?v=20261122mfaqr1" />
   <link rel="stylesheet" href="/styles/numbers.css" />
   <link rel="manifest" href="/admin/manifest.webmanifest" />
@@ -163,8 +163,8 @@
             <div class="admin-metrics-heading"><div><h2 id="adminMetricsTitle">Parish metrics</h2><p id="adminMetricsPeriod">This week · Monday to now (UTC)</p></div><button class="secondary btn-sm" type="button" onclick="loadPlatformSummary(this)">Refresh metrics</button></div>
             <dl class="admin-metrics-grid admin-headline-metrics">
               <div><dt>New signups this week</dt><dd id="weeklySignups">—</dd><small>Parish registrations</small></div>
-              <div><dt>Cancellations this week</dt><dd id="weeklyCancellations">—</dd><small>Parish subscriptions</small></div>
-              <div><dt>Monthly recurring revenue</dt><dd id="monthlyRecurringRevenue">—</dd><small id="metricsPaidSubscriptions">Active paid subscriptions · USD</small></div>
+              <div data-secondary-metric><dt>Cancellations this week</dt><dd id="weeklyCancellations">—</dd><small>Parish subscriptions</small></div>
+              <div data-secondary-metric><dt>Monthly recurring revenue</dt><dd id="monthlyRecurringRevenue">—</dd><small id="metricsPaidSubscriptions">Active paid subscriptions · USD</small></div>
               <div><dt>Members with a pledge</dt><dd id="parishPledgePercent">—</dd><small id="parishPledgeCoverage">My AGAPAY accounts with a home parish</small></div>
             </dl>
             <details class="admin-metric-details">
@@ -195,8 +195,8 @@
             <dl class="admin-metrics-grid admin-headline-metrics">
               <div><dt>New signups · 30 days</dt><dd id="userNewSignups">—</dd><small id="userNewSignupsTrend"></small></div>
               <div><dt>First-time givers · 30 days</dt><dd id="userFirstTimeGivers">—</dd><small id="userFirstTimeGiversTrend"></small></div>
-              <div><dt>Active recurring givers</dt><dd id="userActiveRecurring">—</dd><small>At least one paid gift on schedule</small></div>
-              <div><dt>Stopped recurring giving</dt><dd id="userStoppedRecurring">—</dd><small>Previously gave on a schedule that ended or went overdue</small></div>
+              <div data-secondary-metric><dt>Active recurring givers</dt><dd id="userActiveRecurring">—</dd><small>At least one paid gift on schedule</small></div>
+              <div data-secondary-metric><dt>Stopped recurring giving</dt><dd id="userStoppedRecurring">—</dd><small>Previously gave on a schedule that ended or went overdue</small></div>
             </dl>
             <p class="admin-metrics-note" id="adminUserActivityStatus" role="status">Loading user and giving activity…</p>
             <details class="admin-metric-details" id="adminUserActivityDetails">
@@ -1224,12 +1224,12 @@
   <script src="/admin/controllers/tax-exemptions.js?v=3d75b8f03a0729fd"></script>
   <script src="/admin/controllers/contact-leads.js?v=f6b278f668dd6ab2"></script>
   <script src="/admin/controllers/payment-exceptions.js?v=98a87730092d09b3"></script>
-  <script src="/admin/giving-impact.js?v=e1bc0009bd798fca"></script>
+  <script src="/admin/giving-impact.js?v=51d252bab0b3e66f"></script>
   <script src="/admin/metrics.js?v=d663e43603524743"></script>
   <script src="/admin/relationships.js?v=1d05a38cad659d4a"></script>
   <script src="/admin/app-accounting-and-audit.js?v=c1a1dde4a16f542e"></script>
   <script src="/admin/app-parish-performance.js?v=367311026459ca71"></script>
-<script src="/admin/app.js?v=9f102e98d1aa1cfc"></script>
+<script src="/admin/app.js?v=0902e69d5f9297e7"></script>
   <script src="/admin/navigation.js?v=e8c33cf2d0ac0ed1"></script>
   <script src="/admin/pwa.js?v=8e8fe40045861506"></script>
 </body>

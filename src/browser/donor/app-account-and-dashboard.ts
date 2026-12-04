@@ -1,6 +1,5 @@
 import type {
   DonorAppCommemoration,
-  DonorAppBilling,
   DonorAppPayload,
   DonorAppError,
   DonorAppOptions,
@@ -16,7 +15,6 @@ declare const clearDonorSession: DonorAppBindings['clearDonorSession'];
 declare const writeDonorCache: DonorAppBindings['writeDonorCache'];
 declare const shortDate: DonorAppBindings['shortDate'];
 declare const setText: DonorAppBindings['setText'];
-declare const setHtml: DonorAppBindings['setHtml'];
 declare const donorDisplayName: DonorAppBindings['donorDisplayName'];
 declare const money: DonorAppBindings['money'];
 declare const escapeHtml: DonorAppBindings['escapeHtml'];
@@ -86,37 +84,6 @@ function cacheDonorDashboardPayload(data: DonorAppPayload | null | undefined) {
   if (data.recentCommemorations) {
     writeDonorCache('commemorations', { entries: data.recentCommemorations });
   }
-}
-
-function learnTermSummary(dashboard: DonorAppPayload | null | undefined) {
-  const term = dashboard?.termProgress || {};
-  const percent = Number(term.percent || 0);
-  const currentWeek = Number(term.currentWeek || 0);
-  const totalWeeks = Number(term.totalWeeks || 0);
-  if (currentWeek > 0 && totalWeeks > 0) {
-    return `${Math.max(0, Math.min(100, Math.round(percent)))}% complete`;
-  }
-  return 'Set up term';
-}
-
-function learnPlannerSummary(dashboard: DonorAppPayload | null | undefined) {
-  const term = dashboard?.termProgress || {};
-  if (Number(term.currentWeek || 0) > 0 && Number(term.totalWeeks || 0) > 0) {
-    return term.label || 'Current term active';
-  }
-  return 'Ready';
-}
-
-function renderLearnTierStatus(billing: DonorAppBilling | null | undefined) {
-  const familyAccess = Boolean(billing?.fullAccess || billing?.plan === 'family');
-  const tier = document.getElementById('myAgapayLearnTier');
-  if (!tier) return;
-  tier.classList.toggle('status-good', familyAccess);
-  if (familyAccess) {
-    tier.textContent = 'Ready';
-    return;
-  }
-  tier.innerHTML = `<span class="learn-tier-limited">Limited Free</span><button type="button" class="learn-upgrade-mini" data-myagapay-learn-upgrade>Upgrade now</button>`;
 }
 
 function renderLearnSubscriptionSettings(payload: DonorAppPayload = {}) {
@@ -193,34 +160,6 @@ async function cancelLearnSubscription(button: HTMLButtonElement | null) {
       button.disabled = false;
       button.textContent = original;
     }
-  }
-}
-
-async function renderMyAgapayLearnCard() {
-  const session = donorSession();
-  if (!session.email || !session.token) return;
-  setText('myAgapayLearnPlanner', 'Loading...');
-  setText('myAgapayLearnTerm', 'Loading...');
-  setHtml('myAgapayLearnTier', 'Checking...');
-
-  const [dashboardResult, billingResult] = await Promise.allSettled([
-    donorApi('/api/learn/dashboard'),
-    donorApi('/api/learn/billing/status'),
-  ]);
-
-  if (dashboardResult.status === 'fulfilled') {
-    const dashboard = dashboardResult.value?.dashboard || {};
-    setText('myAgapayLearnPlanner', learnPlannerSummary(dashboard));
-    setText('myAgapayLearnTerm', learnTermSummary(dashboard));
-  } else {
-    setText('myAgapayLearnPlanner', 'Ready');
-    setText('myAgapayLearnTerm', 'Set up term');
-  }
-
-  if (billingResult.status === 'fulfilled') {
-    renderLearnTierStatus(billingResult.value);
-  } else {
-    renderLearnTierStatus({ plan: 'free', fullAccess: false });
   }
 }
 
@@ -654,13 +593,9 @@ export type DonorAppPart3 = {
   signupFromPage: typeof signupFromPage;
   verifyDonorEmail: typeof verifyDonorEmail;
   cacheDonorDashboardPayload: typeof cacheDonorDashboardPayload;
-  learnTermSummary: typeof learnTermSummary;
-  learnPlannerSummary: typeof learnPlannerSummary;
-  renderLearnTierStatus: typeof renderLearnTierStatus;
   renderLearnSubscriptionSettings: typeof renderLearnSubscriptionSettings;
   loadLearnSubscriptionSettings: typeof loadLearnSubscriptionSettings;
   cancelLearnSubscription: typeof cancelLearnSubscription;
-  renderMyAgapayLearnCard: typeof renderMyAgapayLearnCard;
   openMyAgapayLearnCheckout: typeof openMyAgapayLearnCheckout;
   renderMyAgapayDashboard: typeof renderMyAgapayDashboard;
   renderDonorDashboardPayload: typeof renderDonorDashboardPayload;

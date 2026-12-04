@@ -193,7 +193,7 @@ async function loadRegistrations(options: AdminAppOptions = {}) {
     refreshDataAsOf();
     if (!silent) setStatus(`Loaded ${registrationsCache.length} registration(s).`, 'success');
   } catch (err) {
-    if (!silent) setStatus((err as AdminAppError).message, 'error');
+    if (!silent || !lastDataLoadedAt) setStatus((err as AdminAppError).message, 'error');
   } finally {
     isLoadingRegistrations = false;
     if (btn) {

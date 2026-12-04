@@ -28,6 +28,7 @@ try {
     await page.goto('https://care.test');
     await page.evaluate(() => loadParishRelationships());
     await page.locator('#careContent .care-milestone').first().waitFor();
+    await page.locator('#adminMetricsCard > details > summary').click();
     assert.match(await page.locator('#parishRetention').innerText(), /Collecting history/);
     assert.equal(await page.locator('#careContent .care-milestone').count(), 3);
     assert.equal(await page.locator('#careContent .care-manage').evaluate(el => el.open), false);

@@ -84,7 +84,7 @@ function restoreAdminSession() {
   if (!onLoginPage && storedToken) {
     if (requestedTab && document.getElementById('tab-' + requestedTab)) switchTab(requestedTab);
     toggleAutoRefresh(autoRefreshEnabled);
-    setTimeout(() => loadRegistrations(), 80);
+    setTimeout(() => loadRegistrations({ silent: true }), 80);
   }
 }
 async function loginFromAdminPage(event) {
@@ -1599,7 +1599,7 @@ async function loadRegistrations(options = {}) {
     refreshDataAsOf();
     if (!silent) setStatus(`Loaded ${registrationsCache.length} registration(s).`, 'success');
   } catch (err) {
-    if (!silent) setStatus(err.message, 'error');
+    if (!silent || !lastDataLoadedAt) setStatus(err.message, 'error');
   } finally {
     isLoadingRegistrations = false;
     if (btn) {

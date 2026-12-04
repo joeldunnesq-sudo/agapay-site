@@ -108,8 +108,14 @@ try {
     assert.equal(await page.locator('#adminMetricsCard + #adminUserActivityCard').count(), 1);
     assert.equal(
       await page.locator('.admin-metrics-board').evaluate((board) => getComputedStyle(board).gridTemplateColumns.split(' ').length),
-      width === 1440 ? 2 : 1
+      2
     );
+    if (width === 1440) {
+      const sizes = await page.locator('.admin-metrics-board > .admin-metrics-card').evaluateAll(
+        (cards) => cards.map((card) => [card.getBoundingClientRect().width, card.getBoundingClientRect().height])
+      );
+      assert.ok(sizes.every(([w, h]) => w === sizes[0][0] && h === sizes[0][1]));
+    }
     assert.equal(await page.locator('#adminSignupGrowth').isVisible(), false);
     await page.locator('#adminUserActivityDetails > summary').click();
     assert.equal(await page.locator('#adminSignupGrowth').isVisible(), true);
@@ -346,6 +352,7 @@ try {
   await fullPage.locator('[data-search-metric="impressions"] dd', { hasText: '556' }).waitFor();
   assert.match(await fullPage.locator('#adminSearchPages').textContent(), /\/give.*8 clicks/);
   searchUnavailable = true;
+  await fullPage.locator('#adminSearchData > details > summary').click();
   await fullPage.getByRole('button', { name: 'Refresh reach' }).click();
   await fullPage.locator('#adminSearchStatus', { hasText: 'Showing the last loaded' }).waitFor();
   assert.equal(await fullPage.locator('[data-search-metric="impressions"] dd').textContent(), '556');
