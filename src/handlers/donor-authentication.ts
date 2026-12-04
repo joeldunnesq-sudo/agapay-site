@@ -255,6 +255,19 @@ export async function handleDonorSignup(request: Request, env: DonorEnvironment)
   const invitationNext = directoryInvitationNext(body.next);
   const verificationUrl = `${String(appUrl).replace(/\/+$/, '')}/myagapay/verify?email=${encodeURIComponent(email)}&token=${encodeURIComponent(verificationToken)}${invitationNext ? `&next=${encodeURIComponent(invitationNext)}` : ''}`;
   const signupTouch = sanitizeTouch(body.signupLanding);
+  const campaign = signupTouch?.campaign ?? '';
+  const signupCampaign =
+    existing?.signupCampaign ??
+    (!existing?.passwordRecord &&
+    !existing?.passwordHash &&
+    signupTouch &&
+    /^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,79}$/u.test(campaign) &&
+    Date.parse(now) - Date.parse(signupTouch.timestamp) <= 90 * 86400000 &&
+    [new URL(request.url).origin, 'https://agapay.app', 'https://www.agapay.app'].includes(
+      new URL(signupTouch.page).origin
+    )
+      ? campaign
+      : undefined);
   const landing = signupTouch && isOrganicSearch(signupTouch.category) ? new URL(signupTouch.page) : null;
   const landingPage = landing && (landing.pathname.replace(/\/$/, '') || '/');
   const organicSignup =
@@ -272,6 +285,7 @@ export async function handleDonorSignup(request: Request, env: DonorEnvironment)
       donorName: donorNameValue,
       householdName: body.householdName || donorNameValue,
       organicSignup,
+      signupCampaign,
       defaultParishId: body.parishId || body.defaultParishId || existing?.defaultParishId || '',
       emailVerifiedAt: '',
       emailVerificationSalt: verificationSalt,

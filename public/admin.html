@@ -156,7 +156,7 @@
             </div>
           </section>
 
-                    <section class="admin-metrics-card" aria-labelledby="adminMetricsTitle" id="adminMetricsCard" aria-busy="true">
+          <section class="admin-metrics-card" aria-labelledby="adminMetricsTitle" id="adminMetricsCard" aria-busy="true">
             <div class="admin-metrics-heading"><div><h2 id="adminMetricsTitle">Parish metrics</h2><p id="adminMetricsPeriod">This week · Monday to now (UTC)</p></div><button class="secondary btn-sm" type="button" onclick="loadPlatformSummary(this)">Refresh metrics</button></div>
             <dl class="admin-metrics-grid">
               <div><dt>New signups this week</dt><dd id="weeklySignups">—</dd><small>Parish registrations</small></div>
@@ -174,6 +174,91 @@
             <p class="admin-metrics-note" id="adminMetricsNote" role="status">Loading parish metrics…</p>
             <div id="parishRetention" class="relationship-retention" aria-live="polite"></div>
           </section>
+
+          <section class="admin-metrics-card" id="adminUserActivityCard" aria-labelledby="adminUserActivityTitle" aria-busy="true">
+            <div class="admin-metrics-heading">
+              <div>
+                <h2 id="adminUserActivityTitle">User &amp; giving activity</h2>
+                <p>My AGAPAY accounts and online givers across parishes</p>
+              </div>
+              <button class="secondary btn-sm" type="button" onclick="loadPlatformSummary(this)">Refresh activity</button>
+            </div>
+            <dl class="admin-metrics-grid admin-user-activity-grid">
+              <div><dt>My AGAPAY accounts</dt><dd id="userTotalAccounts">—</dd><small>All accounts created</small></div>
+              <div><dt>New signups</dt><dd id="userNewSignups">—</dd><small>Last 30 days</small></div>
+              <div><dt>First-time givers</dt><dd id="userFirstTimeGivers">—</dd><small>First recorded gift in the last 30 days</small></div>
+              <div><dt>Active recurring givers</dt><dd id="userActiveRecurring">—</dd><small>At least one paid gift on schedule</small></div>
+              <div><dt>Recurring payment issues</dt><dd id="userPaymentIssues">—</dd><small>At least one gift with a failed latest payment</small></div>
+              <div><dt>Stopped recurring giving</dt><dd id="userStoppedRecurring">—</dd><small>Previously gave on a schedule that ended or went overdue</small></div>
+            </dl>
+            <div class="admin-signup-charts" id="adminSignupCharts" hidden>
+              <section class="admin-signup-chart" aria-labelledby="adminSignupGrowthTitle">
+                <h3 id="adminSignupGrowthTitle">Signup growth</h3>
+                <p>12 calendar months · current month to date</p>
+                <ul class="signup-chart-legend" aria-label="Signup growth chart legend">
+                  <li><i class="signup-bar-signups"></i>Signups</li>
+                  <li><i class="signup-bar-verified"></i>Email verified</li>
+                </ul>
+                <div class="signup-plot">
+                  <div class="signup-axis" aria-hidden="true"><span id="adminSignupGrowthMax"></span><span>0</span></div>
+                  <div class="signup-months" id="adminSignupGrowth" role="group" aria-label="Monthly signup counts"></div>
+                </div>
+                <p class="signup-chart-readout" id="adminSignupGrowthReadout" aria-live="polite"></p>
+              </section>
+              <section class="admin-signup-chart" aria-labelledby="adminSignupSourcesTitle">
+                <h3 id="adminSignupSourcesTitle">Campaign &amp; signup sources</h3>
+                <p>Last 30 days · top five tagged campaigns and other sources</p>
+                <ul class="signup-chart-legend" aria-label="Signup sources chart legend">
+                  <li><i class="signup-bar-signups"></i>Signups</li>
+                  <li><i class="signup-bar-verified"></i>Email verified</li>
+                  <li><i class="signup-bar-first-gifts"></i>First gifts after signup</li>
+                </ul>
+                <ul class="signup-source-list" id="adminSignupSources"></ul>
+                <p id="adminSignupSourcesEmpty" hidden>No signups in the last 30 days.</p>
+                <p class="signup-chart-hint">Use <code>utm_campaign</code> in campaign links. Unattributed includes signups with no recorded campaign or organic search source.</p>
+              </section>
+            </div>
+            <p class="admin-metrics-note" id="adminUserActivityStatus" role="status">Loading user and giving activity…</p>
+            <details class="admin-stopped-givers" id="adminStoppedGivers" hidden>
+              <summary id="adminStoppedGiversSummary">Most recent givers who stopped</summary>
+              <ul id="adminStoppedGiversList"></ul>
+            </details>
+          </section>
+
+          <section class="admin-metrics-card" id="adminSearchConsoleCard" aria-labelledby="adminSearchConsoleTitle">
+            <div class="admin-metrics-heading">
+              <div>
+                <h2 id="adminSearchConsoleTitle">Google Search reach</h2>
+                <p id="adminSearchPeriod">Google Search Console · organic web search</p>
+              </div>
+              <button class="secondary btn-sm" type="button" id="adminSearchRefresh" onclick="loadAdminSearchConsole()">Refresh reach</button>
+            </div>
+            <div id="adminSearchData" hidden>
+              <dl class="admin-metrics-grid">
+                <div data-search-metric="impressions"><dt>Impressions</dt><dd></dd><small></small></div>
+                <div data-search-metric="clicks"><dt>Clicks</dt><dd></dd><small></small></div>
+                <div data-search-metric="ctr"><dt>Click-through rate</dt><dd></dd><small></small></div>
+                <div data-search-metric="position"><dt>Average position</dt><dd></dd><small></small></div>
+              </dl>
+              <div class="admin-signup-charts admin-search-charts">
+                <section class="admin-signup-chart" aria-labelledby="adminSearchTrend">
+                  <h3 id="adminSearchTrend">Daily search activity</h3>
+                  <div class="admin-search-trend">
+                    <p>Impressions</p><svg id="adminSearchImpressionsTrend" viewBox="0 0 400 64" preserveAspectRatio="none" role="img"></svg>
+                    <p>Clicks</p><svg id="adminSearchClicksTrend" viewBox="0 0 400 64" preserveAspectRatio="none" role="img"></svg>
+                  </div>
+                </section>
+                <section class="admin-signup-chart" aria-labelledby="adminSearchPagesTitle">
+                  <h3 id="adminSearchPagesTitle">Top pages from search</h3>
+                  <p>Ranked by clicks</p>
+                  <ol class="admin-search-pages" id="adminSearchPages"></ol>
+                  <p id="adminSearchPagesEmpty" hidden>No page activity for this period.</p>
+                </section>
+              </div>
+            </div>
+            <p class="admin-metrics-note" id="adminSearchStatus" role="status">Loading Google Search reach…</p>
+          </section>
+
 <section id="parishCare" class="parish-care" aria-labelledby="parishCareTitle"><div class="care-heading"><div><span class="care-eyebrow">GROW TOGETHER</span><h2 id="parishCareTitle">Parish relationships</h2><p>Notice the needs. Celebrate the milestones.</p></div><button type="button" class="secondary btn-sm" id="careRefresh">Refresh</button></div><p id="careStatus" role="status">Loading parish relationships…</p><div id="careContent"></div></section>
 
 
@@ -1115,12 +1200,12 @@
   <script src="/admin/controllers/contact-leads.js?v=f6b278f668dd6ab2"></script>
   <script src="/admin/controllers/payment-exceptions.js?v=98a87730092d09b3"></script>
   <script src="/admin/giving-impact.js?v=a00517bba632291d"></script>
-  <script src="/admin/metrics.js?v=6db326f37adbe052"></script>
+  <script src="/admin/metrics.js?v=13e97e081b8a636f"></script>
   <script src="/admin/relationships.js?v=1d05a38cad659d4a"></script>
   <script src="/admin/app-accounting-and-audit.js?v=c1a1dde4a16f542e"></script>
   <script src="/admin/app-parish-performance.js?v=367311026459ca71"></script>
-<script src="/admin/app.js?v=76e924c82ded68e7"></script>
-  <script src="/admin/navigation.js?v=a702b7aa509fe69c"></script>
+<script src="/admin/app.js?v=e6f8050e85400899"></script>
+  <script src="/admin/navigation.js?v=e8c33cf2d0ac0ed1"></script>
   <script src="/admin/pwa.js?v=8e8fe40045861506"></script>
 </body>
 </html>

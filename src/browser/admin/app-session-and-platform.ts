@@ -342,6 +342,7 @@ function renderGrowthBars(summary: AdminAppSummary, mode: string) {
 
 function renderPlatformGrowth(summary: AdminAppSummary, givingLoading = false) {
   if (summary?.overviewMetrics) renderAdminOverviewMetrics(summary.overviewMetrics);
+  renderAdminUserActivity(summary.userActivity, givingLoading);
   latestPlatformSummary = summary || null;
   renderProductOverview();
   const givingPane = document.getElementById('givingImpactPane');

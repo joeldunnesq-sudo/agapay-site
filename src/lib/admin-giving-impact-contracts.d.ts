@@ -9,6 +9,34 @@ export interface AdminGivingImpact extends GivingTotals {
   monthly: (GivingTotals & { month: string })[];
 }
 
+export interface SignupCounts {
+  signups: number;
+  verified: number;
+}
+
+export interface SignupAttribution extends SignupCounts {
+  name: string;
+  kind: 'campaign' | 'otherCampaigns' | 'organic' | 'unattributed';
+  firstGifts: number;
+}
+
+export interface AdminUserActivity {
+  totalAccounts: number;
+  newSignups: number;
+  firstTimeGivers: number;
+  activeRecurringGivers: number;
+  recurringPaymentIssues: number;
+  stoppedRecurringGivers: number;
+  signupGrowth: (SignupCounts & { month: string })[];
+  signupAttribution: SignupAttribution[];
+  recentlyStopped: {
+    name: string;
+    email: string;
+    reason: 'canceled' | 'overdue';
+    stoppedOn: string;
+  }[];
+}
+
 export interface AdminParishGivingMetrics extends GivingTotals {
   asOf: string;
   year: number;

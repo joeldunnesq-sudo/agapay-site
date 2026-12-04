@@ -46,6 +46,7 @@ export interface DonorRecord extends Record<string, unknown> {
   householdName?: string;
   emailVerifiedAt?: string;
   organicSignup?: { landingPage: string; createdAt: string };
+  signupCampaign?: string;
   defaultParishId?: string;
   sessionTokenHash?: string;
   sessionSalt?: string;

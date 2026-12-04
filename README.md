@@ -17,6 +17,18 @@ accounting migrations include the accounting and release-gate suites. Shared
 tooling, test-file changes, and unmapped executable files run the full manifest.
 Use `npm run check` for the full release check, including committed changes.
 
+## Google Search reach in Admin
+
+Enable the Google Search Console API in a Google Cloud project and grant its
+service account read access to the AGAPAY Search Console property. Store the
+service account JSON in the Worker secret `AGAPAY_SEARCH_CONSOLE_SERVICE_ACCOUNT`.
+The default property is `sc-domain:agapay.app`. For a different property, set
+`AGAPAY_SEARCH_CONSOLE_PROPERTY` to its Search Console property ID.
+
+Admin Today shows finalized web search data for 28 days ending three Pacific
+calendar days ago. The Worker requests the read-only Search Console scope and
+caches the report for one hour in the existing KV binding.
+
 ## Quality checks
 
 - **Local checks** (syntax, route-map integrity, platform/Learn assertions, hardening tests):

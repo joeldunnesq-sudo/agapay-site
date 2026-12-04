@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { buildAdminOverviewMetrics } from '../src/lib/admin-overview-metrics.js';
+import { loadAdminSearchConsole } from '../src/lib/admin-search-console.js';
 import {
   buildChurchGivingCsv,
   loadAdminChurchGivingComparison,
@@ -10,6 +12,7 @@ import {
   loadAdminPaymentAttention,
   loadAdminRecurringGivingMetrics,
   loadAdminReportedOutsideGiving,
+  loadAdminUserActivity,
 } from '../src/lib/admin-giving-impact.js';
 import { processStripeWebhookEvent } from '../src/handlers/stripe.js';
 import worker from '../src/worker.js';
@@ -73,6 +76,28 @@ await processStripeWebhookEvent(env, event);
 const stored = JSON.parse(store.get('AGP-METRIC-TEST'));
 assert.equal(stored.subscriptionCancelledAt, new Date(1790686800 * 1000).toISOString(), 'Stripe cancellation time survives retries');
 assert.equal(buildAdminOverviewMetrics([stored], now).cancellations, 1);
+const giftCancellation = {
+  id: 'evt_gift_ended',
+  type: 'customer.subscription.deleted',
+  created: 1790784000,
+  data: {
+    object: {
+      id: 'sub_gift',
+      canceled_at: 1790686800,
+      ended_at: 1790770000,
+      metadata: { donor_email: 'donor@example.test', parish_id: 'church-a' },
+    },
+  },
+};
+await processStripeWebhookEvent(env, giftCancellation);
+await processStripeWebhookEvent(env, giftCancellation);
+const giftStops = [...store.values()].filter((value) => String(value).includes('"id":"sub_cancel_sub_gift_1790686800"'));
+assert.equal(giftStops.length, 1, 'Replaying the event updates the same cancellation');
+assert.equal(
+  JSON.parse(giftStops[0]).cancelledAt,
+  new Date(1790770000 * 1000).toISOString(),
+  'Use the effective end date of a scheduled cancellation'
+);
 
 const password = 'test-only-metrics-password';
 store.set('__agapay_admin_password', JSON.stringify(await createPasswordRecord(password)));
@@ -90,7 +115,66 @@ assert.equal(payload.summary.overviewMetrics.complete, true);
 assert.equal(payload.summary.overviewMetrics.totalRegistered, 1);
 assert.equal(payload.summary.overviewMetrics.tierBreakdown.find(tier => tier.id === 'unassigned').count, 1);
 assert.equal(payload.summary.overviewMetrics.monthlyRecurringCents, 0);
+assert.equal(payload.summary.userActivity, null, 'KV-only reads withhold incomplete platform-wide user counts');
+const searchPath = '/api/admin/platform-summary?view=search-console';
+const adminHeaders = { Authorization: `Bearer ${session.token}` };
+assert.equal((await worker.fetch(request(searchPath), env)).status, 401);
+const searchUnconfigured = await worker.fetch(request(searchPath, { headers: adminHeaders }), env);
+assert.deepEqual(await searchUnconfigured.json(), { status: 'notConfigured' });
 console.log('PASS - Authenticated summary API and replay-safe Stripe cancellation timestamp');
+
+const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const searchCache = new Map();
+const searchEnv = {
+  AGAPAY_SEARCH_CONSOLE_SERVICE_ACCOUNT: JSON.stringify({
+    client_email: 'search@example.test',
+    private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }),
+  }),
+  AGAPAY_REGISTRATIONS: {
+    get: async (key) => JSON.parse(searchCache.get(key) ?? 'null'),
+    put: async (key, value) => searchCache.set(key, value),
+  },
+};
+const originalFetch = globalThis.fetch;
+let googleRequests = 0;
+try {
+  globalThis.fetch = async (url, init) => {
+    googleRequests++;
+    if (url === 'https://oauth2.googleapis.com/token') {
+      const [, claims] = init.body.get('assertion').split('.');
+      assert.equal(JSON.parse(Buffer.from(claims, 'base64url')).scope, 'https://www.googleapis.com/auth/webmasters.readonly');
+      return Response.json({ access_token: 'test-token' });
+    }
+    assert.match(url, /^https:\/\/www\.googleapis\.com\/webmasters\/v3\/sites\/sc-domain%3Aagapay\.app\//);
+    assert.equal(init.headers.Authorization, 'Bearer test-token');
+    const query = JSON.parse(init.body);
+    assert.equal(query.endDate, '2026-12-01');
+    assert.equal(query.dataState, 'final');
+    if (query.dimensions[0] === 'page') {
+      assert.equal(query.startDate, '2026-11-04');
+      return Response.json({ rows: [{ keys: ['https://agapay.app/give'], clicks: 8, impressions: 30 }] });
+    }
+    assert.equal(query.startDate, '2026-10-07');
+    return Response.json({ rows: [
+      { keys: ['2026-12-01'], clicks: 7, impressions: 10, position: 4 },
+      { keys: ['2026-11-19'], clicks: 1, impressions: 30, position: 8 },
+      { keys: ['2026-10-21'], clicks: 2, impressions: 12, position: 9 },
+    ] });
+  };
+  const searchDate = new Date('2026-12-05T04:00:00Z');
+  const result = await loadAdminSearchConsole(searchEnv, searchDate);
+  assert.equal(result.status, 'ready');
+  assert.deepEqual(result.report.current, { clicks: 8, impressions: 40, ctr: 0.2, position: 7 });
+  assert.deepEqual(result.report.previous, { clicks: 2, impressions: 12, ctr: 2 / 12, position: 9 });
+  assert.equal(result.report.daily.length, 28);
+  assert.deepEqual(result.report.daily[0], { date: '2026-11-04', clicks: 0, impressions: 0 });
+  assert.deepEqual(result.report.pages, [{ url: 'https://agapay.app/give', clicks: 8, impressions: 30 }]);
+  assert.deepEqual(await loadAdminSearchConsole(searchEnv, searchDate), result);
+  assert.equal(googleRequests, 3);
+} finally {
+  globalThis.fetch = originalFetch;
+}
+console.log('PASS - Google Search Console readonly requests, Pacific date windows, weighted totals, and cache reuse');
 
 const database = new DatabaseSync(':memory:');
 try {
@@ -104,10 +188,24 @@ try {
       prepare: (sql) => ({
         bind: (...params) => ({
           all: async () => ({ results: database.prepare(sql).all(...params) }),
+          first: async () => database.prepare(sql).get(...params) ?? null,
         }),
       }),
     },
   };
+  const { signupGrowth: emptyGrowth, ...emptyActivity } = await loadAdminUserActivity(dbEnv, now);
+  assert.equal(emptyGrowth.length, 12);
+  assert.ok(emptyGrowth.every(({ signups, verified }) => signups === 0 && verified === 0));
+  assert.deepEqual(emptyActivity, {
+    totalAccounts: 0,
+    newSignups: 0,
+    firstTimeGivers: 0,
+    activeRecurringGivers: 0,
+    recurringPaymentIssues: 0,
+    stoppedRecurringGivers: 0,
+    signupAttribution: [],
+    recentlyStopped: [],
+  });
   const registry = database.prepare('INSERT INTO registrations (reference, parish_id, updated_at, data) VALUES (?, ?, ?, ?)');
   registry.run('ref-a', 'church-a', '2026-01-01', '{}');
   registry.run('ref-b', 'church-b', '2026-01-01', '{}');
@@ -179,6 +277,61 @@ try {
   const payment = await loadAdminPaymentAttention(dbEnv, date);
   assert.deepEqual(payment.churches.map((row) => ({ ...row })), [{ parishId: 'church-a', failedGifts: 1, openDisputes: 1 }]);
   console.log('PASS - Church giving channels, bounded monthly periods, acquisition funnel, renewals, and payment attention');
+
+  const addAccount = database.prepare(
+    'INSERT INTO donors (email, created_at, email_verified_at, updated_at, data) VALUES (?, ?, ?, ?, ?)'
+  );
+  for (const [email, createdAt, verifiedAt, data] of [
+    ['Alice@example.test', '2026-02-06T11:00:00Z', '2026-02-08', { passwordHash: 'legacy-hash', organicSignup: {} }],
+    ['cancel@example.test', '2026-02-06T15:00:00Z', '2026-02-08', { passwordHash: 'legacy-hash', signupCampaign: 'winter-email' }],
+    ['weekly@example.test', '2026-02-20', '', { passwordHash: 'legacy-hash', signupCampaign: 'winter-email' }],
+    ['new@example.test', '2026-02-26', '', { passwordRecord: { version: 'pbkdf2-sha256' } }],
+    ['old@example.test', '2025-12-01', '', { passwordHash: 'legacy-hash' }],
+    ['guest@example.test', '2026-03-02', '', {}],
+    ['future@example.test', '2026-04-01', '', { passwordRecord: { version: 'pbkdf2-sha256' } }],
+  ]) addAccount.run(email, createdAt, verifiedAt, date.toISOString(), JSON.stringify(data));
+
+  put('alice-canceled-plan-paid', 'Alice@example.test', '2026-02-01', 1000, { subscription: 'sub_alice_second' });
+  put('alice-canceled-plan', 'alice@example.test', '2026-02-03', 0, { subscription: 'sub_alice_second', state: 'canceled' });
+  put('alice-active-plan-second-parish', ' ALICE@example.test ', '2026-02-21', 1000, { parish: 'church-b', subscription: 'sub_alice_third' });
+  put('failed-only-plan', 'someone@example.test', '2026-03-01', 1000, { state: 'failed', subscription: 'sub_failed_only' });
+  put('never-paid-canceled', 'never-paid@example.test', '2026-02-10', 0, { state: 'canceled', subscription: 'sub_never_paid' });
+  put('canceled-after-payment', 'cancel@example.test', '2026-02-07', 8000, { subscription: 'sub_ceased' });
+  put('cancel-event', 'cancel@example.test', '2026-02-08', 0, { state: 'canceled', subscription: 'sub_ceased', cancelledAt: '2026-02-28' });
+  put('older-failed-attempt', 'recovered@example.test', '2026-02-10', 1000, { state: 'failed', subscription: 'sub_recovered', failedAt: '2026-02-11' });
+  put('recovered-payment', 'recovered@example.test', '2026-02-12', 1000, { subscription: 'sub_recovered', donorName: 'Recovered Giver' });
+  put('occasional-annual', 'annual@example.test', '2025-12-01', 1000, { subscription: 'sub_annual', frequency: 'yearly' });
+  put('late-weekly', 'weekly@example.test', '2026-02-15', 1000, { subscription: 'sub_late_weekly', frequency: 'weekly' });
+  put('unpaid-setup', 'unpaid@example.test', '2026-02-20', 1000, { subscription: 'sub_setup', recordType: 'subscription_setup' });
+  put('test-recurring', 'test@example.test', '2026-02-20', 1000, { subscription: 'sub_test_ignored', stripeLivemode: false });
+
+  const { signupGrowth, ...activity } = await loadAdminUserActivity(dbEnv, date);
+  assert.equal(signupGrowth.length, 12);
+  assert.deepEqual(signupGrowth[0], { month: '2025-04', signups: 0, verified: 0 });
+  assert.deepEqual(signupGrowth.slice(-4), [
+    { month: '2025-12', signups: 1, verified: 0 },
+    { month: '2026-01', signups: 0, verified: 0 },
+    { month: '2026-02', signups: 4, verified: 2 },
+    { month: '2026-03', signups: 0, verified: 0 },
+  ]);
+  assert.deepEqual(activity, {
+    totalAccounts: 5,
+    newSignups: 4,
+    firstTimeGivers: 4,
+    activeRecurringGivers: 3,
+    recurringPaymentIssues: 2,
+    stoppedRecurringGivers: 2,
+    signupAttribution: [
+      { kind: 'campaign', name: 'winter-email', signups: 2, verified: 1, firstGifts: 1 },
+      { kind: 'organic', name: '', signups: 1, verified: 1, firstGifts: 0 },
+      { kind: 'unattributed', name: '', signups: 1, verified: 0, firstGifts: 0 },
+    ],
+    recentlyStopped: [
+      { email: 'cancel@example.test', name: '', reason: 'canceled', stoppedOn: '2026-02-28' },
+      { email: 'weekly@example.test', name: '', reason: 'overdue', stoppedOn: '2026-02-25' },
+    ],
+  });
+  console.log('PASS - Account signups, first gifts, and donor-level recurring activity across parishes');
 } finally {
   database.close();
 }

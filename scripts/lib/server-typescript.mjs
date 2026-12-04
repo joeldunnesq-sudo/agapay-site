@@ -74,6 +74,7 @@ export const serverTypeScriptSources = Object.freeze([
   'src/learn/setup-persistence.ts',
   'src/handlers/admin-shared.ts',
   'src/handlers/admin-revenue.ts',
+  'src/lib/admin-search-console.ts',
   'src/handlers/admin-registration-storage.ts',
   'src/handlers/admin-session-operations.ts',
   'src/handlers/admin-registration-detail.ts',

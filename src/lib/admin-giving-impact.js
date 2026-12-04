@@ -1,25 +1,12 @@
 // Generated from src/lib/admin-giving-impact.ts by npm run build:server. Do not edit.
-import { d1, d1All } from './database-reads.js';
+import { d1, d1All, d1First } from './database-reads.js';
 import { OUTSIDE_SELECT } from './outside-gift-reads.js';
 import { recurringExpectedDays } from './recurring-health.js';
 import { csvCell } from './monthly-giving-csv.js';
-const ONLINE_GIFTS_SQL = `
-      SELECT parish_id, offering.id AS gift_id,
-        COALESCE(NULLIF(json_extract(data, '$.paidAt'), ''),
-                 NULLIF(json_extract(data, '$.completedAt'), ''), created_at) AS paid_at,
-        NULLIF(lower(trim(donor_email)), '') AS giver,
-        NULLIF(trim(json_extract(data, '$.campaign')), '') AS campaign,
-        NULLIF(json_extract(data, '$.parishName'), '') AS parish_name,
-        CAST(COALESCE(json_extract(data, '$.giftAmountCents'),
-                      json_extract(data, '$.amountCents'), 0) AS INTEGER)
-          - MAX(0, CAST(COALESCE(json_extract(data, '$.refundedCents'), 0) AS INTEGER)) AS cents
-      FROM donor_offerings AS offering
-      WHERE COALESCE(parish_id, '') <> ''
-        AND COALESCE(NULLIF(payment_status, ''), status)
-          IN ('paid', 'succeeded', 'complete', 'completed', 'partially_refunded')
+const LIVE_ONLINE_OFFERINGS = `
+        COALESCE(parish_id, '') <> ''
         AND COALESCE(json_extract(data, '$.recordType'), '') <> 'subscription_setup'
         AND COALESCE(json_extract(data, '$.source'), '') <> 'outside'
-        AND lower(COALESCE(json_extract(data, '$.currency'), 'usd')) = 'usd'
         AND COALESCE(json_extract(data, '$.stripeLivemode'), 1) <> 0
         AND id NOT GLOB 'demo_*' AND id NOT GLOB 'fiacre-don-*'
         AND id NOT IN ('off_jul_stew_2026', 'off_jul_campaign_2026', 'off_jul_candle_2026')
@@ -34,14 +21,159 @@ const ONLINE_GIFTS_SQL = `
             AND setup.checkout_session_id GLOB 'cs_test_*'
         )
 `;
+const ONLINE_GIFTS_SQL = `
+      SELECT parish_id, offering.id AS gift_id, stripe_subscription_id,
+        COALESCE(NULLIF(json_extract(data, '$.paidAt'), ''),
+                 NULLIF(json_extract(data, '$.completedAt'), ''), created_at) AS paid_at,
+        NULLIF(lower(trim(donor_email)), '') AS giver,
+        COALESCE(json_extract(data, '$.donorName'), '') AS donor_name,
+        COALESCE(json_extract(data, '$.frequency'), '') AS frequency,
+        NULLIF(trim(json_extract(data, '$.campaign')), '') AS campaign,
+        NULLIF(json_extract(data, '$.parishName'), '') AS parish_name,
+        CAST(COALESCE(json_extract(data, '$.giftAmountCents'),
+                      json_extract(data, '$.amountCents'), 0) AS INTEGER)
+          - MAX(0, CAST(COALESCE(json_extract(data, '$.refundedCents'), 0) AS INTEGER)) AS cents
+      FROM donor_offerings AS offering
+      WHERE ${LIVE_ONLINE_OFFERINGS}
+        AND COALESCE(NULLIF(payment_status, ''), status)
+          IN ('paid', 'succeeded', 'complete', 'completed', 'partially_refunded')
+        AND lower(COALESCE(json_extract(data, '$.currency'), 'usd')) = 'usd'
+`;
+async function loadAdminUserActivity(env, now = /* @__PURE__ */ new Date()) {
+  if (!d1(env)) return null;
+  const months = calendarMonths(now, 12);
+  const row = await d1First(
+    env,
+    `WITH account_records AS (
+       SELECT lower(trim(email)) AS email, julianday(created_at) AS joined_day,
+         strftime('%Y-%m', created_at) AS month,
+         COALESCE(julianday(email_verified_at) <= julianday(?1), 0) AS verified,
+         NULLIF(trim(json_extract(data, '$.signupCampaign')), '') AS campaign,
+         json_type(data, '$.organicSignup') = 'object' AS organic
+       FROM donors
+       WHERE COALESCE(json_extract(data, '$.passwordRecord'), '') <> ''
+          OR COALESCE(json_extract(data, '$.passwordHash'), '') <> ''
+     ), accounts AS (
+       SELECT COUNT(*) FILTER (WHERE joined_day IS NULL OR joined_day <= julianday(?1)) AS totalAccounts,
+         COUNT(*) FILTER (WHERE joined_day BETWEEN julianday(?1) - 30 AND julianday(?1)) AS newSignups
+       FROM account_records
+     ), monthly_signups AS (
+       SELECT month, COUNT(*) AS signups, SUM(verified) AS verified
+       FROM account_records WHERE month >= ?2 AND joined_day <= julianday(?1) GROUP BY month
+     ), gifts AS (${ONLINE_GIFTS_SQL}), paid_gifts AS (
+       SELECT *, julianday(paid_at) AS event_day FROM gifts
+       WHERE cents > 0 AND giver IS NOT NULL AND julianday(paid_at) <= julianday(?1)
+         AND COALESCE(stripe_subscription_id, '') NOT GLOB 'sub_demo_*'
+     ), first_gifts AS (
+       SELECT giver, MIN(event_day) AS first_day FROM paid_gifts GROUP BY giver
+     ), recent_sources AS (
+       SELECT CASE WHEN campaign IS NOT NULL THEN 'campaign' WHEN organic THEN 'organic' ELSE 'unattributed' END AS kind,
+         COALESCE(campaign, '') AS name, COUNT(*) AS signups, SUM(verified) AS verified,
+         COUNT(*) FILTER (WHERE first_day >= joined_day) AS first_gifts
+       FROM account_records
+       LEFT JOIN first_gifts ON giver = email
+       WHERE joined_day BETWEEN julianday(?1) - 30 AND julianday(?1)
+       GROUP BY kind, name
+     ), ranked_sources AS (
+       SELECT *, ROW_NUMBER() OVER (PARTITION BY kind ORDER BY signups DESC, verified DESC, name) AS position
+       FROM recent_sources
+     ), attribution AS (
+       SELECT kind, name, signups, verified, first_gifts, position
+       FROM ranked_sources WHERE kind <> 'campaign' OR position <= 5
+       UNION ALL
+       SELECT 'otherCampaigns', '', SUM(signups), SUM(verified), SUM(first_gifts), 6
+       FROM ranked_sources WHERE kind = 'campaign' AND position > 5 HAVING COUNT(*) > 0
+     ), recurring_updates AS (
+       SELECT id AS gift_id, parish_id, stripe_subscription_id, lower(trim(donor_email)) AS giver,
+         COALESCE(json_extract(data, '$.donorName'), '') AS donor_name,
+         '' AS frequency,
+         CASE WHEN status IN ('canceled', 'cancelled') OR payment_status IN ('canceled', 'cancelled')
+           THEN 'canceled' ELSE 'failed' END AS state,
+         julianday(COALESCE(NULLIF(json_extract(data, '$.cancelledAt'), ''),
+                            NULLIF(json_extract(data, '$.failedAt'), ''), created_at)) AS event_day
+       FROM donor_offerings AS offering
+       WHERE ${LIVE_ONLINE_OFFERINGS}
+         AND COALESCE(stripe_subscription_id, '') <> '' AND stripe_subscription_id NOT GLOB 'sub_demo_*'
+         AND trim(donor_email) <> ''
+         AND (status IN ('canceled', 'cancelled', 'failed', 'payment_failed', 'past_due')
+           OR payment_status IN ('canceled', 'cancelled', 'failed', 'payment_failed', 'past_due'))
+     ), plan_events AS (
+       SELECT gift_id, parish_id, stripe_subscription_id, giver, donor_name, frequency, 'paid' AS state, event_day
+       FROM paid_gifts WHERE COALESCE(stripe_subscription_id, '') <> ''
+       UNION ALL
+       SELECT gift_id, parish_id, stripe_subscription_id, giver, donor_name, frequency, state, event_day
+       FROM recurring_updates WHERE event_day <= julianday(?1)
+     ), ranked_events AS (
+       SELECT *,
+         MAX(state = 'paid') OVER (PARTITION BY parish_id, stripe_subscription_id) AS has_paid,
+         ROW_NUMBER() OVER (
+           PARTITION BY parish_id, stripe_subscription_id
+           ORDER BY (state = 'canceled') DESC, event_day DESC, (state = 'paid') DESC, gift_id
+         ) AS position
+       FROM plan_events
+     ), latest_plans AS (
+       SELECT *,
+         event_day + CASE lower(frequency)
+           WHEN 'weekly' THEN ${recurringExpectedDays('weekly')}
+           WHEN 'biweekly' THEN ${recurringExpectedDays('biweekly')}
+           WHEN 'quarterly' THEN ${recurringExpectedDays('quarterly')}
+           WHEN 'yearly' THEN ${recurringExpectedDays('yearly')}
+           WHEN 'annual' THEN ${recurringExpectedDays('annual')}
+           ELSE ${recurringExpectedDays()} END AS due_day
+       FROM ranked_events WHERE position = 1
+     ), giver_status AS (
+       SELECT giver, MAX(has_paid) AS has_paid,
+         MAX(state = 'paid' AND due_day >= julianday(?1)) AS active,
+         MAX(state = 'failed') AS needs_payment
+       FROM latest_plans GROUP BY giver
+     ), stopped_givers AS (
+       SELECT giver FROM giver_status WHERE has_paid AND NOT active AND NOT needs_payment
+     ), stopped_plans AS (
+       SELECT giver, donor_name, CASE WHEN state = 'canceled' THEN 'canceled' ELSE 'overdue' END AS reason,
+         CASE WHEN state = 'canceled' THEN event_day ELSE due_day END AS stopped_day
+       FROM latest_plans JOIN stopped_givers USING (giver)
+       WHERE has_paid
+     ), recent_stops AS (
+       SELECT *, ROW_NUMBER() OVER (PARTITION BY giver ORDER BY stopped_day DESC, reason, donor_name) AS position
+       FROM stopped_plans
+     )
+     SELECT accounts.*,
+       (SELECT json_group_array(json_object('month', month, 'signups', signups, 'verified', verified))
+         FROM monthly_signups) AS signupGrowth,
+       (SELECT json_group_array(json_object('kind', kind, 'name', name, 'signups', signups, 'verified', verified,
+         'firstGifts', first_gifts))
+         FROM (SELECT * FROM attribution ORDER BY CASE kind WHEN 'campaign' THEN 0 WHEN 'otherCampaigns' THEN 1
+           WHEN 'organic' THEN 2 ELSE 3 END, position)) AS signupAttribution,
+       (SELECT COUNT(*) FROM first_gifts WHERE first_day >= julianday(?1) - 30) AS firstTimeGivers,
+       (SELECT COUNT(*) FROM giver_status WHERE active) AS activeRecurringGivers,
+       (SELECT COUNT(*) FROM giver_status WHERE needs_payment) AS recurringPaymentIssues,
+       (SELECT COUNT(*) FROM stopped_givers) AS stoppedRecurringGivers,
+       (SELECT json_group_array(json_object('email', giver, 'name', donor_name, 'reason', reason,
+         'stoppedOn', date(stopped_day))) FROM (
+           SELECT * FROM recent_stops WHERE position = 1 ORDER BY stopped_day DESC, giver LIMIT 10
+         )) AS recentlyStopped
+     FROM accounts`,
+    now.toISOString(),
+    months[0]
+  );
+  if (!row) return null;
+  const growth = JSON.parse(row.signupGrowth);
+  return {
+    ...row,
+    signupGrowth: months.map(
+      (month) => growth.find((item) => item.month === month) ?? { month, signups: 0, verified: 0 }
+    ),
+    signupAttribution: JSON.parse(row.signupAttribution),
+    recentlyStopped: JSON.parse(row.recentlyStopped),
+  };
+}
+function calendarMonths(now, months) {
+  return Array.from({ length: months }, (_, index) =>
+    new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (months - 1) + index, 1)).toISOString().slice(0, 7)
+  );
+}
 function monthlyGivingSeries(now, months) {
-  return Array.from({ length: months }, (_, index) => ({
-    month: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (months - 1) + index, 1))
-      .toISOString()
-      .slice(0, 7),
-    cents: 0,
-    giftCount: 0,
-  }));
+  return calendarMonths(now, months).map((month) => ({ month, cents: 0, giftCount: 0 }));
 }
 async function loadAdminGivingImpact(env, now = /* @__PURE__ */ new Date()) {
   if (!d1(env)) return null;
@@ -435,5 +567,6 @@ export {
   loadAdminPaymentAttention,
   loadAdminRecurringGivingMetrics,
   loadAdminReportedOutsideGiving,
+  loadAdminUserActivity,
   validGivingReportDate,
 };

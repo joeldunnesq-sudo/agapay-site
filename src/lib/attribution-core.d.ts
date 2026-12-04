@@ -3,7 +3,9 @@
 declare module '*public/attribution-core.js' {
   export function cleanText(value: unknown, limit?: number): string;
   export function isOrganicSearch(category: string): boolean;
-  export function sanitizeTouch(value: unknown): { page: string; category: string } | null;
+  export function sanitizeTouch(
+    value: unknown
+  ): { page: string; category: string; campaign: string; timestamp: string } | null;
   export interface AttributionTouch {
     [field: string]: unknown;
     timestamp?: string;

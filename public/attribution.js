@@ -64,10 +64,10 @@ function getAttribution() {
 window.getAgapayAttribution = getAttribution;
 function getSignupLanding() {
   const current = visit?.touch;
-  const touch = current?.category === 'Direct' ? firstTouch : current;
-  if (!touch || !isOrganicSearch(touch.category)) return null;
-  const { page, rawReferrer, source, medium, timestamp } = touch;
-  return { page, rawReferrer: rawReferrer ? new URL(rawReferrer).origin : '', source, medium, timestamp };
+  const touch = current?.category === 'Direct' && !current.campaign ? firstTouch : current;
+  if (!touch || (!touch.campaign && !isOrganicSearch(touch.category))) return null;
+  const { page, rawReferrer, source, medium, campaign, timestamp } = touch;
+  return { page, rawReferrer: rawReferrer ? new URL(rawReferrer).origin : '', source, medium, campaign, timestamp };
 }
 window.getAgapaySignupLanding = getSignupLanding;
 try {

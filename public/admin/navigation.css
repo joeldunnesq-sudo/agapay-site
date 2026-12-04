@@ -25,6 +25,45 @@
 .admin-metrics-grid dd { margin: .5rem 0; font: 600 clamp(23px, 2.3vw, 34px)/1.2 var(--sans); color: var(--deep); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .admin-metrics-grid small, .admin-metrics-note { color: #62666b; font-size: 11px; line-height: 1.5; }
 .admin-metrics-note { margin: 0; padding-top: .75rem; border-top: 1px solid #cbdce7; }
+.admin-user-activity-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.admin-user-activity-grid > div:nth-child(3n) { border: 0; }
+.admin-signup-charts:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1rem; margin: 1rem 0; }
+.admin-signup-chart { min-width: 0; border: 1px solid #cbdce7; border-radius: 12px; background: #fff; padding: 1rem; color: var(--deep); }
+.admin-signup-chart h3 { margin: 0; font: 600 20px/1.2 var(--serif); }
+.admin-signup-chart p, .signup-source-list small { margin: .35rem 0 0; color: #505963; font-size: 11px; line-height: 1.5; }
+.signup-chart-legend { display: flex; flex-wrap: wrap; gap: .35rem .8rem; margin: .8rem 0; padding: 0; list-style: none; font-size: 11px; }
+.signup-chart-legend li { display: flex; align-items: center; gap: .35rem; }
+.signup-chart-legend i { width: 9px; height: 9px; border-radius: 2px; }
+.signup-bar-signups { background: #244c67; }
+.signup-bar-verified { background: #428477; }
+.signup-bar-first-gifts { background: #b4832b; }
+.signup-plot { --signup-plot-height: 200px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .35rem; }
+.signup-axis { display: flex; flex-direction: column; justify-content: space-between; height: var(--signup-plot-height); margin-top: .35rem; text-align: right; color: #505963; font-size: 10px; }
+.signup-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; }
+.signup-months .signup-month { display: grid; grid-template-rows: var(--signup-plot-height) auto; gap: .4rem; min-width: 0; padding: .35rem 0; color: #505963; font: 500 10px/1.2 var(--sans); letter-spacing: normal; text-transform: none; box-shadow: none; border: 0; border-radius: 5px; background: #fff; }
+.signup-months .signup-month:is(:hover, .selected) { background: #edf4f8; color: var(--deep); transform: none; }
+.signup-month:focus-visible { outline: 2px solid #244c67; outline-offset: 1px; }
+.signup-month-track { display: flex; align-items: flex-end; justify-content: center; gap: 2px; padding-inline: 2px; border-bottom: 1px solid #dce5eb; background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), #edf2f5 calc(25% - 1px) 25%); }
+.signup-month-track .signup-bar { height: var(--signup-share); width: 38%; max-width: 16px; border-radius: 3px 3px 0 0; }
+.admin-signup-chart .signup-chart-readout { color: var(--deep); font-weight: 600; }
+.signup-source-list { display: grid; gap: .75rem; padding: 0; margin: 0; list-style: none; }
+.signup-source-list li { display: grid; gap: .22rem; font-size: 12px; overflow-wrap: anywhere; }
+.signup-source-list small { margin: 0; }
+.signup-source-track { display: grid; gap: 2px; padding-block: 2px; border-radius: 3px; background: #edf4f8; }
+.signup-source-track .signup-bar { width: var(--signup-share); height: 4px; border-radius: 0 3px 3px 0; }
+.admin-signup-chart .signup-chart-hint { margin-top: .75rem; }
+.admin-search-trend { display: grid; gap: .35rem; margin-top: .55rem; }
+.admin-search-trend svg { width: 100%; height: 65px; overflow: visible; border-bottom: 1px solid #dce5eb; background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), #edf2f5 calc(25% - 1px) 25%); }
+.admin-search-trend polyline { fill: none; stroke: #244c67; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#adminSearchClicksTrend polyline { stroke: #428477; }
+.admin-search-pages { display: grid; gap: .5rem; margin: .65rem 0 0; padding-left: 1.3rem; color: var(--deep); font-size: 12px; }
+.admin-search-pages li { padding: .3rem 0 .45rem .15rem; border-bottom: 1px solid #e4ebef; overflow-wrap: anywhere; }
+.admin-search-pages small { display: block; margin-top: .1rem; color: #505963; }
+.admin-stopped-givers { margin-top: .85rem; color: var(--deep); font-size: 13px; }
+.admin-stopped-givers summary { cursor: pointer; font-weight: 600; }
+.admin-stopped-givers ul { list-style: none; margin: .65rem 0 0; padding: 0; }
+.admin-stopped-givers li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; border-top: 1px solid #cbdce7; padding: .5rem 0; overflow-wrap: anywhere; }
+.admin-stopped-givers li span { color: #505963; }
 .admin-tier-breakdown { display: grid; grid-template-columns: 180px minmax(0, 1fr); align-items: center; gap: 1.5rem; padding: 1.25rem 0; border-top: 1px solid #cbdce7; }
 .admin-tier-chart-wrap { position: relative; width: 180px; height: 180px; }
 .admin-tier-chart-wrap svg { display: block; width: 100%; height: 100%; }
@@ -40,10 +79,21 @@
 #adminTierLegend small { color: #62666b; font-size: 11px; }
 .admin-tier-swatch { width: 10px; height: 10px; border-radius: 50%; }
 @media (max-width: 1100px) { #adminTierLegend { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 1100px) { .admin-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .admin-metrics-grid > div:nth-child(2) { border: 0; } }
+@media (max-width: 1100px) {
+  .admin-signup-charts:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .admin-metrics-grid:not(.admin-user-activity-grid) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-metrics-grid:not(.admin-user-activity-grid) > div:nth-child(2) { border: 0; }
+}
 @media (max-width: 760px) {
   .admin-find-button { grid-column: 1 / -1; }
   .admin-metrics-card { padding: 1rem; }
+  .admin-user-activity-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-user-activity-grid > div:nth-child(3n) { border-right: 1px solid #cbdce7; }
+  .admin-user-activity-grid > div:nth-child(2n) { border: 0; }
+  #adminUserActivityCard .admin-metrics-heading { flex-wrap: wrap; gap: .65rem; }
+  .admin-signup-chart { padding: .7rem; }
+  .signup-plot { --signup-plot-height: 112px; }
+  .signup-months .signup-month { font-size: 9px; }
   .admin-tool-finder { padding: 1rem; }
   .admin-tier-breakdown { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
   .admin-tier-chart-wrap { justify-self: center; }

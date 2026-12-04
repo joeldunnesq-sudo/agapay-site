@@ -20,7 +20,9 @@ type AdminNavigationSection =
   | 'parishCare'
   | 'overviewEmailLogCard'
   | 'platformGrowthCard'
-  | 'givingImpactCard';
+  | 'givingImpactCard'
+  | 'adminUserActivityCard'
+  | 'adminSearchConsoleCard';
 type AdminNavigationTool = readonly [
   tab: AdminNavigationTab,
   title: string,
@@ -146,6 +148,22 @@ declare function switchTab(tab: AdminNavigationTab): void;
       'Insights',
       'giving donations donors marketing png export',
       'givingImpactCard',
+    ],
+    [
+      'overview',
+      'User & giving activity',
+      'See signup growth, marketing campaigns, and recurring giving activity.',
+      'Insights',
+      'users accounts signups donors recurring stopped canceled lapsed payments marketing campaigns attribution growth',
+      'adminUserActivityCard',
+    ],
+    [
+      'overview',
+      'Google Search reach',
+      'See Search Console impressions, clicks, average position, and top pages.',
+      'Insights',
+      'google search console seo organic reach impressions clicks',
+      'adminSearchConsoleCard',
     ],
     [
       'overview',

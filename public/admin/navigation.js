@@ -117,6 +117,22 @@
     ],
     [
       'overview',
+      'User & giving activity',
+      'See signup growth, marketing campaigns, and recurring giving activity.',
+      'Insights',
+      'users accounts signups donors recurring stopped canceled lapsed payments marketing campaigns attribution growth',
+      'adminUserActivityCard',
+    ],
+    [
+      'overview',
+      'Google Search reach',
+      'See Search Console impressions, clicks, average position, and top pages.',
+      'Insights',
+      'google search console seo organic reach impressions clicks',
+      'adminSearchConsoleCard',
+    ],
+    [
+      'overview',
       'Growth and revenue',
       'See registrations, giving volume, and platform revenue.',
       'Insights',

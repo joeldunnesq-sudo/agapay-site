@@ -100,6 +100,7 @@ export interface AdminAppSummary extends Partial<Omit<AdminPlatformSummary, 'mon
   monthly?: AdminAppMonth[];
   overviewMetrics?: AdminOverviewMetrics;
   organicSignups?: { landingPage: string; created: number; verified: number }[] | null;
+  userActivity?: import('../../lib/admin-giving-impact-contracts.js').AdminUserActivity | null;
   donationError?: string;
   revenue?: AdminAppRevenue;
   error?: string;
