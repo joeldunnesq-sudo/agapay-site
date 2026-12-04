@@ -151,10 +151,7 @@ export const browserTypeScriptEntries = Object.freeze([
   {
     source: 'src/browser/myagapay/teaching.ts',
     output: 'public/myagapay/teaching.js',
-    runtimeSupportSources: [
-      'src/browser/myagapay/teaching-presentation.ts',
-      'src/browser/myagapay/podcast-progress.ts',
-    ],
+    runtimeSupportSources: ['src/browser/myagapay/teaching-presentation.ts'],
   },
   {
     source: 'src/browser/myagapay/groups-presentation.ts',
