@@ -173,7 +173,7 @@ console.log('PASS - Google Search Console Pacific date windows, weighted totals,
 
 const database = new DatabaseSync(':memory:');
 try {
-  for (const file of ['0001_production_records.sql', '0016_manual_income_entries.sql']) {
+  for (const file of ['0001_production_records.sql', '0016_manual_income_entries.sql', '0088_legal_acceptances.sql']) {
     database.exec(readFileSync(new URL('../migrations/' + file, import.meta.url), 'utf8'));
   }
   database.exec('ALTER TABLE manual_income_entries ADD COLUMN contribution_eligible INTEGER NOT NULL DEFAULT 0');
@@ -195,10 +195,14 @@ try {
     totalAccounts: 0,
     newSignups: 0,
     firstTimeGivers: 0,
+    priorSignups: 0,
+    priorFirstTimeGivers: 0,
     activeRecurringGivers: 0,
     recurringPaymentIssues: 0,
     stoppedRecurringGivers: 0,
     signupAttribution: [],
+    parishSignups: [],
+    pledgeCoverage: { accounts: 0, pledged: 0 },
     recentlyStopped: [],
   });
   const registry = database.prepare('INSERT INTO registrations (reference, parish_id, updated_at, data) VALUES (?, ?, ?, ?)');
@@ -276,10 +280,12 @@ try {
   const addAccount = database.prepare(
     'INSERT INTO donors (email, created_at, email_verified_at, updated_at, data) VALUES (?, ?, ?, ?, ?)'
   );
+  database.prepare('UPDATE registrations SET parish_name = ? WHERE parish_id = ?').run('Saint A', 'church-a');
+  database.prepare('UPDATE registrations SET parish_name = ? WHERE parish_id = ?').run('Saint B', 'church-b');
   for (const [email, createdAt, verifiedAt, data] of [
-    ['Alice@example.test', '2026-02-06T11:00:00Z', '2026-02-08', { passwordHash: 'legacy-hash', organicSignup: {} }],
-    ['cancel@example.test', '2026-02-06T15:00:00Z', '2026-02-08', { passwordHash: 'legacy-hash', signupCampaign: 'winter-email' }],
-    ['weekly@example.test', '2026-02-20', '', { passwordHash: 'legacy-hash', signupCampaign: 'winter-email' }],
+    ['Alice@example.test', '2026-02-06T11:00:00Z', '2026-02-08', { passwordHash: 'legacy-hash', organicSignup: {}, defaultParishId: 'church-a', pledgeAmountCents: 1000 }],
+    ['cancel@example.test', '2026-02-06T15:00:00Z', '2026-02-08', { passwordHash: 'legacy-hash', signupCampaign: 'winter-email', defaultParishId: 'church-a' }],
+    ['weekly@example.test', '2026-02-20', '', { passwordHash: 'legacy-hash', signupCampaign: 'winter-email', defaultParishId: 'church-b', pledgeAmountCents: 0 }],
     ['new@example.test', '2026-02-26', '', { passwordRecord: { version: 'pbkdf2-sha256' } }],
     ['old@example.test', '2025-12-01', '', { passwordHash: 'legacy-hash' }],
     ['guest@example.test', '2026-03-02', '', {}],
@@ -313,6 +319,8 @@ try {
     totalAccounts: 5,
     newSignups: 4,
     firstTimeGivers: 4,
+    priorSignups: 0,
+    priorFirstTimeGivers: 0,
     activeRecurringGivers: 3,
     recurringPaymentIssues: 2,
     stoppedRecurringGivers: 2,
@@ -321,12 +329,41 @@ try {
       { kind: 'organic', name: '', signups: 1, verified: 1, firstGifts: 0 },
       { kind: 'unattributed', name: '', signups: 1, verified: 0, firstGifts: 0 },
     ],
+    parishSignups: [
+      { parishId: 'church-a', name: 'Saint A', signups: 2 },
+      { parishId: 'church-b', name: 'Saint B', signups: 1 },
+      { parishId: '', name: 'No home parish recorded', signups: 1 },
+    ],
+    pledgeCoverage: { accounts: 3, pledged: 1 },
     recentlyStopped: [
       { email: 'cancel@example.test', name: '', reason: 'canceled', stoppedOn: '2026-02-28' },
       { email: 'weekly@example.test', name: '', reason: 'overdue', stoppedOn: '2026-02-25' },
     ],
   });
   console.log('PASS - Account signups, first gifts, and donor-level recurring activity across parishes');
+
+  const addSubmission = database.prepare(`INSERT INTO legal_acceptances
+    (id, actor_type, actor_name, actor_email, actor_role, accepted_at, terms_version, terms_sha256,
+      disclosure_text, acceptance_source, transaction_reference, created_at)
+    VALUES (?, 'adult_account_holder', 'Test donor', ?, 'adult account holder', ?, '2026-08-01',
+      'test-sha', 'Test disclosure', 'myagapay_account_creation', ?, ?)`);
+  for (const [id, email, timestamp] of [
+    ['converted', ' Converted@Example.test ', '2026-03-08T09:30:00Z'],
+    ['retry', 'converted@example.test', '2026-03-08T09:31:00Z'],
+    ['failed', 'pending@example.test', '2026-03-08T10:00:00Z'],
+    ['already-counted', 'cancel@example.test', '2026-02-06T15:00:00Z'],
+  ]) addSubmission.run(id, email, timestamp, id, timestamp);
+  put('converted-paid', 'converted@example.test', '2026-03-08T10:30:00Z', 10000, { recordType: 'payment', stripeLivemode: true });
+  put('pending-only', 'pending@example.test', '2026-03-08T10:30:00Z', 10000, { state: 'pending' });
+  const recoveredActivity = await loadAdminUserActivity(dbEnv, date);
+  assert.equal(recoveredActivity.totalAccounts, 5);
+  assert.equal(recoveredActivity.newSignups, 5);
+  assert.equal(recoveredActivity.firstTimeGivers, 5);
+  assert.deepEqual(recoveredActivity.signupGrowth.at(-1), { month: '2026-03', signups: 1, verified: 0 });
+  assert.deepEqual(recoveredActivity.signupAttribution.at(-1), {
+    kind: 'unattributed', name: '', signups: 2, verified: 0, firstGifts: 1,
+  });
+  console.log('PASS - A signup with a completed first gift survives a missing account row');
 } finally {
   database.close();
 }

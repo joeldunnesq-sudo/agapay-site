@@ -1,4 +1,5 @@
 import http from "node:http";
+import { isPausedLearnMarketingPage } from "./src/routes/learn.js";
 import { createReadStream } from "node:fs";
 import { access, stat } from "node:fs/promises";
 import path from "node:path";
@@ -274,6 +275,7 @@ async function resolveStaticPath(urlPath) {
   let pathname = decodeURIComponent(urlPath);
   if (pathname === "/") pathname = "/index.html";
   if (pathname === "/learn" || pathname === "/learn/") pathname = "/learn/index.html";
+  if (["/donor/settings", "/donor/settings.html"].includes(pathname)) pathname = "/myagapay/account.html";
   if (pathname === "/learn/odyssey/dashboard/login" || pathname === "/learn/odyssey/dashboard/login/") pathname = "/learn/odyssey/dashboard/login.html";
   else if (pathname === "/learn/odyssey/dashboard/activate" || pathname === "/learn/odyssey/dashboard/activate/") pathname = "/learn/odyssey/dashboard/activate.html";
   else if (pathname === "/learn/odyssey/faq" || pathname === "/learn/odyssey/faq/") pathname = "/learn/odyssey/faq.html";
@@ -434,6 +436,11 @@ export const server = http.createServer(async (req, res) => {
     }
 
     const { pathname } = requestUrl;
+    if (["GET", "HEAD"].includes(req.method) && isPausedLearnMarketingPage(pathname)) {
+      res.writeHead(302, { Location: "/", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
+      res.end();
+      return;
+    }
     const filePath = await resolveStaticPath(pathname);
     if (!filePath.startsWith(publicDir)) {
       res.writeHead(403);

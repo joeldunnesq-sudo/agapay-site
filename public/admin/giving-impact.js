@@ -196,6 +196,8 @@ function renderGivingImpact(impact, escapeHtml, escapeAttr) {
       <div><dt>Gifts</dt><dd>${Number(impact.giftCount).toLocaleString()}</dd><small>Online gifts across all churches</small></div>
       <div><dt>Unique givers</dt><dd>${Number(impact.giverCount).toLocaleString()}</dd><small>Estimated by distinct email addresses across churches</small></div>
     </dl>
+    <details class="admin-metric-details" id="givingImpactDetails">
+    <summary>Monthly giving &amp; church totals</summary>
     ${renderGivingImpactCharts(impact, escapeHtml, escapeAttr)}
     <details class="giving-impact-details">
     <summary>See all churches (${impact.parishes.length.toLocaleString()})</summary>
@@ -218,5 +220,6 @@ function renderGivingImpact(impact, escapeHtml, escapeAttr) {
         }</tbody>
       </table>
     </div>
+    </details>
     </details>`;
 }

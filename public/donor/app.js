@@ -1424,7 +1424,6 @@ function renderMyAgapayDashboard(data) {
   const latestOffering = recentOfferings[0] || null;
   setText('myAgapayGreetingName', donorDisplayName(donor));
   setText('myAgapayDefaultParish', parish?.name || 'Choose a church in Settings');
-  renderMyAgapayLearnCard();
   setText('myAgapayGivingParish', parish?.name || 'Choose church');
   setText('myAgapayRecurringCount', `${summary.recurringCount || 0} Active`);
   const latestAmount = latestOffering?.contributionCents ?? latestOffering?.amountCents;
@@ -1443,13 +1442,6 @@ function renderMyAgapayDashboard(data) {
     href: '/myagapay/giving/history',
   }));
   const fallbackActivities = [
-    {
-      glyph: 'L',
-      title: 'AGAPAY Learn is ready',
-      meta: 'Open your Orthodox homeschool dashboard',
-      value: 'View',
-      href: '/myagapay/learn',
-    },
     {
       glyph: 'C',
       title: `${summary.commemorationCount || 0} commemorations recorded`,

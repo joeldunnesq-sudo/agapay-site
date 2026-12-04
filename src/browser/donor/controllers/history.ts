@@ -108,24 +108,6 @@ function buildHistoryActivities({
     });
   });
 
-  let learnPlan: Record<string, string> = {};
-  try {
-    learnPlan = JSON.parse(localStorage.getItem('agapay.learn.plan') || '{}');
-  } catch {
-    learnPlan = {};
-  }
-  if (learnPlan.termName || learnPlan.currentTerm || learnPlan.updatedAt) {
-    activities.push({
-      product: 'learn',
-      title: learnPlan.termName || learnPlan.currentTerm || 'Learn planner updated',
-      subtitle: 'AGAPAY Learn',
-      meta: learnPlan.studentName || learnPlan.householdName || 'Homeschool planning',
-      status: 'saved',
-      amountCents: 0,
-      date: learnPlan.updatedAt || learnPlan.createdAt || new Date().toISOString(),
-    });
-  }
-
   return activities
     .filter((item) => item.date || item.title)
     .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));

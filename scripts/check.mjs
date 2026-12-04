@@ -306,7 +306,7 @@ assert.ok(parishDashboardApp.includes("ministry-service") && parishDashboardApp.
 assert.match(myAgapayShell, /\["parish-life", "giving", "bookstore", "directory", "library"\]/, "Parish Library should be the fifth app tab");
 assert.ok(!myAgapayShell.includes('myagapay-tab-disabled'), "All five bottom tabs should open their feature pages");
 assert.ok(myAgapayShell.includes('fetch("/api/donor/dashboard?view=context"'), "shared My AGAPAY shell should load the donor home parish capabilities");
-assert.ok(includesJavaScriptFragment(siteChrome, "/myagapay/login?next=%2Fmyagapay%2Flearn%2Fdashboard"), "the site account menu should send AGAPAY Learn sign-ins directly to the Learn Dashboard");
+assert.ok(!siteChrome.includes("AGAPAY Learn"), "public navigation and account links should omit the paused Learn product");
 assert.ok(parishDashboardApp.includes("changeDemoTier") && parishDashboardApp.includes("/api/parish/dashboard/st-fiacre/demo-tier"), "St. Fiacre dashboard should support instant demo tier switching");
 assert.ok(parishDashboardApp.includes("Apply tier change") && (parishDashboardApp.includes("startSubscriptionCheckout(this, 'subscriptionTierUpgrade')") || parishDashboardApp.includes("startSubscriptionCheckout(this, \\'subscriptionTierUpgrade\\')")), "active parish subscriptions should change the selected tier without depending on Billing Portal product configuration");
 assert.ok(parishDashboardApp.includes("sidebarStatusChip") && parishDashboardApp.includes("tierDisplay") && parishDashboardApp.includes("subscriptionTierLabel"), "Parish Dashboard active status should display the subscribed tier");
@@ -359,7 +359,7 @@ assert.ok(donorHome.includes("donor-phone"), "donor home should use the mobile-f
 assert.ok(donorHome.includes("unified-product-nav"), "donor home should expose a desktop My AGAPAY sidebar for shared shell normalization");
 assert.ok(!donorHome.includes("Back to Give"), "donor account menu should not include a Back to Give action");
 assert.ok(donorHome.includes("myagapay-menu-trigger") && !donorHome.includes("donor-home-mini-avatar"), "donor home should replace account-holder initials with the shared hamburger menu");
-assert.ok(donorHome.includes('/myagapay/learn') && myAgapayGiveHome.includes('/myagapay/learn'), "hardcoded My AGAPAY hamburger menus should make Learn discoverable too");
+assert.ok(!donorHome.includes('/myagapay/learn') && !myAgapayGiveHome.includes('/myagapay/learn'), "hardcoded My AGAPAY menus should omit the paused Learn product");
 const myAgapayHomeHamburger = myAgapayGiveHome.match(/<div class="donor-home-account-dropdown"[\s\S]*?<\/div>/)?.[0] || "";
 assert.ok(!myAgapayHomeHamburger.includes("/myagapay/parish-life"), "the My AGAPAY dashboard hamburger should not duplicate Koinonia navigation");
 assert.ok(
@@ -425,7 +425,7 @@ assert.ok(
     && includesJavaScriptFragment(donorApp, 'openDonorRecurringPortal("", button)'),
   "My AGAPAY History should show recurring-giving management immediately above the activity timeline"
 );
-const donorSettings = await readFile("public/donor/settings.html", "utf8");
+const donorSettings = await readFile("public/myagapay/account.html", "utf8");
 assert.ok(donorSettings.includes("saveDonorSettings(event)"), "donor settings should save through the donor API");
 const donorHistory = await readFile("public/donor/offerings.html", "utf8");
 assert.ok(donorHistory.includes("Activity Timeline") && donorHistory.includes("historyProductFilters") && donorHistory.includes("agapayHistoryTimeline"), "My AGAPAY History should show a cross-product activity timeline");
@@ -483,7 +483,7 @@ const donorSignup = await readFile("public/donor/signup.html", "utf8");
 assert.ok(donorSignup.includes("/security.js") && donorSignup.includes("data-agapay-turnstile"), "donor signup should render Turnstile when configured");
 const donorGive = await readFile("public/donor/give.html", "utf8");
 assert.ok(donorGive.includes("/security.js") && donorGive.includes("data-agapay-turnstile"), "donor checkout should render Turnstile when configured");
-const donorPages = ["bookstore", "calendar", "commemorations", "give", "index", "login", "offerings", "settings", "signup"];
+const donorPages = ["bookstore", "calendar", "commemorations", "give", "index", "login", "offerings", "signup"];
 for (const page of donorPages) {
   const html = await readFile(`public/donor/${page}.html`, "utf8");
   assert.ok(!html.includes('hx-boost="true"'), `donor ${page} page should use full navigation so page initializers run`);

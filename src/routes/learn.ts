@@ -1,6 +1,14 @@
 type RouteResult = Response | null | undefined;
 type AwaitableResult = RouteResult | Promise<RouteResult>;
 
+export function isPausedLearnMarketingPage(pathname: string) {
+  const path = pathname
+    .toLowerCase()
+    .replace(/\/+$/, '')
+    .replace(/\.html$/, '');
+  return /^\/learn(?:\/(?:index|app|pricing|odyssey(?:\/(?:index|faq))?))?$/.test(path);
+}
+
 export interface LearnActions<TEnv> {
   handleLearnAttendanceSave(request: Request, env: TEnv): AwaitableResult;
   handleLearnBillingCancel(request: Request, env: TEnv): AwaitableResult;
@@ -119,6 +127,12 @@ const METHOD_AGNOSTIC_ROUTES = new Map<
 ]);
 
 export async function routeLearnRequest<TEnv>({ request, env, url, actions }: LearnRouteContext<TEnv>) {
+  if (['GET', 'HEAD'].includes(request.method) && isPausedLearnMarketingPage(url.pathname)) {
+    return new Response(null, {
+      status: 302,
+      headers: { Location: '/', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' },
+    });
+  }
   const exactAction = EXACT_ROUTES.get(`${request.method} ${url.pathname}`);
   if (exactAction) {
     return exactAction === 'handleLearnMeta' ? actions[exactAction](env) : actions[exactAction](request, env);

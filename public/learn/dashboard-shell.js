@@ -1408,6 +1408,7 @@ function topbar(vm) {
           </button>
           <div class="learn-account-dropdown" role="menu" hidden>
             <a href="${experience.odyssey ? learnSectionHref('onboarding') : '/myagapay/account'}" role="menuitem">Account Settings</a>
+            ${experience.odyssey ? '' : '<a href="/myagapay/learn/billing" role="menuitem">Manage Learn subscription</a>'}
             <button type="button" data-learn-logout role="menuitem">Log out</button>
           </div>
         </div>

@@ -15,7 +15,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/admin/style.css?v=c4029bb605f48556" />
   <link rel="stylesheet" href="/admin/relationships.css?v=20260930-care1" />
-  <link rel="stylesheet" href="/admin/navigation.css?v=20260930-tiers1" />
+  <link rel="stylesheet" href="/admin/navigation.css?v=20261204-today" />
   <link rel="stylesheet" href="/styles/privileged-mfa.css?v=20261122mfaqr1" />
   <link rel="stylesheet" href="/styles/numbers.css" />
   <link rel="manifest" href="/admin/manifest.webmanifest" />
@@ -132,17 +132,20 @@
         <div class="tab-panel active" id="tab-overview">
           <section class="admin-focus-hero" aria-labelledby="adminTodayTitle">
             <div class="admin-focus-copy">
-              <div class="admin-kicker">Today</div>
-              <h1 id="adminTodayTitle">Your admin workspace.</h1>
-              <p>Review parish onboarding, answer questions, and keep AGAPAY running. Start with the next action below or find a tool by name.</p>
-              <button class="gold" type="button" onclick="switchTab('giving')">Open parishes</button>
+              <h1 id="adminTodayTitle">Today’s priorities</h1>
+              <p id="overviewHealthNote">Loading parish actions…</p>
+              <div class="admin-focus-actions">
+                <a href="#adminStartHereTitle">Review parish actions <span aria-hidden="true">↓</span></a>
+                <a href="#adminMetricsBoard">See key metrics <span aria-hidden="true">↓</span></a>
+              </div>
             </div>
-            <div class="admin-focus-score" aria-label="Admin queue health">
+            <div class="admin-focus-score" aria-label="Parish onboarding readiness">
               <div class="admin-focus-score-ring"><strong id="overviewHealthScore">—</strong></div>
-              <div><span>Queue health</span><small id="overviewHealthNote">Load platform data to calculate current status.</small></div>
+              <div><span>Queue health</span><small>Share of parish records with no action waiting</small></div>
             </div>
           </section>
 
+          <div class="admin-metrics-board" id="adminMetricsBoard" tabindex="-1" aria-label="Key metrics">
           <section class="admin-metrics-card giving-impact-card" id="givingImpactCard" aria-labelledby="adminGivingImpactTitle">
             <div class="admin-metrics-heading">
               <div>
@@ -158,12 +161,17 @@
 
           <section class="admin-metrics-card" aria-labelledby="adminMetricsTitle" id="adminMetricsCard" aria-busy="true">
             <div class="admin-metrics-heading"><div><h2 id="adminMetricsTitle">Parish metrics</h2><p id="adminMetricsPeriod">This week · Monday to now (UTC)</p></div><button class="secondary btn-sm" type="button" onclick="loadPlatformSummary(this)">Refresh metrics</button></div>
-            <dl class="admin-metrics-grid">
+            <dl class="admin-metrics-grid admin-headline-metrics">
               <div><dt>New signups this week</dt><dd id="weeklySignups">—</dd><small>Parish registrations</small></div>
               <div><dt>Cancellations this week</dt><dd id="weeklyCancellations">—</dd><small>Parish subscriptions</small></div>
               <div><dt>Monthly recurring revenue</dt><dd id="monthlyRecurringRevenue">—</dd><small id="metricsPaidSubscriptions">Active paid subscriptions · USD</small></div>
-              <div><dt>Annual revenue run rate</dt><dd id="annualRecurringRevenue">—</dd><small>Monthly estimate × 12 · USD</small></div>
+              <div><dt>Members with a pledge</dt><dd id="parishPledgePercent">—</dd><small id="parishPledgeCoverage">My AGAPAY accounts with a home parish</small></div>
             </dl>
+            <details class="admin-metric-details">
+              <summary>Parish breakdown</summary>
+              <dl class="admin-metrics-grid">
+              <div><dt>Annual revenue run rate</dt><dd id="annualRecurringRevenue">—</dd><small>Monthly estimate × 12 · USD</small></div>
+              </dl>
             <section class="admin-tier-breakdown" aria-labelledby="adminTierTitle">
               <div class="admin-tier-chart-wrap">
                 <svg id="adminTierChart" viewBox="0 0 120 120" role="img" aria-label="Parish tier breakdown loading"></svg>
@@ -173,6 +181,7 @@
             </section>
             <p class="admin-metrics-note" id="adminMetricsNote" role="status">Loading parish metrics…</p>
             <div id="parishRetention" class="relationship-retention" aria-live="polite"></div>
+            </details>
           </section>
 
           <section class="admin-metrics-card" id="adminUserActivityCard" aria-labelledby="adminUserActivityTitle" aria-busy="true">
@@ -183,21 +192,32 @@
               </div>
               <button class="secondary btn-sm" type="button" onclick="loadPlatformSummary(this)">Refresh activity</button>
             </div>
-            <dl class="admin-metrics-grid admin-user-activity-grid">
-              <div><dt>My AGAPAY accounts</dt><dd id="userTotalAccounts">—</dd><small>All accounts created</small></div>
-              <div><dt>New signups</dt><dd id="userNewSignups">—</dd><small>Last 30 days</small></div>
-              <div><dt>First-time givers</dt><dd id="userFirstTimeGivers">—</dd><small>First recorded gift in the last 30 days</small></div>
+            <dl class="admin-metrics-grid admin-headline-metrics">
+              <div><dt>New signups · 30 days</dt><dd id="userNewSignups">—</dd><small id="userNewSignupsTrend"></small></div>
+              <div><dt>First-time givers · 30 days</dt><dd id="userFirstTimeGivers">—</dd><small id="userFirstTimeGiversTrend"></small></div>
               <div><dt>Active recurring givers</dt><dd id="userActiveRecurring">—</dd><small>At least one paid gift on schedule</small></div>
-              <div><dt>Recurring payment issues</dt><dd id="userPaymentIssues">—</dd><small>At least one gift with a failed latest payment</small></div>
               <div><dt>Stopped recurring giving</dt><dd id="userStoppedRecurring">—</dd><small>Previously gave on a schedule that ended or went overdue</small></div>
             </dl>
+            <p class="admin-metrics-note" id="adminUserActivityStatus" role="status">Loading user and giving activity…</p>
+            <details class="admin-metric-details" id="adminUserActivityDetails">
+              <summary>Signup sources, churches &amp; giving details</summary>
+              <dl class="admin-metrics-grid admin-headline-metrics">
+                <div><dt>My AGAPAY accounts</dt><dd id="userTotalAccounts">—</dd><small>Accounts on record</small></div>
+                <div><dt>Recurring payment issues</dt><dd id="userPaymentIssues">—</dd><small>At least one gift with a failed latest payment</small></div>
+              </dl>
+              <section class="admin-signup-chart" aria-labelledby="adminParishSignupsTitle">
+                <h3 id="adminParishSignupsTitle">New users by church</h3>
+                <p>Home parish on record · last 30 days</p>
+                <ul class="admin-parish-signups" id="adminParishSignups"></ul>
+                <p id="adminParishSignupsEmpty">Loading signups by church…</p>
+              </section>
             <div class="admin-signup-charts" id="adminSignupCharts" hidden>
               <section class="admin-signup-chart" aria-labelledby="adminSignupGrowthTitle">
                 <h3 id="adminSignupGrowthTitle">Signup growth</h3>
                 <p>12 calendar months · current month to date</p>
                 <ul class="signup-chart-legend" aria-label="Signup growth chart legend">
                   <li><i class="signup-bar-signups"></i>Signups</li>
-                  <li><i class="signup-bar-verified"></i>Email verified</li>
+                  <li><i class="signup-bar-verified"></i>Recorded email verifications</li>
                 </ul>
                 <div class="signup-plot">
                   <div class="signup-axis" aria-hidden="true"><span id="adminSignupGrowthMax"></span><span>0</span></div>
@@ -210,7 +230,7 @@
                 <p>Last 30 days · top five tagged campaigns and other sources</p>
                 <ul class="signup-chart-legend" aria-label="Signup sources chart legend">
                   <li><i class="signup-bar-signups"></i>Signups</li>
-                  <li><i class="signup-bar-verified"></i>Email verified</li>
+                  <li><i class="signup-bar-verified"></i>Recorded email verifications</li>
                   <li><i class="signup-bar-first-gifts"></i>First gifts after signup</li>
                 </ul>
                 <ul class="signup-source-list" id="adminSignupSources"></ul>
@@ -218,10 +238,10 @@
                 <p class="signup-chart-hint">Use <code>utm_campaign</code> in campaign links. Unattributed includes signups with no recorded campaign or organic search source.</p>
               </section>
             </div>
-            <p class="admin-metrics-note" id="adminUserActivityStatus" role="status">Loading user and giving activity…</p>
             <details class="admin-stopped-givers" id="adminStoppedGivers" hidden>
               <summary id="adminStoppedGiversSummary">Most recent givers who stopped</summary>
               <ul id="adminStoppedGiversList"></ul>
+            </details>
             </details>
           </section>
 
@@ -234,9 +254,13 @@
               <button class="secondary btn-sm" type="button" id="adminSearchRefresh" onclick="loadAdminSearchConsole()">Refresh reach</button>
             </div>
             <div id="adminSearchData" hidden>
-              <dl class="admin-metrics-grid">
+              <dl class="admin-metrics-grid admin-headline-metrics">
                 <div data-search-metric="impressions"><dt>Impressions</dt><dd></dd><small></small></div>
                 <div data-search-metric="clicks"><dt>Clicks</dt><dd></dd><small></small></div>
+              </dl>
+              <details class="admin-metric-details">
+                <summary>Search performance &amp; top pages</summary>
+                <dl class="admin-metrics-grid admin-headline-metrics">
                 <div data-search-metric="ctr"><dt>Click-through rate</dt><dd></dd><small></small></div>
                 <div data-search-metric="position"><dt>Average position</dt><dd></dd><small></small></div>
               </dl>
@@ -255,17 +279,16 @@
                   <p id="adminSearchPagesEmpty" hidden>No page activity for this period.</p>
                 </section>
               </div>
+              </details>
             </div>
             <p class="admin-metrics-note" id="adminSearchStatus" role="status">Loading Google Search reach…</p>
           </section>
-
-<section id="parishCare" class="parish-care" aria-labelledby="parishCareTitle"><div class="care-heading"><div><span class="care-eyebrow">GROW TOGETHER</span><h2 id="parishCareTitle">Parish relationships</h2><p>Notice the needs. Celebrate the milestones.</p></div><button type="button" class="secondary btn-sm" id="careRefresh">Refresh</button></div><p id="careStatus" role="status">Loading parish relationships…</p><div id="careContent"></div></section>
-
+          </div>
 
           <section class="admin-today-grid" aria-labelledby="adminStartHereTitle">
             <article class="admin-today-card admin-today-primary">
               <div class="admin-today-card-head">
-                <div><div class="admin-kicker">Do this now</div><h2 id="adminStartHereTitle">Next parish actions</h2></div>
+                <h2 id="adminStartHereTitle" tabindex="-1">Next parish actions</h2>
                 <button class="secondary btn-sm" type="button" onclick="switchTab('giving')">View all</button>
               </div>
               <div class="next-action-list" id="nextActionQueue">
@@ -273,12 +296,14 @@
               </div>
             </article>
             <article class="admin-today-card admin-today-shortcuts">
-              <div class="admin-today-card-head"><div><div class="admin-kicker">Other work</div><h2>Review queues</h2></div></div>
+              <div class="admin-today-card-head"><h2>Review queues</h2></div>
               <button type="button" class="admin-shortcut" onclick="switchTab('support')"><span>Answer support</span><small>Parish and household questions</small><b>Open →</b></button>
               <button type="button" class="admin-shortcut" onclick="switchTab('taxexemptions')"><span>Tax exemptions <em id="overviewTaxExemptionCount" hidden>0</em></span><small>Certificates that need a decision</small><b>Open →</b></button>
               <button type="button" class="admin-shortcut" onclick="switchTab('accountingops')"><span>Accounting health</span><small>Integrity and recovery controls</small><b>Open →</b></button>
             </article>
           </section>
+
+          <section id="parishCare" class="parish-care" aria-labelledby="parishCareTitle"><div class="care-heading"><div><h2 id="parishCareTitle">Parish relationships</h2></div><button type="button" class="secondary btn-sm" id="careRefresh">Refresh</button></div><p id="careStatus" role="status">Loading parish relationships…</p><div id="careContent"></div></section>
 
           <section class="admin-health-overview" id="onboardingHealthCard">
             <div class="admin-health-summary">
@@ -1199,12 +1224,12 @@
   <script src="/admin/controllers/tax-exemptions.js?v=3d75b8f03a0729fd"></script>
   <script src="/admin/controllers/contact-leads.js?v=f6b278f668dd6ab2"></script>
   <script src="/admin/controllers/payment-exceptions.js?v=98a87730092d09b3"></script>
-  <script src="/admin/giving-impact.js?v=a00517bba632291d"></script>
-  <script src="/admin/metrics.js?v=e9f6941e4f6ae118"></script>
+  <script src="/admin/giving-impact.js?v=e1bc0009bd798fca"></script>
+  <script src="/admin/metrics.js?v=d663e43603524743"></script>
   <script src="/admin/relationships.js?v=1d05a38cad659d4a"></script>
   <script src="/admin/app-accounting-and-audit.js?v=c1a1dde4a16f542e"></script>
   <script src="/admin/app-parish-performance.js?v=367311026459ca71"></script>
-<script src="/admin/app.js?v=e6f8050e85400899"></script>
+<script src="/admin/app.js?v=9f102e98d1aa1cfc"></script>
   <script src="/admin/navigation.js?v=e8c33cf2d0ac0ed1"></script>
   <script src="/admin/pwa.js?v=8e8fe40045861506"></script>
 </body>

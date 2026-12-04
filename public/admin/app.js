@@ -288,10 +288,13 @@ function renderPlatformGrowth(summary, givingLoading = false) {
   const givingPane = document.getElementById('givingImpactPane');
   if (givingPane) {
     givingPane.setAttribute('aria-busy', String(givingLoading));
-    givingPane.innerHTML = givingLoading
-      ? '<p class="giving-impact-note" role="status">Loading giving totals…</p>'
-      : renderGivingImpact(summary.givingImpact, escapeHtml, escapeAttr);
-    bindGivingImpactDownloads(givingPane, summary.givingImpact, summary.generatedAt);
+    if (!givingLoading) {
+      const previouslyOpen = givingPane.querySelector('#givingImpactDetails')?.open;
+      givingPane.innerHTML = renderGivingImpact(summary.givingImpact, escapeHtml, escapeAttr);
+      const details = givingPane.querySelector('#givingImpactDetails');
+      if (details && previouslyOpen) details.open = true;
+      bindGivingImpactDownloads(givingPane, summary.givingImpact, summary.generatedAt);
+    }
   }
   const pane = document.getElementById('platformGrowthPane');
   if (!pane) return;
