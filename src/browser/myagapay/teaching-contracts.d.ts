@@ -20,9 +20,11 @@ export interface TeachingEpisode {
   date?: string;
   duration?: string;
   durationSeconds?: number | null;
+  episodeNumber?: string;
   description?: string;
   link?: string;
   video?: TeachingEpisodeVideo | null;
+  youtubeChannel?: string;
   image?: string;
   xmlUrl?: string;
   trackProgress?: boolean;
@@ -105,12 +107,7 @@ export interface TeachingPodcastState {
   subscriptionsPromise: Promise<TeachingSubscription[]> | null;
   latestEpisodes: TeachingEpisode[];
   expanded: boolean;
-  videoControls?: {
-    readonly activeVideo: HTMLVideoElement | null;
-    setEpisode(video: TeachingEpisodeVideo | null, title: string, episodeKey: string): void;
-    minimize(): void;
-    showAudio(): void;
-  };
+  videoControls?: ReturnType<typeof bindPodcastVideoAction>;
   sleepTimer: number | null;
   sleepAtEnd: boolean;
   downloads: TeachingDownload[];

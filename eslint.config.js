@@ -2123,6 +2123,15 @@ export default [
     },
   },
   {
+    files: ['src/browser/myagapay/podcast-youtube.ts'],
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { varsIgnorePattern: '^(bindPodcastYoutubeMatching|podcastYoutubeVideoFromNotes)$' },
+      ],
+    },
+  },
+  {
     files: ['src/browser/myagapay/podcast-video.ts'],
     rules: {
       '@typescript-eslint/no-unused-vars': [

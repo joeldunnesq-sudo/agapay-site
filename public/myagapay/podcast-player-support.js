@@ -82,6 +82,148 @@ function mergePodcastCheckpoints(items) {
   }
   return [...saved.values()].sort((a, b) => podcastCheckpointTime(b.updatedAt) - podcastCheckpointTime(a.updatedAt));
 }
+function podcastYoutubeChannelId(value) {
+  const url = podcastVideoUrl(value, location.href);
+  if (url?.protocol !== 'https:' || !['youtube.com', 'www.youtube.com'].includes(url.hostname)) return '';
+  return /^\/channel\/(UC[\w-]{22})\/?$/.exec(url.pathname)?.[1] || '';
+}
+function defaultPodcastYoutubeChannel(episode) {
+  if (episode.youtubeChannel && /^UC[\w-]{22}$/.test(episode.youtubeChannel)) return episode.youtubeChannel;
+  const feed = podcastVideoUrl(episode.xmlUrl, location.href);
+  const feedPath = feed?.pathname.replace(/\/$/, '');
+  if (feed?.hostname === 'feeds.megaphone.fm' && feedPath === '/thispastweekend') return 'UC5AQEUAwCh1sGDvkQtkDWUQ';
+  if (feed?.hostname === 'audioboom.com' && feedPath === '/channels/5093219.rss') return 'UC4woSp8ITBoYDmjkukhEhxg';
+  if (feed?.hostname === 'anchor.fm' && feedPath === '/s/114dd2538/podcast/rss') return 'UCtCTSf3UwRU14nYWr_xm-dQ';
+  return '';
+}
+function podcastYoutubeVideoFromNotes(description, feedUrl) {
+  const labeledLink = /(?:^|\n)[ \t]*(?:youtube version|original video):[ \t]*(?:\n[ \t]*)?(https:\/\/[^\s<>"']+)/gi;
+  const videos = /* @__PURE__ */ new Set();
+  for (const match of description.matchAll(labeledLink)) {
+    const url2 = podcastVideoUrl(match[1], feedUrl);
+    if (url2 && podcastVideoEmbed(url2)?.label === 'YouTube') videos.add(url2.href);
+  }
+  const [url] = videos;
+  return videos.size === 1 ? { url, kind: 'external' } : null;
+}
+function podcastYoutubeTitle(title, show) {
+  const normalize = (value) =>
+    value
+      .normalize('NFKD')
+      .replace(/\p{M}/gu, '')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim();
+  const episode = title.replace(/^\s*(?:episode\s*|ep\.?\s*|#\s*)?\d+\s*[-–:]\s*/i, '').replace(/#\s*\d+\b/g, '');
+  const normalizedTitle = normalize(episode);
+  const normalizedShow = normalize(show);
+  if (normalizedShow && normalizedTitle.endsWith(' ' + normalizedShow)) {
+    return normalizedTitle.slice(0, -normalizedShow.length).trimEnd();
+  }
+  return normalizedTitle;
+}
+function matchPodcastYoutubeVideo(xml, channelId, episode) {
+  const feed = new DOMParser().parseFromString(xml, 'application/xml').documentElement;
+  const atom = 'http://www.w3.org/2005/Atom';
+  const youtube = 'http://www.youtube.com/xml/schemas/2015';
+  if (feed.localName !== 'feed' || feed.namespaceURI !== atom) return null;
+  const episodeTitle = podcastYoutubeTitle(episode.title, episode.show || '');
+  const episodeNumber = /^\d+$/.test(episode.episodeNumber || '')
+    ? episode.episodeNumber
+    : /^\s*(?:#\s*|(?:ep\.?|episode)\s*)?(\d+)\s*[-–:]/i.exec(episode.title)?.[1];
+  const published = Date.parse(episode.date || '');
+  if (!episodeTitle || (!episodeNumber && !Number.isFinite(published))) return null;
+  const matches = /* @__PURE__ */ new Set();
+  for (const entry of feed.getElementsByTagNameNS(atom, 'entry')) {
+    if (entry.getElementsByTagNameNS(youtube, 'channelId')[0]?.textContent?.trim() !== channelId) continue;
+    const title = entry.getElementsByTagNameNS(atom, 'title')[0]?.textContent || '';
+    const videoNumber = /#\s*(\d+)\s*$/.exec(title)?.[1];
+    if (episodeNumber && videoNumber && videoNumber !== episodeNumber) continue;
+    const uploaded = Date.parse(entry.getElementsByTagNameNS(atom, 'published')[0]?.textContent || '');
+    if (Number.isFinite(published) && !(Math.abs(uploaded - published) <= 14 * 864e5)) continue;
+    if (!Number.isFinite(published) && videoNumber !== episodeNumber) continue;
+    if (podcastYoutubeTitle(title, episode.show || '') !== episodeTitle) continue;
+    const videoId2 = entry.getElementsByTagNameNS(youtube, 'videoId')[0]?.textContent?.trim() || '';
+    if (/^[\w-]{11}$/.test(videoId2)) matches.add(videoId2);
+  }
+  const [videoId] = matches;
+  return matches.size === 1 ? { url: 'https://www.youtube.com/watch?v=' + videoId, kind: 'external' } : null;
+}
+function bindPodcastYoutubeMatching(currentEpisode, refreshVideo, closeActions) {
+  const action = document.getElementById('koinoniaPodcastYoutubeAction');
+  const dialog = document.getElementById('koinoniaPodcastYoutubeDialog');
+  const form = dialog?.querySelector('form');
+  const input = form?.querySelector('input');
+  const message = form?.querySelector('[role="status"]');
+  let editingEpisode = null;
+  function storageKey(episode) {
+    const session = window.AGAPAYDonorSession?.session();
+    const email = session?.email.trim().toLowerCase();
+    return session?.token && email && episode.xmlUrl
+      ? 'agapay:podcast-youtube-channel:v1:' + email + ':' + episode.xmlUrl
+      : '';
+  }
+  function channelForEpisode(episode) {
+    try {
+      const key = storageKey(episode);
+      const channel = key && localStorage.getItem(key);
+      if (channel && /^UC[\w-]{22}$/.test(channel)) return channel;
+    } catch {}
+    return defaultPodcastYoutubeChannel(episode);
+  }
+  action?.addEventListener('click', () => {
+    const episode = currentEpisode();
+    if (!episode?.xmlUrl || !dialog || !input || !message) return;
+    closeActions();
+    editingEpisode = episode;
+    const channel = channelForEpisode(episode);
+    input.value = channel ? 'https://www.youtube.com/channel/' + channel : '';
+    input.setCustomValidity('');
+    message.textContent = '';
+    dialog.showModal();
+  });
+  input?.addEventListener('input', () => input.setCustomValidity(''));
+  dialog?.querySelector('[data-close-youtube-dialog]')?.addEventListener('click', () => dialog.close());
+  dialog?.addEventListener('close', () => document.getElementById('koinoniaPodcastActionsToggle')?.focus());
+  form?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!editingEpisode || !dialog || !input || !message) return;
+    const channel = podcastYoutubeChannelId(input.value.trim());
+    if (input.value.trim() && !channel) {
+      input.setCustomValidity('Enter an official youtube.com/channel/… URL.');
+      input.reportValidity();
+      return;
+    }
+    try {
+      const key = storageKey(editingEpisode);
+      if (!key) throw new Error('No active podcast session');
+      if (channel) localStorage.setItem(key, channel);
+      else localStorage.removeItem(key);
+    } catch {
+      message.textContent = 'The channel link couldn’t be saved on this device.';
+      return;
+    }
+    dialog.close();
+    if (editingEpisode === currentEpisode()) refreshVideo(editingEpisode);
+  });
+  return {
+    async find(episode) {
+      const channel = channelForEpisode(episode);
+      if (!channel) return null;
+      try {
+        const source = 'https://www.youtube.com/feeds/videos.xml?channel_id=' + channel;
+        const response = await fetch('/api/listen/rss?url=' + encodeURIComponent(source), {
+          signal: AbortSignal.timeout(7e3),
+        });
+        if (!response.ok) return null;
+        const xml = await response.text();
+        return channel === channelForEpisode(episode) ? matchPodcastYoutubeVideo(xml, channel, episode) : null;
+      } catch {
+        return null;
+      }
+    },
+  };
+}
 function podcastVideoUrl(value, base) {
   if (typeof value !== 'string' || !value.trim()) return null;
   try {
@@ -91,6 +233,9 @@ function podcastVideoUrl(value, base) {
   } catch {
     return null;
   }
+}
+function isPodcastMp4(url) {
+  return /\.mp4$/i.test(url.pathname);
 }
 function podcastVideoEmbed(url) {
   const youtube = ['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(url.hostname);
@@ -117,12 +262,15 @@ function podcastVideoEmbed(url) {
   }
   return null;
 }
-function parsePodcastEpisodeVideo(item, feedUrl, episodeLink) {
+function parsePodcastEpisodeVideo(item, feedUrl, episodeLink, description) {
   const media = (element, locationAttribute) => podcastVideoUrl(element.getAttribute(locationAttribute), feedUrl);
   const playableVideo = (element) => /^video\//i.test(element.getAttribute('type')?.trim() || '');
   for (const enclosure of item.querySelectorAll(':scope > enclosure')) {
     const url = media(enclosure, 'url');
-    if (url && playableVideo(enclosure)) return { url: url.href, kind: 'media' };
+    if (!url) continue;
+    const mislabeledMp4 =
+      isPodcastMp4(url) && /^audio\/mpeg(?:\s*;|$)/i.test(enclosure.getAttribute('type')?.trim() || '');
+    if (playableVideo(enclosure) || mislabeledMp4) return { url: url.href, kind: 'media' };
   }
   for (const namespace of [
     'https://podcastindex.org/namespace/1.0',
@@ -145,7 +293,8 @@ function parsePodcastEpisodeVideo(item, feedUrl, episodeLink) {
     }
   }
   const permalink = podcastVideoUrl(episodeLink, feedUrl);
-  return permalink && podcastVideoEmbed(permalink) ? { url: permalink.href, kind: 'external' } : null;
+  if (permalink && podcastVideoEmbed(permalink)) return { url: permalink.href, kind: 'external' };
+  return podcastYoutubeVideoFromNotes(description, feedUrl);
 }
 function bindPodcastVideoCast(video, button, status) {
   const appleVideo = video;
@@ -220,7 +369,7 @@ function bindPodcastVideoCast(video, button, status) {
   });
   return { start, stop };
 }
-function bindPodcastVideoAction(updatePlayback) {
+function bindPodcastVideoAction({ updatePlayback, currentEpisode, loadEpisode, closeActions }) {
   const toggle = document.getElementById('koinoniaPodcastVideoSwitch');
   const pane = document.getElementById('koinoniaPodcastVideoPane');
   const audio = document.getElementById('koinoniaPodcastAudio');
@@ -239,6 +388,40 @@ function bindPodcastVideoAction(updatePlayback) {
   );
   let source = null;
   let lastVideoCheckpoint = 0;
+  let episodeRequest = 0;
+  const youtubeAction = document.getElementById('koinoniaPodcastYoutubeAction');
+  const youtube = bindPodcastYoutubeMatching(currentEpisode, setEpisode, closeActions);
+  const setSource = (episode, video2) => {
+    const url = podcastVideoUrl(video2?.url, location.href);
+    const embed = url ? podcastVideoEmbed(url) : null;
+    source =
+      url && episode && (video2?.kind === 'media' || embed)
+        ? { url, embed, title: episode.title, episodeKey: episode.episodeKey }
+        : null;
+    toggle.hidden = !source;
+    mediaSlot.classList.toggle('has-video', Boolean(source));
+    if (youtubeAction) youtubeAction.hidden = !episode?.xmlUrl || Boolean(episode.video);
+  };
+  async function resolveVideo(episode, feedUrl, request) {
+    const audioUrl = podcastVideoUrl(episode.audioUrl, feedUrl);
+    if (episode.video === void 0 || (audioUrl && isPodcastMp4(audioUrl))) {
+      const refreshed = await loadEpisode({ feedUrl, episodeKey: episode.episodeKey }).catch(() => null);
+      if (refreshed) {
+        episode.video = refreshed.video ?? null;
+        episode.youtubeChannel = refreshed.youtubeChannel;
+        episode.episodeNumber = refreshed.episodeNumber;
+      }
+    }
+    if (request !== episodeRequest) return;
+    const video2 = episode.video ?? (await youtube.find(episode));
+    if (video2 && request === episodeRequest) setSource(episode, video2);
+  }
+  function setEpisode(episode) {
+    const request = ++episodeRequest;
+    showAudio();
+    setSource(episode, episode?.video ?? null);
+    if (episode?.xmlUrl && !episode.video) void resolveVideo(episode, episode.xmlUrl, request);
+  }
   const saveVideoPosition = () => {
     if (!source || pane.hidden || video.hidden || !video.readyState) return;
     updatePodcastCheckpoint(podcastCheckpointStorageKey('video'), {
@@ -362,14 +545,7 @@ function bindPodcastVideoAction(updatePlayback) {
     get activeVideo() {
       return !pane.hidden && !video.hidden ? video : null;
     },
-    setEpisode(episodeVideo, title, episodeKey) {
-      showAudio();
-      const url = podcastVideoUrl(episodeVideo?.url, location.href);
-      const embed = url ? podcastVideoEmbed(url) : null;
-      source = url && (episodeVideo?.kind === 'media' || embed) ? { url, embed, title, episodeKey } : null;
-      toggle.hidden = !source;
-      mediaSlot.classList.toggle('has-video', Boolean(source));
-    },
+    setEpisode,
     minimize() {
       if (pane.hidden) return;
       if (video.hidden) showAudio();

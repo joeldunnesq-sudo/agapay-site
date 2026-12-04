@@ -8,6 +8,7 @@ import { appAssetUrl } from './lib/app-asset-versions.mjs';
 import {
   assertMyAgapayPodcastResume,
   assertMyAgapayPodcastVideo,
+  myAgapayPodcastRss,
   servePodcastVideoFixture,
 } from './lib/myagapay-podcast-video-browser.mjs';
 import { repoRoot } from './lib/server-typescript.mjs';
@@ -729,16 +730,7 @@ try {
       if (url.pathname === '/api/listen/rss')
         return route.fulfill({
           contentType: 'application/xml',
-          body: `<rss xmlns:pod="https://podcastindex.org/namespace/1.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>Fixture Podcast</title>
-            <item><guid>episode-one</guid><title>&lt;Episode&gt;</title><pubDate>2026-10-16</pubDate><duration>300</duration><description>Fixture description</description><enclosure url="https://media.test/one.mp3" /></item>
-            <item><guid>episode-two</guid><title>Second episode</title><pubDate>2026-10-15</pubDate><enclosure url="https://media.test/two.mp3" />
-              <pod:alternateEnclosure type="video/webm"><pod:source uri="javascript:invalid"/><pod:source uri="https://media.test/two.webm"/></pod:alternateEnclosure></item>
-            <item><guid>episode-three</guid><title>Third episode</title><pubDate>2026-10-14</pubDate><enclosure url="https://media.test/three.mp4" type="video/mp4" /></item>
-            <item><guid>episode-four</guid><title>Fourth episode</title><pubDate>2026-10-13</pubDate><enclosure url="https://media.test/four.mp3" /><link>https://youtu.be/Abcdef12345</link></item>
-            <item><guid>episode-five</guid><title>Fifth episode</title><pubDate>2026-10-12</pubDate><enclosure url="https://media.test/five.mp3" /><media:group><media:content medium="video" url="/five.webm" /></media:group></item>
-            <item><guid>episode-six</guid><title>Sixth episode</title><pubDate>2026-10-11</pubDate><enclosure url="https://media.test/six.mp3" /></item>
-            <item><guid>episode-long</guid><title>${longPodcastTitle}</title><pubDate>2026-10-10</pubDate><enclosure url="https://media.test/long.mp3" /></item>
-          </channel></rss>`,
+          body: myAgapayPodcastRss(url.searchParams.get('url'), longPodcastTitle),
         });
       if (url.pathname === '/api/listen/audio')
         return route.fulfill({ contentType: 'audio/mpeg', body: Buffer.from([1, 2, 3, 4]) });

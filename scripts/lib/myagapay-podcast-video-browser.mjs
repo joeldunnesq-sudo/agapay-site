@@ -1,6 +1,57 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
+const theoFeed = 'https://feeds.megaphone.fm/thispastweekend';
+const theoChannel = 'UC5AQEUAwCh1sGDvkQtkDWUQ';
+const linkedChannel = 'UC' + 'z'.repeat(22);
+const symbolicWorldFeed = 'https://anchor.fm/s/114dd2538/podcast/rss';
+
+export function myAgapayPodcastRss(feed, longPodcastTitle) {
+  if (feed === symbolicWorldFeed)
+    return `<rss><channel><title>The Symbolic World</title>
+      <item><guid>symbolic-501</guid><title>501 - Paul Lloyd Robson</title><pubDate>2026-12-02</pubDate><enclosure url="https://media.test/symbolic-501.mp3" type="audio/mpeg"/>
+      <description><![CDATA[<p>Related talk: https://youtu.be/unrelated01</p><p>YouTube version: <a href="https://youtu.be/WFH0d6tQpqM">https://youtu.be/WFH0d6tQpqM</a></p>]]></description></item>
+    </channel></rss>`;
+  if (feed === theoFeed)
+    return `<rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>This Past Weekend w/ Theo Von</title>
+      <item><guid>theo-696</guid><title>#696 - Katt Williams</title><itunes:episode>696</itunes:episode><pubDate>2026-11-17</pubDate><enclosure url="https://media.test/theo-696.mp3" type="audio/mpeg"/></item>
+      <item><guid>theo-697</guid><title>#697 - Young Amish Male Returns</title><itunes:episode>697</itunes:episode><pubDate>2026-11-24</pubDate><enclosure url="https://media.test/theo-697.mp3" type="audio/mpeg"/></item>
+    </channel></rss>`;
+  if (feed === 'https://www.youtube.com/feeds/videos.xml?channel_id=' + theoChannel) {
+    return youtubeFixture([
+      ['clipOnly123', theoChannel, 'Katt Williams: The Best Moments #696', '2026-11-17'],
+      ['wrongNum123', theoChannel, 'Katt Williams | This Past Weekend w/ Theo Von #695', '2026-11-17'],
+      ['wrongChn123', linkedChannel, 'Katt Williams | This Past Weekend w/ Theo Von #696', '2026-11-17'],
+      ['el_oC5zPJO0', theoChannel, 'Katt Williams | This Past Weekend w/ Theo Von #696', '2026-11-17'],
+      ['ambiguousA1', theoChannel, 'Young Amish Male Returns | This Past Weekend w/ Theo Von #697', '2026-11-24'],
+      ['ambiguousB1', theoChannel, 'Young Amish Male Returns | This Past Weekend w/ Theo Von #697', '2026-11-24'],
+    ]);
+  }
+  if (feed === 'https://www.youtube.com/feeds/videos.xml?channel_id=' + linkedChannel)
+    return youtubeFixture([['linkedVid01', linkedChannel, 'Episode | Fixture Podcast', '2026-10-16']]);
+
+  return `<rss xmlns:pod="https://podcastindex.org/namespace/1.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>Fixture Podcast</title>
+  <item><guid>episode-one</guid><title>&lt;Episode&gt;</title><pubDate>2026-10-16</pubDate><duration>300</duration><description>Fixture description. Related talk: https://youtu.be/unrelated01</description><enclosure url="https://media.test/one.mp3" /></item>
+  <item><guid>episode-two</guid><title>Second episode</title><pubDate>2026-10-15</pubDate><enclosure url="https://media.test/two.mp3" />
+    <pod:alternateEnclosure type="video/webm"><pod:source uri="javascript:invalid"/><pod:source uri="https://media.test/two.webm"/></pod:alternateEnclosure></item>
+  <item><guid>episode-three</guid><title>Third episode</title><pubDate>2026-10-14</pubDate><enclosure url="https://media.test/three.mp4" type="video/mp4" /></item>
+  <item><guid>episode-four</guid><title>Fourth episode</title><pubDate>2026-10-13</pubDate><enclosure url="https://media.test/four.mp3" /><link>https://youtu.be/Abcdef12345</link></item>
+  <item><guid>episode-five</guid><title>Fifth episode</title><pubDate>2026-10-12</pubDate><enclosure url="https://media.test/five.mp3" /><media:group><media:content medium="video" url="/five.webm" /></media:group></item>
+  <item><guid>episode-six</guid><title>Sixth episode</title><pubDate>2026-10-11</pubDate><enclosure url="https://media.test/six.mp3" /></item>
+  <item><guid>episode-mislabeled-mp4</guid><title>Mislabeled video episode</title><pubDate>2026-10-09</pubDate><enclosure url="https://media.test/ancient-faith.MP4?delivery=1" type="audio/mpeg" /></item>
+  <item><guid>episode-audio-mp4</guid><title>MPEG-4 audio episode</title><pubDate>2026-10-08</pubDate><enclosure url="https://media.test/audio.mp4" type="audio/mp4" /></item>
+  <item><guid>episode-long</guid><title>${longPodcastTitle}</title><pubDate>2026-10-10</pubDate><enclosure url="https://media.test/long.mp3" /></item>
+  </channel></rss>`;
+}
+
+function youtubeFixture(videos) {
+  const entries = videos.map(
+    ([id, channel, title, date]) =>
+      `<entry><yt:videoId>${id}</yt:videoId><yt:channelId>${channel}</yt:channelId><title>${title}</title><published>${date}</published></entry>`
+  );
+  return `<feed xmlns="http://www.w3.org/2005/Atom" xmlns:yt="http://www.youtube.com/xml/schemas/2015">${entries.join('')}</feed>`;
+}
+
 export async function servePodcastVideoFixture(route, filename) {
   const bytes = await readFile(filename);
   const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range ?? '');
@@ -170,6 +221,7 @@ export async function assertMyAgapayPodcastVideo(teachingPage, episodeUrl) {
     ['episode-three', 'video', 'https://media.test/three.mp4'],
     ['episode-four', 'iframe', 'https://www.youtube-nocookie.com/embed/Abcdef12345?autoplay=1&rel=0&playsinline=1'],
     ['episode-five', 'video', 'https://feed.test/five.webm'],
+    ['episode-mislabeled-mp4', 'video', 'https://media.test/ancient-faith.MP4?delivery=1'],
   ]) {
     await openFullEpisode(episode);
     await videoSwitch.click();
@@ -178,6 +230,67 @@ export async function assertMyAgapayPodcastVideo(teachingPage, episodeUrl) {
     await videoSwitch.click();
     assert.equal(await videoPane.locator(element).getAttribute('src'), null);
   }
+  await openFullEpisode('episode-audio-mp4');
+  await fullPlayer.getByRole('heading', { name: 'MPEG-4 audio episode' }).waitFor();
+  assert.equal(await videoSwitch.isVisible(), false);
+  await assertPodcastYoutubeMatching(teachingPage, episodeUrl);
+}
+
+async function assertPodcastYoutubeMatching(page, episodeUrl) {
+  const fullPlayer = page.locator('#koinoniaPodcastFullPlayer');
+  const videoSwitch = fullPlayer.getByRole('switch', { name: 'Video' });
+  const frame = fullPlayer.locator('.podcast-video-screen iframe');
+  const theosEpisode = new URL(episodeUrl);
+  theosEpisode.searchParams.set('feed', theoFeed);
+  theosEpisode.searchParams.set('episode', 'theo-696');
+  theosEpisode.searchParams.set('player', 'full');
+  const originalViewport = page.viewportSize();
+  for (const viewport of [
+    { width: 393, height: 873 },
+    { width: 1280, height: 900 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto(theosEpisode.href);
+    await videoSwitch.click();
+    assert.equal(
+      await frame.getAttribute('src'),
+      'https://www.youtube-nocookie.com/embed/el_oC5zPJO0?autoplay=1&rel=0&playsinline=1'
+    );
+  }
+  await page.setViewportSize(originalViewport);
+  theosEpisode.searchParams.set('episode', 'theo-697');
+  const lookup = page.waitForResponse((response) =>
+    new URL(response.url()).searchParams.get('url')?.endsWith('channel_id=' + theoChannel)
+  );
+  await page.goto(theosEpisode.href);
+  await lookup;
+  await fullPlayer.getByRole('heading', { name: '#697 - Young Amish Male Returns' }).waitFor();
+  assert.equal(await videoSwitch.isVisible(), false, 'ambiguous matches stay audio-only');
+
+  const symbolicEpisode = new URL(episodeUrl);
+  symbolicEpisode.searchParams.set('feed', symbolicWorldFeed);
+  symbolicEpisode.searchParams.set('episode', 'symbolic-501');
+  symbolicEpisode.searchParams.set('player', 'full');
+  await page.goto(symbolicEpisode.href);
+  await videoSwitch.click();
+  assert.match(await frame.getAttribute('src'), /\/embed\/WFH0d6tQpqM\?/);
+
+  await page.goto(episodeUrl + '&player=full');
+  await fullPlayer.getByRole('button', { name: 'More episode actions' }).click();
+  await fullPlayer.getByRole('menuitem', { name: /YouTube channel/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'YouTube channel' });
+  await dialog
+    .getByRole('textbox', { name: 'Official YouTube channel URL' })
+    .fill('https://www.youtube.com/channel/' + linkedChannel);
+  await dialog.getByRole('button', { name: 'Save channel' }).click();
+  await videoSwitch.waitFor();
+  await page.reload();
+  await videoSwitch.click();
+  assert.match(await frame.getAttribute('src'), /\/embed\/linkedVid01\?/);
+  await page.evaluate((url) => {
+    const feed = new URL(url).searchParams.get('feed');
+    localStorage.removeItem('agapay:podcast-youtube-channel:v1:listener@example.test:' + feed);
+  }, episodeUrl);
 }
 
 export async function assertMyAgapayPodcastResume(teachingPage, episodeUrl) {
