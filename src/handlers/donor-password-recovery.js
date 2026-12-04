@@ -3,7 +3,7 @@ import './donor-parish-context.js';
 import '../payments/donation-receipts.js';
 import '../payments/donation-events.js';
 import '../lib/outside-pledges.js';
-import '../lib/logging.js';
+import { logEvent } from '../lib/logging.js';
 import { directoryInvitationNext } from '../lib/directory-invitation-next.js';
 import '../lib/legal-acceptance.js';
 import {
@@ -39,6 +39,19 @@ import { issueDonorSession } from './donor-authentication.js';
 import { jsonForScript, donorVerifyHtml } from './donor.js';
 import './donor-profile.js';
 import './donor-giving.js';
+async function logDonorEmailVerification(env, email, token, { kind, ...details }) {
+  const eventType = `donor.email_verification.${kind}`;
+  try {
+    const [emailHash, linkFingerprint] = await Promise.all([
+      email ? sha256Hex(email) : null,
+      // Fingerprint only generated, high-entropy links. Never log arbitrary input or credentials.
+      /^verify_[a-f0-9]{48}$/.test(token) ? sha256Hex(`donor-email-verification:${token}`) : null,
+    ]);
+    await logEvent(env, { eventType, metadata: { ...details, emailHash, linkFingerprint } });
+  } catch {
+    await logEvent(env, { eventType, metadata: { ...details, correlationUnavailable: true } });
+  }
+}
 async function sendDonorVerificationEmail(env, donor, verificationUrl) {
   const appUrl = env.AGAPAY_APP_URL || 'https://agapay.app';
   const from = env.AGAPAY_FROM_EMAIL || 'AGAPAY <onboarding@agapay.app>';
@@ -207,30 +220,45 @@ async function handleDonorVerify(request, env) {
     email = normalizeEmail(body.email);
     token = String(body.token || '');
   }
-  if (!email || !token) return json({ error: 'Verification email and token are required' }, { status: 422 });
+  async function finish(outcome, response) {
+    await logDonorEmailVerification(env, email, token, { kind: 'check', outcome, status: response.status });
+    return response;
+  }
+  if (!email || !token) {
+    return finish('missing_input', json({ error: 'Verification email and token are required' }, { status: 422 }));
+  }
   const donor = await loadDonor(env, email);
-  if (!donor) return unauthorized();
+  if (!donor) return finish('account_not_found', unauthorized());
   const hasVerificationToken = donor.emailVerificationSalt && donor.emailVerificationTokenHash;
   if (!hasVerificationToken) {
     if (donor.emailVerifiedAt) {
-      return json({ ok: true, alreadyVerified: true });
+      return finish('already_verified', json({ ok: true, alreadyVerified: true }));
     }
-    return json(
-      { error: 'Verification token is missing or expired. Please sign up again to resend verification.' },
-      { status: 410 }
+    return finish(
+      'link_not_available',
+      json(
+        { error: 'Verification token is missing or expired. Please sign up again to resend verification.' },
+        { status: 410 }
+      )
     );
   }
   if (donor.emailVerificationExpiresAt && new Date(donor.emailVerificationExpiresAt).getTime() < Date.now()) {
     if (donor.emailVerifiedAt) {
-      return json({ ok: true, alreadyVerified: true });
+      return finish('already_verified', json({ ok: true, alreadyVerified: true }));
     }
-    return json({ error: 'Verification link expired. Please sign up again to resend verification.' }, { status: 410 });
+    return finish(
+      'expired',
+      json({ error: 'Verification link expired. Please sign up again to resend verification.' }, { status: 410 })
+    );
   }
   const submittedHash = await sha256Hex(`${donor.emailVerificationSalt}:${token}`);
-  if (!secureCompare(submittedHash, donor.emailVerificationTokenHash)) return unauthorized();
+  if (!secureCompare(submittedHash, donor.emailVerificationTokenHash)) return finish('link_mismatch', unauthorized());
   if (donor.emailVerifiedAt) {
     const session2 = await issueDonorSession(env, donor);
-    return json({ ok: true, alreadyVerified: true, token: session2.token, donor: publicDonor(session2.donor) });
+    return finish(
+      'already_verified',
+      json({ ok: true, alreadyVerified: true, token: session2.token, donor: publicDonor(session2.donor) })
+    );
   }
   const verified = {
     ...donor,
@@ -241,7 +269,7 @@ async function handleDonorVerify(request, env) {
     updatedAt: /* @__PURE__ */ new Date().toISOString(),
   };
   const session = await issueDonorSession(env, verified);
-  return json({ ok: true, token: session.token, donor: publicDonor(session.donor) });
+  return finish('verified', json({ ok: true, token: session.token, donor: publicDonor(session.donor) }));
 }
 async function handleDonorVerifyPage(request, env) {
   if (request.method !== 'GET') {
@@ -316,6 +344,7 @@ export {
   handleDonorPasswordResetRequest,
   handleDonorVerify,
   handleDonorVerifyPage,
+  logDonorEmailVerification,
   sendDonorPasswordResetEmail,
   sendDonorVerificationEmail,
 };
