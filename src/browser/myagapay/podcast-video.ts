@@ -27,17 +27,19 @@ function podcastVideoEmbed(url: URL) {
       : '';
   if (youtubeId && /^[\w-]{11}$/.test(youtubeId)) {
     return {
-      url: `https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&rel=0&playsinline=1`,
-      label: 'YouTube',
+      url: `https://www.youtube-nocookie.com/embed/${youtubeId}?rel=0&playsinline=1`,
+      label: 'YouTube' as const,
     };
   }
   if (['vimeo.com', 'www.vimeo.com', 'player.vimeo.com'].includes(url.hostname)) {
     const match = /^\/(?:video\/)?(\d+)(?:\/([\w-]+))?\/?$/.exec(url.pathname);
     if (!match) return null;
-    const params = new URLSearchParams({ autoplay: '1' });
+    const params = new URLSearchParams();
     const hash = url.searchParams.get('h') || match[2];
     if (hash) params.set('h', hash);
-    return { url: `https://player.vimeo.com/video/${match[1]}?${params}`, label: 'Vimeo' };
+    const embed = new URL(`https://player.vimeo.com/video/${match[1]}`);
+    embed.search = params.toString();
+    return { url: embed.href, label: 'Vimeo' as const };
   }
   return null;
 }
@@ -166,11 +168,13 @@ function bindPodcastVideoCast(video: HTMLVideoElement, button: HTMLButtonElement
 
 function bindPodcastVideoAction({
   updatePlayback,
+  onMediaEvent,
   currentEpisode,
   loadEpisode,
   closeActions,
 }: {
   updatePlayback: () => void;
+  onMediaEvent: (event: PodcastMediaEvent) => void;
   currentEpisode: () => PodcastVideoEpisode | null;
   loadEpisode: (saved: { feedUrl: string; episodeKey: string }) => Promise<PodcastVideoEpisode>;
   closeActions: () => void;
@@ -182,7 +186,7 @@ function bindPodcastVideoAction({
   const mediaSlot = artwork?.parentElement;
   if (!toggle || !pane || !artwork || !mediaSlot || !(audio instanceof HTMLAudioElement)) return;
   const video = pane.querySelector('video')!;
-  const frame = pane.querySelector('iframe')!;
+  let frame = pane.querySelector('iframe')!;
   const fullscreen = pane.querySelector<HTMLButtonElement>('[data-podcast-video-fullscreen]')!;
   const fallback = pane.querySelector('a')!;
   const status = pane.querySelector<HTMLElement>('.podcast-video-screen [role="status"]')!;
@@ -191,9 +195,9 @@ function bindPodcastVideoAction({
     pane.querySelector<HTMLButtonElement>('[data-podcast-video-cast]')!,
     pane.querySelector<HTMLElement>('.podcast-cast-status')!
   );
-  let source: { url: URL; embed: ReturnType<typeof podcastVideoEmbed>; title: string; episodeKey: string } | null =
-    null;
-  let lastVideoCheckpoint = 0;
+  let source: { url: URL; embed: ReturnType<typeof podcastVideoEmbed>; title: string } | null = null;
+  let embeddedMedia: ReturnType<typeof mountPodcastEmbed> | null = null;
+  const loadEmbed = createPodcastEmbedLoader();
   let episodeRequest = 0;
   const youtubeAction = document.getElementById('koinoniaPodcastYoutubeAction');
   const youtube = bindPodcastYoutubeMatching(currentEpisode, setEpisode, closeActions);
@@ -201,10 +205,7 @@ function bindPodcastVideoAction({
   const setSource = (episode: PodcastVideoEpisode | null, video: PodcastEpisodeVideo | null) => {
     const url = podcastVideoUrl(video?.url, location.href);
     const embed = url ? podcastVideoEmbed(url) : null;
-    source =
-      url && episode && (video?.kind === 'media' || embed)
-        ? { url, embed, title: episode.title, episodeKey: episode.episodeKey }
-        : null;
+    source = url && episode && (video?.kind === 'media' || embed) ? { url, embed, title: episode.title } : null;
     toggle.hidden = !source;
     mediaSlot.classList.toggle('has-video', Boolean(source));
     if (youtubeAction) youtubeAction.hidden = !episode?.xmlUrl || Boolean(episode.video);
@@ -228,20 +229,11 @@ function bindPodcastVideoAction({
 
   function setEpisode(episode: PodcastVideoEpisode | null) {
     const request = ++episodeRequest;
-    showAudio();
+    closeVideo();
     setSource(episode, episode?.video ?? null);
+    updatePlayback();
     if (episode?.xmlUrl && !episode.video) void resolveVideo(episode, episode.xmlUrl, request);
   }
-
-  const saveVideoPosition = () => {
-    if (!source || pane.hidden || video.hidden || !video.readyState) return;
-    updatePodcastCheckpoint(podcastCheckpointStorageKey('video'), {
-      episodeKey: source.episodeKey,
-      positionSeconds: video.ended ? 0 : video.currentTime,
-      updatedAt: new Date().toISOString(),
-    });
-    lastVideoCheckpoint = performance.now();
-  };
 
   const isFullWindow = () => pane.classList.contains('is-video-fullscreen');
   const syncFullscreenButton = () => {
@@ -255,9 +247,9 @@ function bindPodcastVideoAction({
     if (document.fullscreenElement === pane) void document.exitFullscreen().catch(() => {});
     syncFullscreenButton();
   };
-  const showAudio = () => {
+  const activeMedia = () => (pane.hidden ? null : (embeddedMedia ?? video));
+  const closeVideo = () => {
     if (pane.hidden) return;
-    saveVideoPosition();
     cast.stop();
     exitFullscreen();
     pane.hidden = true;
@@ -268,13 +260,37 @@ function bindPodcastVideoAction({
       video.removeAttribute('src');
       video.load();
     }
-    frame.removeAttribute('src');
+    if (embeddedMedia) {
+      const replacement = frame.cloneNode(false) as HTMLIFrameElement;
+      replacement.removeAttribute('src');
+      frame.before(replacement);
+      embeddedMedia.dispose();
+      embeddedMedia = null;
+      frame.remove();
+      frame = replacement;
+    }
+  };
+  const showAudio = () => {
+    const outgoing = activeMedia();
+    if (!outgoing) return;
+    const position = outgoing.currentTime;
+    const playing = !outgoing.paused && !outgoing.ended;
+    closeVideo();
+    seekPodcastMedia(audio, position);
+    if (playing) void audio.play().catch(() => {});
     updatePlayback();
+  };
+  const videoError = () => {
+    status.textContent = 'This video couldn’t play here.';
+    status.hidden = false;
+    fallback.hidden = false;
   };
 
   toggle.addEventListener('click', () => {
     if (!source) return;
     if (!pane.hidden) return showAudio();
+    const position = audio.currentTime;
+    const playing = !audio.paused && !audio.ended;
     audio.pause();
     toggle.setAttribute('aria-checked', 'true');
     artwork.hidden = true;
@@ -287,42 +303,38 @@ function bindPodcastVideoAction({
     frame.hidden = !source.embed;
     if (source.embed) {
       frame.title = `${source.title} on ${source.embed.label}`;
-      frame.src = source.embed.url;
+      embeddedMedia = mountPodcastEmbed(
+        frame,
+        loadEmbed,
+        source.embed,
+        { position, playing, duration: audio.duration, rate: audio.playbackRate },
+        onMediaEvent,
+        videoError
+      );
     } else {
       video.src = source.url.href;
+      seekPodcastMedia(video, position);
       video.playbackRate = audio.playbackRate;
       cast.start();
-      void video.play().catch(() => {});
+      if (playing)
+        void video.play().catch(() => {
+          if (activeMedia() === video && video.paused) onMediaEvent('pause');
+        });
     }
     updatePlayback();
   });
-  for (const event of ['play', 'pause', 'timeupdate', 'durationchange', 'seeked', 'ratechange', 'ended']) {
-    video.addEventListener(event, updatePlayback);
+  for (const event of ['play', 'pause', 'timeupdate', 'seeked', 'ended'] as const) {
+    video.addEventListener(event, () => {
+      if (activeMedia() === video) onMediaEvent(event);
+    });
   }
-  video.addEventListener('loadedmetadata', () => {
-    const saved = readPodcastCheckpoints(podcastCheckpointStorageKey('video')).find(
-      (item) => item.episodeKey === source?.episodeKey
-    );
-    if (saved && saved.positionSeconds > 0 && saved.positionSeconds < video.duration) {
-      video.currentTime = saved.positionSeconds;
-    }
-  });
-  video.addEventListener('timeupdate', () => {
-    if (!video.paused && podcastCheckpointDue(lastVideoCheckpoint)) saveVideoPosition();
-  });
-  for (const event of ['pause', 'seeked', 'ended']) video.addEventListener(event, saveVideoPosition);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') saveVideoPosition();
-  });
-  window.addEventListener('pagehide', saveVideoPosition);
+  for (const event of ['durationchange', 'ratechange']) video.addEventListener(event, updatePlayback);
   audio.addEventListener('play', () => {
     if (!pane.hidden) audio.pause();
   });
   video.addEventListener('error', () => {
     if (pane.hidden || video.hidden) return;
-    status.textContent = 'This video couldn’t play here.';
-    status.hidden = false;
-    fallback.hidden = false;
+    videoError();
   });
   fullscreen.addEventListener('click', async () => {
     if (document.fullscreenElement === pane || isFullWindow()) return exitFullscreen();
@@ -358,8 +370,8 @@ function bindPodcastVideoAction({
   );
 
   return {
-    get activeVideo() {
-      return !pane.hidden && !video.hidden ? video : null;
+    get activeMedia() {
+      return activeMedia();
     },
     setEpisode,
     minimize() {
@@ -367,6 +379,11 @@ function bindPodcastVideoAction({
       if (video.hidden) showAudio();
       else exitFullscreen();
     },
-    showAudio,
   };
+}
+
+function seekPodcastMedia(media: PodcastMedia, position: number) {
+  if (!Number.isFinite(position) || media.currentTime === position) return;
+  const limit = Number.isFinite(media.duration) ? media.duration : position;
+  media.currentTime = Math.max(0, Math.min(limit, position));
 }

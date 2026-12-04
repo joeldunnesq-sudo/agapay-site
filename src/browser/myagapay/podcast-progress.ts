@@ -5,23 +5,24 @@ function podcastNearEnd(position: number, duration: number) {
   return duration > 0 && Math.round(position) >= Math.max(0, Math.round(duration) - 5);
 }
 
-function readPodcastAudioCheckpoint(
+function readPodcastPlaybackCheckpoint(
   episode: PodcastCheckpointEpisode | null,
+  media: PodcastMedia | null,
   { completed = false, allowStart = false }: { completed?: boolean; allowStart?: boolean } = {}
 ): PodcastCheckpoint | null {
-  const audio = document.getElementById('koinoniaPodcastAudio') as HTMLAudioElement | null;
-  if (!audio?.src || !episode || episode.live || episode.trackProgress === false) return null;
-  if (!allowStart && !completed && audio.currentTime < 1) return null;
-  const duration = Number.isFinite(audio.duration) ? audio.duration : Number(episode.durationSeconds || 0);
+  if (!media?.src || !episode || episode.live || episode.trackProgress === false) return null;
+  const position = media.currentTime;
+  if (!allowStart && !completed && position < 1) return null;
+  const duration = Number.isFinite(media.duration) ? media.duration : Number(episode.durationSeconds || 0);
   return {
     episodeKey: episode.episodeKey,
     feedUrl: episode.xmlUrl,
     showTitle: episode.show || 'Orthodox Podcast',
     episodeTitle: episode.title || 'Untitled episode',
-    positionSeconds: completed ? Math.max(audio.currentTime, duration) : audio.currentTime,
+    positionSeconds: completed ? Math.max(position, duration) : position,
     durationSeconds: duration || null,
     updatedAt: new Date().toISOString(),
-    completed: completed || podcastNearEnd(audio.currentTime, duration),
+    completed: completed || podcastNearEnd(position, duration),
   };
 }
 
@@ -77,6 +78,12 @@ function updatePodcastCheckpoint(key: string, checkpoint: PodcastCheckpoint, ack
     const remaining = items.filter((item) => item.episodeKey !== checkpoint.episodeKey);
     if (!acknowledged) remaining.unshift(checkpoint);
     localStorage.setItem(key, JSON.stringify(remaining.slice(0, 50)));
+    if (acknowledged) {
+      const legacyKey = podcastCheckpointStorageKey('video');
+      const legacy = readPodcastCheckpoints(legacyKey);
+      const otherEpisodes = legacy.filter((item) => item.episodeKey !== checkpoint.episodeKey);
+      if (legacy.length !== otherEpisodes.length) localStorage.setItem(legacyKey, JSON.stringify(otherEpisodes));
+    }
   } catch {
     // Server-side saves can continue if this device cannot write to storage.
   }
@@ -86,6 +93,16 @@ function podcastCheckpointTime(value?: string) {
   // The server stores UTC timestamps in SQLite's date-time format.
   const timestamp = value?.includes(' ') ? value.replace(' ', 'T') + 'Z' : value;
   return Date.parse(timestamp || '') || 0;
+}
+
+function podcastResumePosition(episodeKey: string, saved?: PodcastCheckpoint) {
+  const previousVideo = readPodcastCheckpoints(podcastCheckpointStorageKey('video')).find(
+    (item) => item.episodeKey === episodeKey
+  );
+  // Versions with separate video progress saved it only on this device.
+  if (previousVideo && podcastCheckpointTime(previousVideo.updatedAt) > podcastCheckpointTime(saved?.updatedAt))
+    return previousVideo.positionSeconds;
+  return saved?.positionSeconds || 0;
 }
 
 function mergePodcastCheckpoints(items: PodcastCheckpoint[]) {

@@ -67,6 +67,52 @@ export async function servePodcastVideoFixture(route, filename) {
   });
 }
 
+export function podcastYouTubeTestApi() {
+  window.YT = {
+    Player: class {
+      constructor(frame, { events }) {
+        const url = new URL(frame.src);
+        this.position = Number(url.searchParams.get('start'));
+        this.state = 5;
+        this.events = events;
+        window.teachingFixture.youtube = this;
+        queueMicrotask(() => events.onReady({ target: this }));
+      }
+      setState(state) {
+        this.state = state;
+        queueMicrotask(() => this.events.onStateChange({ data: state, target: this }));
+      }
+      setPlaybackRate() {}
+      getCurrentTime() {
+        return this.position;
+      }
+      getPlayerState() {
+        return this.state;
+      }
+      getDuration() {
+        return 300;
+      }
+      playVideo() {
+        this.setState(1);
+      }
+      pauseVideo() {
+        this.setState(2);
+      }
+      seekTo(position) {
+        this.position = position;
+      }
+      cueVideoById({ startSeconds }) {
+        this.position = startSeconds;
+        this.setState(5);
+      }
+      destroy() {
+        this.destroyed = true;
+      }
+    },
+  };
+  window.onYouTubeIframeAPIReady();
+}
+
 export async function assertMyAgapayPodcastVideo(teachingPage, episodeUrl) {
   const videoSwitch = teachingPage.getByRole('switch', { name: 'Video' });
   const videoPane = teachingPage.locator('#koinoniaPodcastVideoPane');
@@ -75,11 +121,12 @@ export async function assertMyAgapayPodcastVideo(teachingPage, episodeUrl) {
   const openFullEpisode = (id) => teachingPage.goto(episodeUrl.replace('episode-one', id) + '&player=full');
   await openFullEpisode('episode-two');
   await teachingPage.waitForFunction(() => navigator.mediaSession.metadata?.title === 'Second episode');
+  const audio = teachingPage.locator('#koinoniaPodcastAudio');
+  await teachingPage.evaluate(() => window.teachingFixture.advanceAudio(0.75));
   await videoSwitch.click();
   assert.equal(await videoSwitch.getAttribute('aria-checked'), 'true');
   assert.equal(await artwork.isVisible(), false);
   const video = videoPane.locator('video');
-  const audio = teachingPage.locator('#koinoniaPodcastAudio');
   assert.equal(await video.getAttribute('src'), 'https://media.test/two.webm');
   assert.equal(await audio.evaluate((element) => element.paused), true);
   const castButton = videoPane.locator('[data-podcast-video-cast]');
@@ -113,12 +160,13 @@ export async function assertMyAgapayPodcastVideo(teachingPage, episodeUrl) {
       paused
     );
   const audioPosition = await audio.evaluate((element) => element.currentTime);
+  assert.equal(audioPosition, 0.75);
   await teachingPage.waitForFunction(() => {
     const media = document.querySelector('#koinoniaPodcastVideoPane video');
     return media.duration > 1 && media.seekable.length > 0;
   });
-  if (await video.evaluate((element) => element.paused)) await play.click();
   await hasPlaybackState(false);
+  assert.ok(await video.evaluate((element) => element.currentTime >= 0.74));
   const positionBeforeMinimizing = await video.evaluate((element) => element.currentTime);
   await fullPlayer.getByRole('button', { name: 'Close full-screen player' }).click();
   assert.equal(await fullPlayer.isVisible(), false);
@@ -138,18 +186,18 @@ export async function assertMyAgapayPodcastVideo(teachingPage, episodeUrl) {
   await hasPlaybackState(false);
   await play.click();
   await hasPlaybackState(true);
-  const seekToMiddle = async () => {
-    await timeline.evaluate((slider) => {
-      slider.value = '500';
+  const seekTo = async (fraction) => {
+    await timeline.evaluate((slider, position) => {
+      slider.value = String(position * 1000);
       slider.dispatchEvent(new Event('input', { bubbles: true }));
       slider.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    await teachingPage.waitForFunction(() => {
+    }, fraction);
+    await teachingPage.waitForFunction((position) => {
       const media = document.querySelector('#koinoniaPodcastVideoPane video');
-      return !media.seeking && Math.abs(media.currentTime - media.duration / 2) < 0.1;
-    });
+      return !media.seeking && Math.abs(media.currentTime - media.duration * position) < 0.1;
+    }, fraction);
   };
-  await seekToMiddle();
+  await seekTo(0.5);
   await skipBack.click();
   await teachingPage.waitForFunction(() => {
     const media = document.querySelector('#koinoniaPodcastVideoPane video');
@@ -164,9 +212,33 @@ export async function assertMyAgapayPodcastVideo(teachingPage, episodeUrl) {
   assert.equal(await video.evaluate((element) => element.playbackRate), 1.5);
   await fullPlayer.getByRole('combobox', { name: 'Playback speed' }).selectOption('1.25');
   assert.equal(await audio.evaluate((element) => element.currentTime), audioPosition);
-  await seekToMiddle();
+  await seekTo(0.25);
   const savedVideoPosition = await video.evaluate((element) => element.currentTime);
+  await videoSwitch.click();
+  assert.equal(await audio.evaluate((element) => element.currentTime), savedVideoPosition);
+  assert.equal(await audio.evaluate((element) => element.paused), true);
+  await videoSwitch.click();
+  await teachingPage.waitForFunction((position) => {
+    const video = document.querySelector('#koinoniaPodcastVideoPane video');
+    return video.readyState > 0 && video.paused && Math.abs(video.currentTime - position) < 0.1;
+  }, savedVideoPosition);
+  await play.click();
+  await hasPlaybackState(false);
+  await videoSwitch.click();
+  assert.equal(await audio.evaluate((element) => element.paused), false);
+  await videoSwitch.click();
   assert.equal(await videoSwitch.getAttribute('aria-checked'), 'true');
+  await hasPlaybackState(false);
+  await play.click();
+  await hasPlaybackState(true);
+  const savedProgress = teachingPage.waitForResponse((response) => {
+    const request = response.request();
+    if (!response.url().endsWith('/api/listen/progress') || request.method() !== 'POST') return false;
+    const item = request.postDataJSON();
+    return item.episodeKey === 'episode-two' && Math.abs(item.positionSeconds - savedVideoPosition) < 0.1;
+  });
+  await seekTo(0.25);
+  await savedProgress;
   await teachingPage.evaluate(async () => {
     await window.loadKoinoniaPodcastLatest();
     window.teachingFixture.blockNextAudioPlay = true;
@@ -175,11 +247,16 @@ export async function assertMyAgapayPodcastVideo(teachingPage, episodeUrl) {
   await fullPlayer.getByRole('heading', { name: '<Episode>' }).waitFor();
   assert.equal(await videoSwitch.isVisible(), false);
   assert.equal(await video.getAttribute('src'), null);
-  assert.deepEqual(await teachingPage.evaluate(() => window.teachingFixture.cast.cancelled), [1]);
+  assert.equal(await teachingPage.evaluate(() => window.teachingFixture.cast.cancelled[0]), 1);
   assert.equal(await fullPlayer.locator('[data-podcast-playback-notice]').isVisible(), false);
   assert.equal(await play.getAttribute('aria-label'), 'Play');
 
   await openFullEpisode('episode-two');
+  await teachingPage.waitForFunction(
+    (position) => Math.abs(document.querySelector('#koinoniaPodcastAudio').currentTime - position) < 0.1,
+    savedVideoPosition
+  );
+  await play.click();
   await videoSwitch.click();
   await teachingPage.waitForFunction(
     (position) => Math.abs(document.querySelector('#koinoniaPodcastVideoPane video').currentTime - position) < 0.5,
@@ -219,14 +296,19 @@ export async function assertMyAgapayPodcastVideo(teachingPage, episodeUrl) {
 
   for (const [episode, element, src] of [
     ['episode-three', 'video', 'https://media.test/three.mp4'],
-    ['episode-four', 'iframe', 'https://www.youtube-nocookie.com/embed/Abcdef12345?autoplay=1&rel=0&playsinline=1'],
+    ['episode-four', 'iframe', 'https://www.youtube-nocookie.com/embed/Abcdef12345'],
     ['episode-five', 'video', 'https://feed.test/five.webm'],
     ['episode-mislabeled-mp4', 'video', 'https://media.test/ancient-faith.MP4?delivery=1'],
   ]) {
     await openFullEpisode(episode);
     await videoSwitch.click();
-    assert.equal(await videoPane.locator(element).getAttribute('src'), src);
-    if (element === 'iframe') assert.equal(await castButton.isVisible(), false);
+    const actual = new URL(await videoPane.locator(element).getAttribute('src'));
+    if (element === 'iframe') {
+      assert.equal(actual.origin + actual.pathname, src);
+      assert.equal(actual.searchParams.get('enablejsapi'), '1');
+      assert.equal(actual.searchParams.get('origin'), new URL(episodeUrl).origin);
+      assert.equal(await castButton.isVisible(), false);
+    } else assert.equal(actual.href, src);
     await videoSwitch.click();
     assert.equal(await videoPane.locator(element).getAttribute('src'), null);
   }
@@ -252,10 +334,8 @@ async function assertPodcastYoutubeMatching(page, episodeUrl) {
     await page.setViewportSize(viewport);
     await page.goto(theosEpisode.href);
     await videoSwitch.click();
-    assert.equal(
-      await frame.getAttribute('src'),
-      'https://www.youtube-nocookie.com/embed/el_oC5zPJO0?autoplay=1&rel=0&playsinline=1'
-    );
+    const url = new URL(await frame.getAttribute('src'));
+    assert.equal(url.origin + url.pathname, 'https://www.youtube-nocookie.com/embed/el_oC5zPJO0');
   }
   await page.setViewportSize(originalViewport);
   theosEpisode.searchParams.set('episode', 'theo-697');
@@ -272,8 +352,7 @@ async function assertPodcastYoutubeMatching(page, episodeUrl) {
   symbolicEpisode.searchParams.set('episode', 'symbolic-501');
   symbolicEpisode.searchParams.set('player', 'full');
   await page.goto(symbolicEpisode.href);
-  await videoSwitch.click();
-  assert.match(await frame.getAttribute('src'), /\/embed\/WFH0d6tQpqM\?/);
+  await assertYouTubePlaybackHandoff(page, fullPlayer, videoSwitch, frame);
 
   await page.goto(episodeUrl + '&player=full');
   await fullPlayer.getByRole('button', { name: 'More episode actions' }).click();
@@ -291,6 +370,39 @@ async function assertPodcastYoutubeMatching(page, episodeUrl) {
     const feed = new URL(url).searchParams.get('feed');
     localStorage.removeItem('agapay:podcast-youtube-channel:v1:listener@example.test:' + feed);
   }, episodeUrl);
+}
+
+async function assertYouTubePlaybackHandoff(page, fullPlayer, videoSwitch, frame) {
+  const audio = page.locator('#koinoniaPodcastAudio');
+  const play = fullPlayer.locator('#koinoniaPodcastFullPlayToggle');
+  const setAudioTime = (position) => page.evaluate((seconds) => window.teachingFixture.advanceAudio(seconds), position);
+  const waitForYouTubeState = (state) =>
+    page.waitForFunction((expected) => window.teachingFixture.youtube?.state === expected, state);
+
+  await setAudioTime(87);
+  await videoSwitch.click();
+  const url = new URL(await frame.getAttribute('src'));
+  assert.equal(url.pathname, '/embed/WFH0d6tQpqM');
+  assert.equal(url.searchParams.get('start'), '87');
+  assert.equal(url.searchParams.get('autoplay'), '1');
+  await waitForYouTubeState(1);
+  await page.evaluate(() => {
+    window.teachingFixture.youtube.position = 103.5;
+  });
+  await videoSwitch.click();
+  assert.equal(await audio.evaluate((element) => element.currentTime), 103.5);
+  assert.equal(await audio.evaluate((element) => element.paused), false);
+  assert.equal(await page.evaluate(() => window.teachingFixture.youtube.destroyed), true);
+
+  await play.click();
+  await videoSwitch.click();
+  assert.equal(new URL(await frame.getAttribute('src')).searchParams.get('autoplay'), '0');
+  await waitForYouTubeState(5);
+  await fullPlayer.getByRole('button', { name: 'Skip forward 30 seconds' }).click();
+  await page.waitForFunction(() => window.teachingFixture.youtube.position === 133.5);
+  await videoSwitch.click();
+  assert.equal(await audio.evaluate((element) => element.currentTime), 133.5);
+  assert.equal(await audio.evaluate((element) => element.paused), true);
 }
 
 export async function assertMyAgapayPodcastResume(teachingPage, episodeUrl) {

@@ -2117,7 +2117,7 @@ export default [
         'error',
         {
           varsIgnorePattern:
-            '^(podcastCheckpointDue|readPodcastAudioCheckpoint|updatePodcastCheckpoint|mergePodcastCheckpoints)$',
+            '^(podcastCheckpointDue|readPodcastPlaybackCheckpoint|updatePodcastCheckpoint|mergePodcastCheckpoints|podcastResumePosition)$',
         },
       ],
     },
@@ -2128,6 +2128,15 @@ export default [
       '@typescript-eslint/no-unused-vars': [
         'error',
         { varsIgnorePattern: '^(bindPodcastYoutubeMatching|podcastYoutubeVideoFromNotes)$' },
+      ],
+    },
+  },
+  {
+    files: ['src/browser/myagapay/podcast-embed-playback.ts'],
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { varsIgnorePattern: '^(createPodcastEmbedLoader|mountPodcastEmbed)$' },
       ],
     },
   },
