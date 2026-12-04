@@ -2117,7 +2117,7 @@ export default [
         'error',
         {
           varsIgnorePattern:
-            '^(podcastCheckpointDue|readPodcastPlaybackCheckpoint|updatePodcastCheckpoint|mergePodcastCheckpoints|podcastResumePosition)$',
+            '^(readPodcastPlaybackCheckpoint|updatePodcastCheckpoint|mergePodcastCheckpoints|podcastResumePosition|createPodcastProgressEvents)$',
         },
       ],
     },

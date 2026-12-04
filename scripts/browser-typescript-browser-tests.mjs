@@ -503,12 +503,19 @@ try {
     const teachingErrors = [],
       teachingApi = [];
     teachingContext.on('page', (page) => page.on('pageerror', (error) => teachingErrors.push(error.message)));
+    const feedUrl = 'https://feed.test/show.xml';
     let position = 42,
-      videoEpisodeProgress = { positionSeconds: 30, durationSeconds: 300 },
+      videoEpisodeProgress = {
+        episodeKey: 'episode-two',
+        feedUrl,
+        showTitle: 'Fixture Podcast',
+        episodeTitle: 'Second episode',
+        positionSeconds: 30,
+        durationSeconds: 300,
+      },
       postRead = false,
       offlineMedia = false,
       blockProgressSync = false;
-    const feedUrl = 'https://feed.test/show.xml';
     const longPodcastTitle =
       'On the road to Emmaus: finding prayer, hope, and hospitality in the ordinary parts of our lives';
     const longRadioTitle =
@@ -715,17 +722,7 @@ try {
                 positionSeconds: position,
                 durationSeconds: 300,
               },
-              ...(videoEpisodeProgress
-                ? [
-                    {
-                      episodeKey: 'episode-two',
-                      feedUrl,
-                      showTitle: 'Fixture Podcast',
-                      episodeTitle: 'Second episode',
-                      ...videoEpisodeProgress,
-                    },
-                  ]
-                : []),
+              ...(videoEpisodeProgress ? [videoEpisodeProgress] : []),
             ],
             playbackRate: 1.25,
           },
@@ -755,7 +752,9 @@ try {
     await teachingPage.goto(origin + resumeUrl);
     await teachingPage.waitForFunction(() => navigator.mediaSession.metadata?.title === '<Episode>');
     // Clear the video scenarios' device saves before testing the two-item listening history.
-    await teachingPage.evaluate(() => localStorage.removeItem('agapay:podcast-progress:v1:audio:listener@example.test'));
+    await teachingPage.evaluate(() =>
+      localStorage.removeItem('agapay:podcast-progress:v1:audio:listener@example.test')
+    );
     assert.equal(await teachingPage.locator('#koinoniaPodcastPlayer.is-expanded').count(), 0);
     const miniTitle = teachingPage.locator('#koinoniaPodcastPlayerTitle');
     const fullTitle = teachingPage.locator('#koinoniaPodcastFullTitle');
@@ -794,7 +793,6 @@ try {
     await teachingPage.waitForFunction(() => navigator.mediaSession.metadata?.title === '<Episode>');
     assert.equal(await teachingPage.locator('#koinoniaPodcastAudio').evaluate((audio) => audio.currentTime), 42);
     assert.equal(await teachingPage.locator('#koinoniaPodcastAudio').evaluate((audio) => audio.playbackRate), 1.25);
-
     await teachingPage.locator('#koinoniaPodcastExpand').click();
     const upNext = teachingPage.locator('#podcastUpNextTrack');
     assert.equal(await upNext.getByRole('button', { name: 'Add episodes to Up Next' }).count(), 3);

@@ -30,6 +30,50 @@ function podcastCheckpointDue(lastSaved: number) {
   return performance.now() - lastSaved >= 2000;
 }
 
+function createPodcastProgressEvents({
+  currentVideo,
+  currentEpisode,
+  start,
+  stop,
+  finish,
+  save,
+  update,
+}: {
+  currentVideo: () => PodcastMedia | null | undefined;
+  currentEpisode: () => PodcastCheckpointEpisode | null;
+  start: () => void;
+  stop: () => void;
+  finish: () => Promise<void>;
+  save: (options?: { allowStart?: boolean }) => Promise<void>;
+  update: () => void;
+}) {
+  let lastCheckpoint = 0;
+
+  function checkpoint(media: PodcastMedia) {
+    if (media.paused || !podcastCheckpointDue(lastCheckpoint)) return;
+    const state = readPodcastPlaybackCheckpoint(currentEpisode(), media);
+    if (!state) return;
+    updatePodcastCheckpoint(podcastCheckpointStorageKey('audio'), state);
+    lastCheckpoint = performance.now();
+  }
+
+  function videoEvent(event: PodcastMediaEvent) {
+    const media = currentVideo();
+    if (!media) return;
+    if (event === 'play') start();
+    if (event === 'pause') {
+      stop();
+      if (!media.ended) void save();
+    }
+    if (event === 'seeked') void save({ allowStart: true });
+    if (event === 'timeupdate') checkpoint(media);
+    if (event === 'ended') void finish();
+    update();
+  }
+
+  return { checkpoint, videoEvent };
+}
+
 function podcastCheckpointStorageKey(mode: 'audio' | 'video') {
   try {
     const session = window.AGAPAYDonorSession?.session();

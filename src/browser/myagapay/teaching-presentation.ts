@@ -775,7 +775,7 @@ function bindPodcastPlayerTitles() {
   koinoniaPodcastState.titleScroll.motion.addEventListener('change', () => titles.forEach(syncPodcastPlayerTitle));
 }
 
-function bindKoinoniaAudioLibrary(onMediaEvent: (event: PodcastMediaEvent) => void) {
+function bindKoinoniaAudioLibrary(onMediaEvent: (event: PodcastMediaEvent) => void = () => {}) {
   bindPodcastPlayerTitles();
   koinoniaPodcastState.videoControls = bindPodcastVideoAction({
     updatePlayback: updateKoinoniaPodcastPlayer,
