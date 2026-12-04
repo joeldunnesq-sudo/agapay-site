@@ -301,7 +301,7 @@ assert.match(teaching, /addEventListener\("pause"[\s\S]*saveKoinoniaPodcastProgr
 assert.match(teaching, /addEventListener\("seeked"[\s\S]*saveKoinoniaPodcastProgress/);
 assert.match(teaching, /visibilitychange[\s\S]*keepalive: true/);
 assert.match(teaching, /pagehide[\s\S]*saveKoinoniaPodcastProgress\(\{ keepalive: true \}\)/);
-assert.match(teaching, /beforeunload[\s\S]*saveKoinoniaPodcastProgress\(\{ keepalive: true \}\)/);
+assert.match(teaching, /addEventListener\("timeupdate"[\s\S]*updatePodcastCheckpoint/);
 assert.match(teachingHtml, /id="koinoniaContinueListening"[\s\S]*Continue Listening/);
 assert.match(teachingHtml, /id="koinoniaPodcastSpeed"[\s\S]*1\.25x[\s\S]*2x/);
 assert.match(teachingHtml, /skipKoinoniaPodcast\(-15\)[\s\S]*skipKoinoniaPodcast\(30\)/);

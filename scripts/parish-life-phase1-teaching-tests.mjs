@@ -501,9 +501,12 @@ assert.match(
   /Orthodox Podcasts[\s\S]*Parish Audio[\s\S]*Orthodox Radio[\s\S]*koinoniaPodcastQuery[\s\S]*koinoniaPodcastPlayer/
 );
 assert.doesNotMatch(
-  sources['public/myagapay/teaching.html'],
-  /<iframe/,
-  'the podcast hub must use Koinonia-native UI instead of embedding AGAPAY Listen'
+  sources['public/myagapay/teaching.html'].replace(
+    /(<div class="podcast-video-screen">\s*<video\b[^>]*><\/video>\s*)<iframe title="Episode video"(?![^>]*\bsrc\s*=)[^>]*><\/iframe>/,
+    '$1'
+  ),
+  /<iframe\b/i,
+  'the podcast hub must remain native, with frames limited to individual episode videos'
 );
 assert.match(sources['public/myagapay/teaching.js'], /runKoinoniaPodcastSearch[\s\S]*\/api\/listen\/search/);
 assert.match(

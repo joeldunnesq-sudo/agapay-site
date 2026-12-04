@@ -71,6 +71,7 @@ function parseKoinoniaPodcastFeed(xml: string, xmlUrl: string) {
       const audioUrl = enclosure?.getAttribute('url') || '';
       const guid = podcastText(item, 'guid');
       const duration = podcastText(item, 'duration');
+      const link = podcastText(item, 'link');
       return {
         title: podcastText(item, 'title') || 'Untitled episode',
         show: title,
@@ -81,7 +82,8 @@ function parseKoinoniaPodcastFeed(xml: string, xmlUrl: string) {
         duration,
         durationSeconds: podcastDurationSeconds(duration),
         description: podcastDescription(item),
-        link: podcastText(item, 'link'),
+        link,
+        video: parsePodcastEpisodeVideo(item, xmlUrl, link),
         image: item.querySelector('image[href]')?.getAttribute('href') || image,
         xmlUrl,
       };
@@ -693,6 +695,7 @@ function toggleKoinoniaPodcastPlayerExpanded(force?: boolean) {
   button?.setAttribute('aria-expanded', String(expanded));
   if (expanded) full?.querySelector<HTMLElement>('header > button')?.focus();
   else {
+    koinoniaPodcastState.videoControls?.minimize();
     toggleKoinoniaPodcastActions(false);
     toggleKoinoniaPodcastDetails(false);
     toggleKoinoniaPodcastQueue(false);
@@ -768,7 +771,27 @@ function bindPodcastPlayerTitles() {
 
 function bindKoinoniaAudioLibrary() {
   bindPodcastPlayerTitles();
+  koinoniaPodcastState.videoControls = bindPodcastVideoAction(updateKoinoniaPodcastPlayer);
   bindOrthodoxRadio();
+}
+
+function renderPodcastEpisodeVideo(episode: TeachingEpisode) {
+  const controls = koinoniaPodcastState.videoControls;
+  if (!controls) return;
+  const isPodcast = isPodcastEpisode(episode);
+  controls.setEpisode(isPodcast ? (episode.video ?? null) : null, episode.title, episode.episodeKey);
+
+  // Saved episodes from before video support may still have the older metadata.
+  if (isPodcast && episode.video === undefined && episode.xmlUrl) {
+    void resolveKoinoniaProgressEpisode({ feedUrl: episode.xmlUrl, episodeKey: episode.episodeKey })
+      .then((refreshed) => {
+        episode.video = refreshed.video ?? null;
+        if (koinoniaPodcastState.currentEpisode === episode) {
+          controls.setEpisode(episode.video, episode.title, episode.episodeKey);
+        }
+      })
+      .catch(() => {});
+  }
 }
 
 function renderKoinoniaNowPlaying(episode: TeachingEpisode) {
@@ -790,6 +813,7 @@ function renderKoinoniaNowPlaying(episode: TeachingEpisode) {
   if (live) stationLink.href = podcastPublisherUrl(episode);
   setPodcastPlayerTitle('koinoniaPodcastPlayerTitle', episode.title);
   setPodcastPlayerTitle('koinoniaPodcastFullTitle', episode.title);
+  renderPodcastEpisodeVideo(episode);
   document.getElementById('koinoniaPodcastDetailsTitle')!.textContent = episode.title;
   document.getElementById('koinoniaRadioNowPlaying')!.hidden = true;
   setPodcastPlayerTitle('koinoniaRadioProgramTitle', '');
@@ -1005,10 +1029,10 @@ function updateKoinoniaSliderProgress(slider: HTMLInputElement, position: number
   );
 }
 
-function previewKoinoniaPodcastSeek(slider: HTMLInputElement, audio: HTMLAudioElement) {
-  if (!Number.isFinite(audio.duration)) return;
+function previewKoinoniaPodcastSeek(slider: HTMLInputElement, media: HTMLMediaElement) {
+  if (!Number.isFinite(media.duration)) return;
   slider.dataset.scrubbing = 'true';
-  updateKoinoniaSliderProgress(slider, (Number(slider.value) / 1000) * audio.duration, audio.duration);
+  updateKoinoniaSliderProgress(slider, (Number(slider.value) / 1000) * media.duration, media.duration);
   updateKoinoniaPodcastPlayer();
 }
 
@@ -1020,36 +1044,36 @@ function updateKoinoniaPodcastPlayer() {
   const fullToggle = document.getElementById('koinoniaPodcastFullPlayToggle');
   const fullProgress = document.getElementById('koinoniaPodcastFullProgress') as HTMLInputElement | null;
   if (!audio || !progress || !time || !toggle) return;
+  const media = koinoniaPodcastState.videoControls?.activeVideo ?? audio;
   const live = Boolean(koinoniaPodcastState.currentEpisode?.live);
-  const duration = !live && Number.isFinite(audio.duration) ? audio.duration : 0;
+  const duration = !live && Number.isFinite(media.duration) ? media.duration : 0;
   updateOrthodoxRadio(audio);
   const preview = (slider: HTMLInputElement | null) =>
-    slider?.dataset.scrubbing ? (Number(slider.value) / 1000) * duration : audio.currentTime;
+    slider?.dataset.scrubbing ? (Number(slider.value) / 1000) * duration : media.currentTime;
   for (const slider of [progress, fullProgress]) {
     if (!slider) continue;
     slider.disabled = duration <= 0;
     if (slider.dataset.scrubbing) continue;
-    slider.value = duration ? String(Math.round((audio.currentTime / duration) * 1000)) : '0';
-    updateKoinoniaSliderProgress(slider, audio.currentTime, duration);
+    slider.value = duration ? String(Math.round((media.currentTime / duration) * 1000)) : '0';
+    updateKoinoniaSliderProgress(slider, media.currentTime, duration);
   }
   time.textContent = `${podcastTime(preview(progress))} / ${podcastTime(duration)}`;
-  toggle.innerHTML = koinoniaIcon(audio.paused ? 'play' : 'pause');
-  toggle.setAttribute('aria-label', audio.paused ? 'Play' : 'Pause');
-  if (fullToggle) {
-    fullToggle.innerHTML = koinoniaIcon(audio.paused ? 'play' : 'pause');
-    fullToggle.setAttribute('aria-label', audio.paused ? 'Play' : 'Pause');
+  for (const button of [toggle, fullToggle]) {
+    if (!button) continue;
+    button.innerHTML = koinoniaIcon(media.paused ? 'play' : 'pause');
+    button.setAttribute('aria-label', media.paused ? 'Play' : 'Pause');
   }
   const elapsed = document.getElementById('koinoniaPodcastElapsed');
   const remaining = document.getElementById('koinoniaPodcastRemaining');
   const position = preview(fullProgress);
   if (elapsed) elapsed.textContent = podcastTime(position);
-  if (remaining) remaining.textContent = `${podcastTime(Math.max(0, duration - position) / audio.playbackRate)} left`;
+  if (remaining) remaining.textContent = `${podcastTime(Math.max(0, duration - position) / media.playbackRate)} left`;
   try {
     if (duration > 0)
       navigator.mediaSession?.setPositionState?.({
         duration,
-        position: Math.max(0, Math.min(duration, audio.currentTime)),
-        playbackRate: audio.playbackRate,
+        position: Math.max(0, Math.min(duration, media.currentTime)),
+        playbackRate: media.playbackRate,
       });
   } catch {
     // Playback can continue on browsers with incomplete Media Session support.

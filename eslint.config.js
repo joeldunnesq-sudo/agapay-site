@@ -2111,6 +2111,27 @@ export default [
     rules: { '@typescript-eslint/no-unused-vars': ['error', { varsIgnorePattern: '^bindPodcastUpNextDrag$' }] },
   },
   {
+    files: ['src/browser/myagapay/podcast-progress.ts'],
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          varsIgnorePattern:
+            '^(podcastCheckpointDue|readPodcastAudioCheckpoint|updatePodcastCheckpoint|mergePodcastCheckpoints)$',
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/browser/myagapay/podcast-video.ts'],
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { varsIgnorePattern: '^(parsePodcastEpisodeVideo|bindPodcastVideoAction)$' },
+      ],
+    },
+  },
+  {
     files: ['src/browser/myagapay/teaching-presentation.ts'],
     rules: {
       '@typescript-eslint/no-unused-vars': [

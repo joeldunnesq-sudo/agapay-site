@@ -5,6 +5,11 @@ import { readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import { appAssetUrl } from './lib/app-asset-versions.mjs';
+import {
+  assertMyAgapayPodcastResume,
+  assertMyAgapayPodcastVideo,
+  servePodcastVideoFixture,
+} from './lib/myagapay-podcast-video-browser.mjs';
 import { repoRoot } from './lib/server-typescript.mjs';
 
 const publicRoot = resolve(repoRoot, 'public');
@@ -498,7 +503,8 @@ try {
     teachingContext.on('page', (page) => page.on('pageerror', (error) => teachingErrors.push(error.message)));
     let position = 42,
       postRead = false,
-      offlineMedia = false;
+      offlineMedia = false,
+      blockProgressSync = false;
     const feedUrl = 'https://feed.test/show.xml';
     const longPodcastTitle =
       'On the road to Emmaus: finding prayer, hope, and hospitality in the ordinary parts of our lives';
@@ -568,18 +574,35 @@ try {
       document.addEventListener('DOMContentLoaded', () =>
         document.documentElement.setAttribute('data-myagapay-page-ready', 'true')
       );
+      const cast = (window.teachingFixture.cast = { prompts: 0, cancelled: [], setAvailability: () => {} });
+      const remote = Object.assign(new EventTarget(), {
+        state: 'disconnected',
+        async watchAvailability(callback) {
+          cast.setAvailability = callback;
+          return 1;
+        },
+        async cancelWatchAvailability(id) {
+          cast.cancelled.push(id);
+        },
+        async prompt() {
+          cast.prompts++;
+          this.state = 'connected';
+          this.dispatchEvent(new Event('connect'));
+        },
+      });
+      Object.defineProperty(HTMLVideoElement.prototype, 'remote', { get: () => remote });
       const positions = new WeakMap(),
         paused = new WeakMap(),
         sources = new WeakMap();
-      Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get: () => 300 });
-      Object.defineProperty(HTMLMediaElement.prototype, 'readyState', { configurable: true, get: () => 1 });
-      Object.defineProperty(HTMLMediaElement.prototype, 'paused', {
+      Object.defineProperty(HTMLAudioElement.prototype, 'duration', { configurable: true, get: () => 300 });
+      Object.defineProperty(HTMLAudioElement.prototype, 'readyState', { configurable: true, get: () => 1 });
+      Object.defineProperty(HTMLAudioElement.prototype, 'paused', {
         configurable: true,
         get() {
           return paused.get(this) ?? true;
         },
       });
-      Object.defineProperty(HTMLMediaElement.prototype, 'src', {
+      Object.defineProperty(HTMLAudioElement.prototype, 'src', {
         configurable: true,
         get() {
           return sources.get(this) || '';
@@ -588,7 +611,7 @@ try {
           sources.set(this, String(value));
         },
       });
-      Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', {
+      Object.defineProperty(HTMLAudioElement.prototype, 'currentTime', {
         configurable: true,
         get() {
           return positions.get(this) || 0;
@@ -598,17 +621,27 @@ try {
           queueMicrotask(() => this.dispatchEvent(new Event('seeked')));
         },
       });
-      HTMLMediaElement.prototype.play = function () {
+      window.teachingFixture.advanceAudio = (position, event) => {
+        const audio = document.getElementById('koinoniaPodcastAudio');
+        positions.set(audio, position);
+        if (event) audio.dispatchEvent(new Event(event));
+      };
+      HTMLAudioElement.prototype.play = function () {
+        if (window.teachingFixture.blockNextAudioPlay) {
+          window.teachingFixture.blockNextAudioPlay = false;
+          return Promise.reject(new DOMException('Autoplay blocked', 'NotAllowedError'));
+        }
         paused.set(this, false);
         window.teachingFixture.played.push(this.src);
         this.dispatchEvent(new Event('play'));
+        this.dispatchEvent(new Event('playing'));
         return Promise.resolve();
       };
-      HTMLMediaElement.prototype.pause = function () {
+      HTMLAudioElement.prototype.pause = function () {
         paused.set(this, true);
         this.dispatchEvent(new Event('pause'));
       };
-      HTMLMediaElement.prototype.load = function () {
+      HTMLAudioElement.prototype.load = function () {
         queueMicrotask(() => this.dispatchEvent(new Event('loadedmetadata')));
       };
     }, origin);
@@ -617,8 +650,18 @@ try {
         url = new URL(request.url());
       const metadata = radioMetadata.get(url.href);
       if (metadata) return route.fulfill({ ...metadata, headers: { 'access-control-allow-origin': '*' } });
+      if (url.hostname === 'www.youtube-nocookie.com') return route.fulfill({ contentType: 'text/html', body: '' });
+      if (url.href === 'https://media.test/two.webm')
+        return servePodcastVideoFixture(route, resolve(publicRoot, 'videos/design/the-elc.webm'));
       if (request.resourceType() === 'script') {
-        if (['/donor/session.js', '/myagapay/teaching.js', '/myagapay/teaching-presentation.js'].includes(url.pathname))
+        if (
+          [
+            '/donor/session.js',
+            '/myagapay/teaching.js',
+            '/myagapay/teaching-presentation.js',
+            '/myagapay/podcast-player-support.js',
+          ].includes(url.pathname)
+        )
           return route.continue();
         return route.fulfill({ contentType: 'text/javascript', body: '' });
       }
@@ -649,8 +692,10 @@ try {
         return route.fulfill({ json: { ok: true } });
       }
       if (url.pathname === '/api/listen/progress') {
+        if (blockProgressSync) return route.abort('internetdisconnected');
         if (request.method() === 'POST') {
-          if (typeof body?.positionSeconds === 'number') position = body.positionSeconds;
+          if (body?.episodeKey === 'episode-one' && typeof body.positionSeconds === 'number')
+            position = body.positionSeconds;
           return route.fulfill({ json: { ok: true } });
         }
         return route.fulfill({
@@ -684,12 +729,13 @@ try {
       if (url.pathname === '/api/listen/rss')
         return route.fulfill({
           contentType: 'application/xml',
-          body: `<rss><channel><title>Fixture Podcast</title>
+          body: `<rss xmlns:pod="https://podcastindex.org/namespace/1.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>Fixture Podcast</title>
             <item><guid>episode-one</guid><title>&lt;Episode&gt;</title><pubDate>2026-10-16</pubDate><duration>300</duration><description>Fixture description</description><enclosure url="https://media.test/one.mp3" /></item>
-            <item><guid>episode-two</guid><title>Second episode</title><pubDate>2026-10-15</pubDate><enclosure url="https://media.test/two.mp3" /></item>
-            <item><guid>episode-three</guid><title>Third episode</title><pubDate>2026-10-14</pubDate><enclosure url="https://media.test/three.mp3" /></item>
-            <item><guid>episode-four</guid><title>Fourth episode</title><pubDate>2026-10-13</pubDate><enclosure url="https://media.test/four.mp3" /></item>
-            <item><guid>episode-five</guid><title>Fifth episode</title><pubDate>2026-10-12</pubDate><enclosure url="https://media.test/five.mp3" /></item>
+            <item><guid>episode-two</guid><title>Second episode</title><pubDate>2026-10-15</pubDate><enclosure url="https://media.test/two.mp3" />
+              <pod:alternateEnclosure type="video/webm"><pod:source uri="javascript:invalid"/><pod:source uri="https://media.test/two.webm"/></pod:alternateEnclosure></item>
+            <item><guid>episode-three</guid><title>Third episode</title><pubDate>2026-10-14</pubDate><enclosure url="https://media.test/three.mp4" type="video/mp4" /></item>
+            <item><guid>episode-four</guid><title>Fourth episode</title><pubDate>2026-10-13</pubDate><enclosure url="https://media.test/four.mp3" /><link>https://youtu.be/Abcdef12345</link></item>
+            <item><guid>episode-five</guid><title>Fifth episode</title><pubDate>2026-10-12</pubDate><enclosure url="https://media.test/five.mp3" /><media:group><media:content medium="video" url="/five.webm" /></media:group></item>
             <item><guid>episode-six</guid><title>Sixth episode</title><pubDate>2026-10-11</pubDate><enclosure url="https://media.test/six.mp3" /></item>
             <item><guid>episode-long</guid><title>${longPodcastTitle}</title><pubDate>2026-10-10</pubDate><enclosure url="https://media.test/long.mp3" /></item>
           </channel></rss>`,
@@ -705,6 +751,7 @@ try {
     await teachingPage.locator('#koinoniaPodcastPlayer.is-expanded').waitFor();
     await teachingPage.waitForFunction(() => navigator.mediaSession.metadata?.title === '<Episode>');
     assert.equal(await teachingPage.locator('#koinoniaPodcastAudio').evaluate((audio) => audio.currentTime), 42);
+    await assertMyAgapayPodcastVideo(teachingPage, origin + resumeUrl);
     await teachingPage.goto(origin + resumeUrl);
     await teachingPage.waitForFunction(() => navigator.mediaSession.metadata?.title === '<Episode>');
     assert.equal(await teachingPage.locator('#koinoniaPodcastPlayer.is-expanded').count(), 0);
@@ -1047,6 +1094,9 @@ try {
     await teachingPage.waitForFunction(() => window.teachingFixture.played.at(-1)?.startsWith('blob:'));
     await teachingPage.locator('#koinoniaPodcastAudio').evaluate((audio) => audio.pause());
     assert.ok(teachingApi.some((r) => r.path === '/api/listen/progress' && r.body?.positionSeconds === 80));
+    offlineMedia = false;
+    blockProgressSync = true;
+    await assertMyAgapayPodcastResume(teachingPage, origin + resumeUrl + '&player=full');
     assert.ok(
       teachingApi
         .filter((r) => r.path !== '/api/listen/rss' && r.path !== '/api/listen/search')
