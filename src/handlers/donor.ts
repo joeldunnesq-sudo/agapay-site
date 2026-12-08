@@ -140,14 +140,14 @@ export async function sendDonorDonationReceiptEmail(env: DonorEnvironment, offer
   const diagnosticBanner = diagnostic
     ? `<p style="margin:0 0 18px;padding:12px 14px;border:1px solid rgba(201,162,91,0.52);border-radius:10px;background:#FFF8EA;font-size:14px;line-height:1.6;color:#171715;"><strong>Delivery test:</strong> No payment or donation occurred. The values below are template-rendering fixtures only.</p>`
     : '';
-  // AGAPAY does not charge a donation platform fee -- totalFees here is
-  // Stripe's own processing cost only. AGAPAY's revenue is the parish
-  // subscription plan, not a percentage of this gift.
+  const includesBillingFee = Number(offering.estimatedStripeBillingFeeCents) > 0;
+  const netLabel = includesBillingFee ? 'Estimated net to parish' : 'Parish received';
+  const feeLabel = includesBillingFee ? 'Estimated Stripe fees' : 'Stripe processing fee deducted';
   const feeDetail = fees.coverFees
     ? `<p style="margin:0 0 8px;font-size:14px;color:#171715;"><strong>Fees covered by you:</strong> ${htmlEscape(donorCovered)}</p>
-       <p style="margin:0 0 8px;font-size:14px;color:#171715;"><strong>Parish received:</strong> ${htmlEscape(parishReceived)}</p>`
-    : `<p style="margin:0 0 8px;font-size:14px;color:#171715;"><strong>Stripe processing fee deducted:</strong> ${htmlEscape(totalFees)}</p>
-       <p style="margin:0 0 8px;font-size:14px;color:#171715;"><strong>Parish received:</strong> ${htmlEscape(parishReceived)}</p>`;
+       <p style="margin:0 0 8px;font-size:14px;color:#171715;"><strong>${netLabel}:</strong> ${htmlEscape(parishReceived)}</p>`
+    : `<p style="margin:0 0 8px;font-size:14px;color:#171715;"><strong>${feeLabel}:</strong> ${htmlEscape(totalFees)}</p>
+       <p style="margin:0 0 8px;font-size:14px;color:#171715;"><strong>${netLabel}:</strong> ${htmlEscape(parishReceived)}</p>`;
   const coverFeesNote = fees.coverFees
     ? `<p style="margin:0 0 18px;font-size:14px;line-height:1.65;color:#171715;">Your fee-covering addition is part of your charitable gift and is generally tax-deductible to the same extent as your donation. It is included in your annual giving statement. Deductibility depends on the recipient's eligibility and applicable tax rules.</p>`
     : `

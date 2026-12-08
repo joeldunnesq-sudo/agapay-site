@@ -52,21 +52,16 @@ export function checkoutPaymentMethod(value: unknown, recurring: boolean) {
   return normalizePaymentMethod(value, recurring);
 }
 
-// AGAPAY no longer collects a donation platform fee (formerly a blended
-// 5% + $0.30 total, of which roughly 2.1% was AGAPAY's share on top of
-// Stripe's own processing cost). agapayFeeCents is always 0 below; the
-// "cover fees" gross-up now targets only Stripe's real processing cost, so
-// a donor who elects to cover fees causes the parish to receive the full
-// intended gift after Stripe's cut -- nothing is added on AGAPAY's behalf.
-// AGAPAY's revenue is the parish subscription plan (src/lib/subscriptions.js),
-// not a percentage of donations.
+// AGAPAY charges $0 per donation. Fee coverage estimates Stripe Payments
+// and, on new recurring gifts, the separate Stripe Billing charge.
 export function checkoutFinancials(
   amountCents: unknown,
   coverFees: boolean,
   recurring: boolean,
-  paymentMethod: unknown = 'card'
+  paymentMethod: unknown = 'card',
+  includeStripeBillingFee = true
 ) {
-  return calculateCheckoutFinancials(amountCents, coverFees, recurring, paymentMethod);
+  return calculateCheckoutFinancials(amountCents, coverFees, recurring, paymentMethod, includeStripeBillingFee);
 }
 
 export { offeringFeeBreakdown } from './offering-fee-breakdown.js';

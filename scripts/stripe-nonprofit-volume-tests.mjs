@@ -29,6 +29,7 @@ for (const [net, method] of [[1, "ach"], [10_000, "ach"], [100_000, "ach"], [10_
 assert.deepEqual(checkoutFinancials(100_000, true, false, "ach"), {
   chargeCents: 100_500,
   estimatedStripeFeeCents: 500,
+  estimatedStripeBillingFeeCents: 0,
   agapayFeeCents: 0,
   totalTransactionFeeCents: 500,
   paymentMethod: "ach",

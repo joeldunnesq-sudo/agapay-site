@@ -8,7 +8,8 @@ const checks = [
   ["Stripe processing disclosure", pricing.includes("Card and ACH processing is billed by Stripe")],
   ["Stripe Support application link", pricing.includes("https://support.stripe.com/questions/fee-discount-for-nonprofit-organizations")],
   ["Stripe-controlled eligibility disclaimer", pricing.includes("Stripe controls approval, rates, and continued eligibility")],
-  ["donor processing-cost option", pricing.includes("Donors may choose to cover processing fees")]
+  ["donor processing and Billing fee coverage", pricing.includes("Donors can cover both Stripe fees")],
+  ["Stripe Billing fee attribution", /Stripe charges payment processing fees plus a separate .*0\.7% Billing fee.* on recurring gifts/.test(pricing)]
 ];
 
 const failures = checks.filter(([, passed]) => !passed);

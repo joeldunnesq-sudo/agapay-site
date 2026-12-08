@@ -100,7 +100,7 @@ import { recordAuditEvent } from '../lib/audit-log.js';
 
 import { registrationRequiresJurisdiction } from '../lib/registration-intake.js';
 
-import { publicPaymentFeeSchedules } from '../lib/payment-fees.js';
+import { publicPaymentFeeSchedules, STRIPE_BILLING_FEE_BASIS_POINTS } from '../lib/payment-fees.js';
 
 import '../lib/parish-pricing-usage.js';
 
@@ -454,6 +454,7 @@ export function parishFromRegistration(registration: CatalogRegistration | null 
     sacramentsEnabled: sacramentsEnabledFor(registration),
     bookstoreEnabled: bookstoreEnabledFor(registration),
     processingFeeSchedules: publicPaymentFeeSchedules(),
+    stripeBillingFeeBasisPoints: STRIPE_BILLING_FEE_BASIS_POINTS,
     funds: publicFunds,
     campaigns:
       givingPlus && Array.isArray((registration as ParishRegistration).campaigns)

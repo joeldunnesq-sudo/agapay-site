@@ -374,10 +374,13 @@ export async function wireGivingOfferingToAccounting(env: Partial<Env>, offering
   if (!donationId) return null;
   const paymentIntentId = text(offering.stripePaymentIntentId);
   const sourceEventId = `give:${donationId}:succeeded`;
-  // Older delayed Checkout deliveries could overwrite the offering's completion time.
-  // Keep the original posting date and settlement estimate for the same bank debit.
+  // Later payment updates can include new fee information for the same payment.
+  // Preserve the original posting for asynchronous ACH and recurring invoices with a Billing estimate.
+  const preservePaymentPosting =
+    ['ach', 'us_bank_account'].includes(text(offering.paymentMethod)) ||
+    offering.estimatedStripeBillingFeeCents != null;
   const recorded =
-    paymentIntentId && ['ach', 'us_bank_account'].includes(text(offering.paymentMethod))
+    paymentIntentId && preservePaymentPosting
       ? await db
           .prepare(
             `SELECT occurred_at,net_amount FROM accounting_integration_source_events
@@ -401,7 +404,13 @@ export async function wireGivingOfferingToAccounting(env: Partial<Env>, offering
       occurredAt,
       currency: text(offering.currency) || 'USD',
       grossAmount,
-      netAmount: recorded?.net_amount ?? (cents(offering.parishNetCents) || grossAmount),
+      // Ledger entries use the charge's Stripe balance transaction. The
+      // separate Billing fee is an estimate until its own balance entry.
+      netAmount:
+        recorded?.net_amount ??
+        (offering.stripeBalanceNetCents == null
+          ? cents(offering.parishNetCents) + cents(offering.estimatedStripeBillingFeeCents) || grossAmount
+          : cents(offering.stripeBalanceNetCents)),
       donationId,
       paymentIntentId,
       donationType: text(offering.giftType) || 'offering',

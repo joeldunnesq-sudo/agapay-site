@@ -460,6 +460,9 @@ export async function processStripeWebhookEvent(env: StripeHandlerEnv, event: St
             chargeCents: numericCents(metadata.charge_cents) || numericCents(object.amount_paid),
             stripeFeeCents: numericCents(metadata.estimated_stripe_fee_cents),
             estimatedStripeFeeCents: numericCents(metadata.estimated_stripe_fee_cents),
+            ...(metadata.estimated_stripe_billing_fee_cents != null
+              ? { estimatedStripeBillingFeeCents: numericCents(metadata.estimated_stripe_billing_fee_cents) }
+              : {}),
             agapayFeeCents: numericCents(metadata.agapay_fee_cents),
             totalFeeCents: numericCents(metadata.total_fee_cents),
             coverFees: booleanFromStripeMetadata(metadata.cover_fees, false),
@@ -488,6 +491,9 @@ export async function processStripeWebhookEvent(env: StripeHandlerEnv, event: St
         chargeCents: numericCents(metadata.charge_cents) || numericCents(object.amount_paid),
         stripeFeeCents: numericCents(metadata.estimated_stripe_fee_cents),
         estimatedStripeFeeCents: numericCents(metadata.estimated_stripe_fee_cents),
+        ...(metadata.estimated_stripe_billing_fee_cents != null
+          ? { estimatedStripeBillingFeeCents: numericCents(metadata.estimated_stripe_billing_fee_cents) }
+          : {}),
         agapayFeeCents: numericCents(metadata.agapay_fee_cents),
         totalFeeCents: numericCents(metadata.total_fee_cents),
         coverFees: booleanFromStripeMetadata(metadata.cover_fees, false),

@@ -52,6 +52,14 @@ export interface ReceiptOffering extends PaidOfferingStatusInput {
   cancelledAt?: string;
   createdAt?: string;
   amountCents?: number;
+  chargeCents?: number;
+  stripeFeeCents?: number;
+  estimatedStripeBillingFeeCents?: number;
+  stripeBalanceNetCents?: number;
+  agapayFeeCents?: number;
+  parishNetCents?: number;
+  stripeRefundedCents?: number;
+  stripeDisputed?: boolean;
 }
 interface StripeOfferingObject {
   [field: string]: unknown;
@@ -448,7 +456,7 @@ export async function stripePaymentIntentFinancialUpdates(
   paymentIntentId: string | undefined,
   parishId: string | undefined,
   fallback: ReceiptOffering = {}
-) {
+): Promise<ReceiptOffering> {
   if (!paymentIntentId || !parishId) return {};
   const parish = await findCheckoutParish(env, parishId);
   if (!parish?.stripeAccountId) return {};
@@ -494,11 +502,19 @@ export async function stripePaymentIntentFinancialUpdates(
   const stripeFeeCents = balanceTransaction
     ? Math.max(0, balanceFeeCents - agapayFeeCents)
     : numericCents(fallback.stripeFeeCents ?? fallback.estimatedStripeFeeCents);
-  const totalFeeCents = balanceTransaction ? balanceFeeCents : numericCents(stripeFeeCents + agapayFeeCents);
+  const estimatedStripeBillingFeeCents = numericCents(
+    metadata.estimated_stripe_billing_fee_cents ?? fallback.estimatedStripeBillingFeeCents
+  );
+  const chargeFeeCents = balanceTransaction ? balanceFeeCents : stripeFeeCents + agapayFeeCents;
+  const totalFeeCents = chargeFeeCents + estimatedStripeBillingFeeCents;
   const coverFees = booleanFromStripeMetadata(metadata.cover_fees, fallback.coverFees);
   const donorCoveredFeeCents = coverFees ? Math.max(0, chargeCents - giftAmountCents) : 0;
-  const balanceNetCents = numericCents(balanceTransaction?.net);
-  const parishNetCents = balanceTransaction ? balanceNetCents : Math.max(0, chargeCents - totalFeeCents);
+  // Stripe Billing is assessed separately from a card balance transaction.
+  const stripeBalanceNetCents = balanceTransaction ? numericCents(balanceTransaction.net) : undefined;
+  const parishNetCents = Math.max(
+    0,
+    (stripeBalanceNetCents ?? chargeCents - chargeFeeCents) - estimatedStripeBillingFeeCents
+  );
   const paymentMethod = charge?.payment_method_details?.type || fallback.paymentMethod || '';
 
   return {
@@ -507,6 +523,9 @@ export async function stripePaymentIntentFinancialUpdates(
     chargeCents,
     stripeFeeCents,
     estimatedStripeFeeCents: stripeFeeCents,
+    ...(metadata.estimated_stripe_billing_fee_cents != null || fallback.estimatedStripeBillingFeeCents != null
+      ? { estimatedStripeBillingFeeCents, ...(stripeBalanceNetCents == null ? {} : { stripeBalanceNetCents }) }
+      : {}),
     agapayFeeCents,
     totalFeeCents,
     donorCoveredFeeCents,

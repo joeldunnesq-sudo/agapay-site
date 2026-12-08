@@ -3,7 +3,7 @@ import { createHmac } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
 import { processStripeWebhookEvent } from '../src/handlers/stripe.js';
-import { storeDonorOffering, loadDonorOfferings, paidOfferingStatus } from '../src/handlers/parish-donor-offerings.js';
+import { storeDonorOffering, loadDonorOfferings, paidOfferingStatus, stripePaymentIntentFinancialUpdates } from '../src/handlers/parish-donor-offerings.js';
 import { createFundAllocationResolver } from '../src/lib/fund-reporting.js';
 import { sendDonorDonationReceiptEmail } from '../src/handlers/donor.js';
 import { sendDonationReceiptMessage } from '../src/payments/donation-receipts.js';
@@ -773,7 +773,7 @@ try {
   console.log('PASS - checkout rejects disabled recurring gifts, commemorations, and inactive or unknown campaigns');
 
   const attemptKey = crypto.randomUUID();
-  const submit = (amount = 10, key = attemptKey) =>
+  const submit = (amount = 10, key = attemptKey, fields = {}) =>
     handleCheckout(
       new Request('https://agapay.test/api/create-checkout-session', {
         method: 'POST',
@@ -784,6 +784,7 @@ try {
           amount,
           firstName: 'Test',
           email: base.donorEmail,
+          ...fields,
         }),
       }),
       env
@@ -838,6 +839,35 @@ try {
   assert.equal((await submit()).status, 409);
   assert.equal(providerSessions.size, 2);
   console.log('PASS - ambiguous checkout and concurrent retries reuse one Stripe session and preserve the paid gift');
+
+  env.AGAPAY_DB.sqlite
+    .prepare('UPDATE registrations SET data = ? WHERE reference = ?')
+    .run(JSON.stringify({ ...registration, recurringGivingEnabled: true }), 'reg-a');
+  const recurringCheckoutResponse = await submit(350, crypto.randomUUID(), { frequency: 'monthly', coverFees: true });
+  assert.equal(recurringCheckoutResponse.status, 201);
+  const recurringCheckout = new URLSearchParams(checkoutCalls.at(-1).form);
+  assert.equal(recurringCheckout.get('mode'), 'subscription');
+  assert.equal(recurringCheckout.get('line_items[0][price_data][unit_amount]'), '36338');
+  assert.equal(recurringCheckout.get('subscription_data[metadata][estimated_stripe_fee_cents]'), '1084');
+  assert.equal(recurringCheckout.get('subscription_data[metadata][estimated_stripe_billing_fee_cents]'), '254');
+  assert.equal(recurringCheckout.get('subscription_data[metadata][total_fee_cents]'), '1338');
+  const preparedRecurringGift = await loadDonorOfferingById(env, (await recurringCheckoutResponse.json()).id);
+  assert.equal(preparedRecurringGift.estimatedStripeBillingFeeCents, 254);
+  assert.equal(preparedRecurringGift.parishNetCents, 35_000);
+  const priorGiftFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    Response.json({ latest_charge: { amount: 36_338, balance_transaction: { id: 'txn_recurring_charge', fee: 1084, net: 35_254 } } });
+  try {
+    const fees = await stripePaymentIntentFinancialUpdates(env, 'pi_recurring_charge', 'parish-a', preparedRecurringGift);
+    assert.equal(fees.stripeFeeCents, 1084);
+    assert.equal(fees.estimatedStripeBillingFeeCents, 254);
+    assert.equal(fees.stripeBalanceNetCents, 35_254);
+    assert.equal(fees.parishNetCents, 35_000);
+    assert.equal(fees.totalFeeCents, 1338);
+  } finally {
+    globalThis.fetch = priorGiftFetch;
+  }
+  console.log('PASS - recurring checkout covers Stripe Billing while reconciliation keeps the actual card balance separate');
 
   await recordGiftPayoutLinks(env.AGAPAY_DB, 'parish-a', '2026-12', [
     { giftId: paid.id, payoutId: 'po_gift_trace', balanceTransactionId: 'txn_gift_trace', netCents: 975 },
@@ -901,7 +931,7 @@ try {
       amount_cents: '1000',
       frequency: 'monthly',
       fund_id: 'general',
-      cover_fees: 'false',
+      cover_fees: 'true',
     },
     items: { data: [{ quantity: 1, price: { id: 'price_current', currency: 'usd', product: 'prod_gift' } }] },
   };
@@ -947,6 +977,8 @@ try {
   assert.equal(stripeWrites.at(-1).get('phases[0][items][0][price]'), 'price_current');
   assert.equal(stripeWrites.at(-1).get('phases[1][start_date]'), String(renewal));
   assert.equal(stripeWrites.at(-1).get('phases[1][metadata][amount_cents]'), '1300');
+  assert.equal(stripeWrites.at(-1).get('phases[1][metadata][charge_cents]'), '1370');
+  assert.equal(stripeWrites.at(-1).has('phases[1][metadata][estimated_stripe_billing_fee_cents]'), false);
   assert.equal(stripeWrites.at(-1).get('phases[1][metadata][frequency]'), 'weekly');
   assert.equal((await act('payment')).status, 200);
   assert.equal(stripeWrites.at(-1).get('mode'), 'setup');

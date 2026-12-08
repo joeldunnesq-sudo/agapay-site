@@ -743,7 +743,7 @@ body {
           <span class="summary-value" id="summaryDetailValue">—</span>
         </div>
         <div class="summary-row">
-          <span class="summary-label">Parish receives</span>
+          <span class="summary-label" id="summaryParishReceivesLabel">Parish receives</span>
           <span class="summary-value" id="summaryParishReceives">&mdash;</span>
         </div>
         <div class="summary-row" id="summaryFeeRow">
@@ -811,6 +811,7 @@ body {
     let selectedCampaign = 'Disaster Relief';
     let selectedFestalCampaign = null;
     let pendingClaimSessionId = '';
+    const DEFAULT_STRIPE_BILLING_FEE_BASIS_POINTS = 70;
     const DEFAULT_PROCESSING_FEE_SCHEDULES = {
       card: { id:'stripe_standard_card_us', label:'Card', rateBasisPoints:290, fixedFeeCents:30, maxFeeCents:null },
       ach: { id:'stripe_ach_direct_debit_us', label:'ACH Direct Debit', rateBasisPoints:80, fixedFeeCents:0, maxFeeCents:500 }
@@ -848,30 +849,38 @@ body {
       return schedule.maxFeeCents == null ? uncapped : Math.min(uncapped, Math.max(0, Number(schedule.maxFeeCents) || 0));
     }
 
-    function grossUpForPaymentFeeCents(netAmountCents, schedule) {
+    function stripeBillingFeeBasisPoints() {
+      return currentParish.stripeBillingFeeBasisPoints ?? DEFAULT_STRIPE_BILLING_FEE_BASIS_POINTS;
+    }
+
+    function estimateBillingFeeCents(chargeCents, billingBasisPoints) {
+      return Math.round(chargeCents * billingBasisPoints / 10000);
+    }
+
+    function grossUpForPaymentFeeCents(netAmountCents, schedule, billingBasisPoints = 0) {
       if (!Number.isFinite(netAmountCents) || netAmountCents <= 0) return 0;
-      if (!schedule) return netAmountCents;
-      const rate = Math.max(0, Number(schedule.rateBasisPoints) || 0) / 10000;
-      const fixed = Math.max(0, Number(schedule.fixedFeeCents) || 0);
-      const uncapped = rate < 1 ? Math.ceil((netAmountCents + fixed) / (1 - rate)) : netAmountCents + fixed;
-      const capped = schedule.maxFeeCents == null ? uncapped : netAmountCents + Math.max(0, Number(schedule.maxFeeCents) || 0);
+      const billingRate = billingBasisPoints / 10000;
+      const rate = Math.max(0, Number(schedule?.rateBasisPoints) || 0) / 10000 + billingRate;
+      const fixed = Math.max(0, Number(schedule?.fixedFeeCents) || 0);
+      // Start below the target and match the server's independent cent rounding.
+      const uncapped = rate < 1 ? Math.floor((netAmountCents + fixed - 1) / (1 - rate)) : netAmountCents + fixed;
+      const capped = schedule?.maxFeeCents == null ? uncapped
+        : Math.floor((netAmountCents + Math.max(0, Number(schedule.maxFeeCents) || 0) - 1) / (1 - billingRate));
       let chargeCents = Math.max(netAmountCents, Math.min(uncapped, capped));
-      while (chargeCents - estimatePaymentFeeCents(chargeCents, schedule) < netAmountCents) chargeCents += 1;
-      while (chargeCents > netAmountCents && ((chargeCents - 1) - estimatePaymentFeeCents(chargeCents - 1, schedule) >= netAmountCents)) {
-        chargeCents -= 1;
+      while (chargeCents - estimatePaymentFeeCents(chargeCents, schedule) - estimateBillingFeeCents(chargeCents, billingBasisPoints) < netAmountCents) {
+        chargeCents += 1;
       }
       return chargeCents;
     }
 
     function feeModel(amountCents, feeCovered, recurring, paymentMethod = 'card') {
-      const method = recurring ? 'card' : paymentMethod;
-      const schedule = feeSchedule(method);
-      const donorTotalCents = feeCovered ? grossUpForPaymentFeeCents(amountCents, schedule) : amountCents;
-      const stripeFeeCents = estimatePaymentFeeCents(donorTotalCents, schedule);
+      const schedule = feeSchedule(recurring ? 'card' : paymentMethod);
+      const billingBasisPoints = recurring ? stripeBillingFeeBasisPoints() : 0;
+      const donorTotalCents = feeCovered ? grossUpForPaymentFeeCents(amountCents, schedule, billingBasisPoints) : amountCents;
+      const stripeFeeCents = estimatePaymentFeeCents(donorTotalCents, schedule) + estimateBillingFeeCents(donorTotalCents, billingBasisPoints);
       return {
-        feeLabel: method === 'ach' ? 'ACH Direct Debit fees' : 'processing fees',
         feeCents: feeCovered ? Math.max(0, donorTotalCents - amountCents) : stripeFeeCents,
-        parishReceivesCents: feeCovered ? amountCents : Math.max(0, amountCents - stripeFeeCents),
+        parishReceivesCents: Math.max(0, donorTotalCents - stripeFeeCents),
         donorTotalCents
       };
     }
@@ -1218,8 +1227,6 @@ body {
             </span>
           `;
         }
-        const feeText = document.querySelector('.fee-text p');
-        if (feeText) feeText.textContent = `When you cover the fees, ${parish.name} receives your full gift — nothing deducted.`;
         const successText = document.querySelector('.success-parish');
         if (successText) successText.innerHTML = `Your gift to <strong>${parish.name}</strong> has been received.<br>A confirmation will be sent to your email.`;
         document.querySelectorAll('.gift-type-card').forEach(card => {
@@ -1368,15 +1375,16 @@ body {
 
       document.getElementById('summaryType').textContent = typeLabels[selectedType] || '';
       document.getElementById('summaryFreq').textContent = freqLabels[selectedFreq] || '';
+      document.getElementById('summaryParishReceivesLabel').textContent = recurring ? 'Estimated net to parish' : 'Parish receives';
       document.getElementById('summaryParishReceives').textContent = '$' + parishReceives.toFixed(2);
       document.getElementById('summaryFee').textContent = feeCovered ? '+$' + fees.toFixed(2) : '-$' + fees.toFixed(2);
       document.getElementById('summaryTotal').textContent = '$' + donorTotal.toFixed(2);
       document.getElementById('summaryFeeRow').style.opacity = '1';
-      if (feeTitle) feeTitle.textContent = 'Cover the processing fees';
+      if (feeTitle) feeTitle.textContent = 'Cover Stripe fees';
       if (feeCopy) {
-        feeCopy.textContent = feeCovered
-          ? `When you cover the fees, ${currentParish.name} receives your full gift — nothing deducted. AGAPAY does not charge a donation fee; this covers Stripe's standard payment processing.`
-          : `${currentParish.name} receives your gift less standard Stripe processing costs. AGAPAY does not charge a donation fee.`;
+        feeCopy.textContent = recurring
+          ? `Stripe charges card processing fees plus a ${stripeBillingFeeBasisPoints() / 100}% Billing fee on recurring charges. Cover both so the parish can receive your intended gift. AGAPAY charges $0 per donation.`
+          : 'Stripe charges a payment processing fee. Cover it so the parish can receive your intended gift. AGAPAY charges $0 per donation.';
       }
 
       // Show detail row for feast and funds
@@ -1402,8 +1410,8 @@ body {
       }
 
       document.getElementById('feeCalc').textContent = feeCovered
-        ? `You cover $${fees.toFixed(2)} · Parish receives $${parishReceives.toFixed(2)}`
-        : `$${fees.toFixed(2)} deducted from gift · Parish receives $${parishReceives.toFixed(2)}`;
+        ? `You cover $${fees.toFixed(2)} · Net to parish $${parishReceives.toFixed(2)}`
+        : `$${fees.toFixed(2)} in fees · Net to parish $${parishReceives.toFixed(2)}`;
     }
 
     // Live update summary as feast description is typed

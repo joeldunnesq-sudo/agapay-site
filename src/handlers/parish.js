@@ -82,7 +82,7 @@ import {
 import { parishSlug } from '../lib/format.js';
 import { recordAuditEvent } from '../lib/audit-log.js';
 import { registrationRequiresJurisdiction } from '../lib/registration-intake.js';
-import { publicPaymentFeeSchedules } from '../lib/payment-fees.js';
+import { publicPaymentFeeSchedules, STRIPE_BILLING_FEE_BASIS_POINTS } from '../lib/payment-fees.js';
 import '../lib/parish-pricing-usage.js';
 import { donorName } from '../lib/stripe-fees.js';
 import { stripeFormConnectedRequest, stripeGetConnectedRequest, stripeGetRequest } from '../lib/stripe-connect.js';
@@ -303,6 +303,7 @@ function parishFromRegistration(registration) {
     sacramentsEnabled: sacramentsEnabledFor(registration),
     bookstoreEnabled: bookstoreEnabledFor(registration),
     processingFeeSchedules: publicPaymentFeeSchedules(),
+    stripeBillingFeeBasisPoints: STRIPE_BILLING_FEE_BASIS_POINTS,
     funds: publicFunds,
     campaigns: givingPlus && Array.isArray(registration.campaigns) ? registration.campaigns : [],
     feastCampaigns: givingPlus && Array.isArray(registration.feastCampaigns) ? registration.feastCampaigns : [],

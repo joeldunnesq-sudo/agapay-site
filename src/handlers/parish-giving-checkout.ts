@@ -263,8 +263,14 @@ export async function handleCheckout(request: Request, env: CheckoutEnvironment)
     donorDashboardReturn,
     campaign: body.campaign,
   });
-  const { chargeCents, estimatedStripeFeeCents, agapayFeeCents, totalTransactionFeeCents, paymentMethod } =
-    checkoutFinancials(amountCents, Boolean(body.coverFees), recurring, body.paymentMethod);
+  const {
+    chargeCents,
+    estimatedStripeFeeCents,
+    estimatedStripeBillingFeeCents,
+    agapayFeeCents,
+    totalTransactionFeeCents,
+    paymentMethod,
+  } = checkoutFinancials(amountCents, Boolean(body.coverFees), recurring, body.paymentMethod);
   const giftLabel = checkoutGiftType.replace(/-/g, ' ');
   const normalizedDonorName = donorName(body);
 
@@ -294,6 +300,7 @@ export async function handleCheckout(request: Request, env: CheckoutEnvironment)
     charge_cents: String(chargeCents),
     agapay_fee_cents: String(agapayFeeCents),
     estimated_stripe_fee_cents: String(estimatedStripeFeeCents),
+    ...(recurring ? { estimated_stripe_billing_fee_cents: String(estimatedStripeBillingFeeCents) } : {}),
     total_fee_cents: String(totalTransactionFeeCents),
     payment_method: paymentMethod,
     cover_fees: body.coverFees ? 'true' : 'false',
@@ -322,10 +329,9 @@ export async function handleCheckout(request: Request, env: CheckoutEnvironment)
     }
   }
 
-  // AGAPAY does not collect an application fee on donations -- AGAPAY's
-  // revenue is the parish subscription plan, not a percentage of gifts.
-  // Donations flow to the parish's connected Stripe account with only
-  // Stripe's own processing cost deducted (see checkoutFinancials above).
+  // AGAPAY does not collect an application fee on donations.
+  // Gifts go to the parish's connected Stripe account. Stripe charges the
+  // processing fee and, for recurring gifts, its separate Billing fee.
 
   if (recurring) {
     const recurringSchedule = stripeRecurringSchedule(requestedFrequency);
@@ -423,6 +429,7 @@ export async function handleCheckout(request: Request, env: CheckoutEnvironment)
       chargeCents,
       agapayFeeCents,
       estimatedStripeFeeCents,
+      ...(recurring ? { estimatedStripeBillingFeeCents } : {}),
       paymentMethod,
       coverFees: Boolean(body.coverFees),
       status: 'checkout_created',

@@ -1,4 +1,5 @@
 // Generated from src/lib/payment-fees.ts by npm run build:server. Do not edit.
+const STRIPE_BILLING_FEE_BASIS_POINTS = 70;
 const PAYMENT_FEE_SCHEDULES = Object.freeze({
   card: Object.freeze({
     id: 'stripe_standard_card_us',
@@ -53,18 +54,25 @@ function estimatePaymentFeeCents(chargeCents, schedule) {
   const maximum = schedule?.maxFeeCents == null ? null : Math.max(0, positiveInteger(schedule.maxFeeCents));
   return maximum == null ? uncappedFee : Math.min(maximum, uncappedFee);
 }
-function grossUpForPaymentFeeCents(netAmountCents, schedule) {
+function estimateBillingFeeCents(chargeCents, billingBasisPoints) {
+  return Math.round((chargeCents * billingBasisPoints) / 1e4);
+}
+function grossUpForPaymentFeeCents(netAmountCents, schedule, billingBasisPoints = 0) {
   const target = positiveInteger(netAmountCents);
   if (!target) return 0;
-  const rate = Math.max(0, positiveInteger(schedule?.rateBasisPoints)) / 1e4;
-  const fixed = Math.max(0, positiveInteger(schedule?.fixedFeeCents));
-  const maximum = schedule?.maxFeeCents == null ? null : Math.max(0, positiveInteger(schedule.maxFeeCents));
-  const uncappedCandidate = rate < 1 ? Math.ceil((target + fixed) / (1 - rate)) : target + fixed;
-  const cappedCandidate = maximum == null ? uncappedCandidate : target + maximum;
-  let charge = Math.max(target, Math.min(uncappedCandidate, cappedCandidate));
-  while (charge - estimatePaymentFeeCents(charge, schedule) < target) charge += 1;
-  while (charge > target && charge - 1 - estimatePaymentFeeCents(charge - 1, schedule) >= target) {
-    charge -= 1;
+  const billingRate = billingBasisPoints / 1e4;
+  const rate = positiveInteger(schedule?.rateBasisPoints) / 1e4 + billingRate;
+  const fixed = positiveInteger(schedule?.fixedFeeCents);
+  const maximum = schedule?.maxFeeCents == null ? null : positiveInteger(schedule.maxFeeCents);
+  const uncappedLowerBound = rate < 1 ? Math.floor((target + fixed - 1) / (1 - rate)) : target + fixed;
+  const cappedLowerBound =
+    maximum == null ? uncappedLowerBound : Math.floor((target + maximum - 1) / (1 - billingRate));
+  let charge = Math.max(target, Math.min(uncappedLowerBound, cappedLowerBound));
+  while (
+    charge - estimatePaymentFeeCents(charge, schedule) - estimateBillingFeeCents(charge, billingBasisPoints) <
+    target
+  ) {
+    charge += 1;
   }
   return charge;
 }
@@ -83,23 +91,29 @@ function grossUpForAchFeeCents(netAmountCents, additionalFeeCents = 0) {
     PAYMENT_FEE_SCHEDULES.ach
   );
 }
-function checkoutFinancials(amountCents, coverFees, recurring, paymentMethod = 'card') {
+function checkoutFinancials(amountCents, coverFees, recurring, paymentMethod = 'card', includeStripeBillingFee = true) {
   const giftAmountCents = positiveInteger(amountCents);
   const method = normalizePaymentMethod(paymentMethod, recurring);
   const schedule = paymentFeeSchedule(method);
-  const chargeCents = coverFees ? grossUpForPaymentFeeCents(giftAmountCents, schedule) : giftAmountCents;
+  const billingBasisPoints = recurring && includeStripeBillingFee ? STRIPE_BILLING_FEE_BASIS_POINTS : 0;
+  const chargeCents = coverFees
+    ? grossUpForPaymentFeeCents(giftAmountCents, schedule, billingBasisPoints)
+    : giftAmountCents;
   const estimatedStripeFeeCents = estimatePaymentFeeCents(chargeCents, schedule);
+  const estimatedStripeBillingFeeCents = estimateBillingFeeCents(chargeCents, billingBasisPoints);
   return {
     chargeCents,
     estimatedStripeFeeCents,
+    estimatedStripeBillingFeeCents,
     agapayFeeCents: 0,
-    totalTransactionFeeCents: estimatedStripeFeeCents,
+    totalTransactionFeeCents: estimatedStripeFeeCents + estimatedStripeBillingFeeCents,
     paymentMethod: method,
     feeScheduleId: schedule.id,
   };
 }
 export {
   PAYMENT_FEE_SCHEDULES,
+  STRIPE_BILLING_FEE_BASIS_POINTS,
   checkoutFinancials,
   estimatePaymentFeeCents,
   estimateStripeAchFeeCents,
