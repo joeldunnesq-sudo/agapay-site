@@ -299,7 +299,7 @@ try {
     let videoRequests = 0;
     let announcementRequests = 0;
     await scenario(
-      `staff home opens the permitted week and Parish Life retries only its failed feed at ${width}px`,
+      `Giving Overview opens first for live parishes with tasks, and Parish Life retries its failed feed at ${width}px`,
       () => ({
         parish: {
           ...parish,
@@ -316,16 +316,25 @@ try {
         await page.setViewportSize({ width, height: 900 });
         await open();
         await ready(page);
-        await page.getByRole('heading', { name: 'Parish Home', exact: true }).waitFor();
-        await page.locator('#parishHomeWeekPreview').getByText('Divine Liturgy').waitFor();
-        await page.getByRole('button', { name: /Prayer requests to review/ }).waitFor();
-        assert.equal(await page.locator('#parishHomeWeek').isVisible(), true);
-        assert.equal(await page.locator('#parishHomeTasks details').getAttribute('open'), '');
-        if (width === 390) {
-          assert.ok(await page.locator('[data-section-shortcut="home"]').isVisible());
-          assert.ok(await page.locator('[data-section-shortcut="reconcile"]').isHidden());
-        }
-        await page.getByRole('button', { name: 'Open This Week', exact: true }).click();
+        await page.locator('#tab-giving.active').waitFor();
+        const mobile = width === 390;
+        const overview = page.locator(mobile ? '[data-section-shortcut="giving"]' : '#nav-giving');
+        assert.equal(await overview.getAttribute('aria-current'), 'page');
+        assert.equal(
+          await page.locator('#nav-home, #tab-home, [data-nav-tab="home"], [data-section-shortcut="home"]').count(),
+          0
+        );
+        await page.goto(origin + '/parish/dashboard?tab=home');
+        await ready(page);
+        await page.locator('#tab-giving.active').waitFor();
+        const tasks = page.locator('#tab-giving #parishAttentionBanner');
+        await tasks.locator('summary').click();
+        await tasks.getByRole('button', { name: /Prayer requests to review/ }).waitFor();
+        if (mobile) await page.locator('#openParishSections').click();
+        await page
+          .locator(mobile ? '#parishSectionsDialog [data-nav-tab="communications"]' : '#nav-communications')
+          .click();
+        await page.getByRole('button', { name: 'Ministries', exact: true }).click();
         await page.locator('#parishWeekPanel').getByText('Divine Liturgy').waitFor();
         await page
           .getByRole('navigation', { name: 'Parish Life workspace' })

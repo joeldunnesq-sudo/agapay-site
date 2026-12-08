@@ -2322,95 +2322,6 @@ textarea {
   :is(#nav-tier-giving-plus,#nav-tier-parish):not(:has(.sidebar-nav-item:not(.sidebar-nav-item--gated,[hidden]))) { display:none; }
 .parish-mobile-bar { display:none; }
 
-.parish-staff-home {
-  color: #142b3b;
-}
-
-.parish-staff-home-header {
-  margin-bottom: 18px;
-  padding: clamp(20px, 4vw, 36px);
-  border-radius: 18px;
-  background: linear-gradient(120deg, #091a2a, #1b3448);
-  color: #fbf8f0;
-}
-
-.parish-staff-home-header h1 {
-  margin: 0;
-  font-size: clamp(1.9rem, 4vw, 3rem);
-}
-
-.parish-staff-home-header p {
-  margin: 6px 0 0;
-  color: #e1dac9;
-}
-
-.parish-staff-home-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 18px;
-}
-
-.parish-staff-home-grid:has(#parishHomeWeek[hidden]) {
-  grid-template-columns: 1fr;
-}
-
-.parish-staff-card {
-  min-width: 0;
-  padding: 18px;
-  border: 1px solid #e5dbc8;
-  border-radius: 16px;
-  background: #fbf8f0;
-  overflow-wrap: anywhere;
-}
-
-.parish-staff-card > header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.parish-staff-card h2,
-.parish-staff-card p {
-  margin: 0;
-}
-
-#parishHomeTasks .pdx-attention-banner {
-  margin: 0;
-}
-
-#parishHomeWeekPreview {
-  margin-top: 12px;
-}
-
-#parishHomeWeekPreview p + p {
-  margin-top: 8px;
-}
-
-#parishHomeWeekPreview ul {
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-#parishHomeWeekPreview li {
-  display: grid;
-  gap: 4px;
-  padding: 11px 0;
-  border-top: 1px solid #e5dbc8;
-}
-
-#parishHomeWeekPreview li span {
-  color: #465966;
-  font-size: 0.85rem;
-}
-
-.parish-staff-week-needs {
-  color: #74491c;
-  font-weight: 700;
-}
 .parish-sections-dialog {
   margin:auto auto 0; width:min(560px,100%); max-width:100%; max-height:min(78dvh,620px);
   border:1px solid #e3d7bd; border-radius:20px 20px 0 0; padding:0; background:#fbf8f0; color:var(--ink);
@@ -2510,19 +2421,7 @@ textarea {
     border:0; border-radius:10px; background:transparent; color:#465966;
     font:700 11px var(--sans); cursor:pointer;
   }
-  .parish-mobile-bar button[hidden],
-  .parish-mobile-bar.has-staff-home :is([data-section-shortcut="history"], [data-section-shortcut="reconcile"]) {
-    display: none;
-  }
-  .parish-mobile-bar.has-staff-home {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .parish-staff-home-grid {
-    grid-template-columns: 1fr;
-  }
-  .content:has(#tab-home.active) > .topbar {
-    display: none;
-  }
+  .parish-mobile-bar button[hidden] { display: none; }
   .parish-mobile-bar button[aria-current="page"] { background:#f1e7cf; color:#152c3a; }
   .parish-mobile-bar svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
   .pdx-giving-tools { gap:10px; }

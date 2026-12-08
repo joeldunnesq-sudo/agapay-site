@@ -158,7 +158,6 @@ declare function refreshStripeStatus(options: { quiet: boolean; force?: boolean 
 declare function saveSession(): void;
 declare function renderDashboard(): void;
 type ParishDashboardSection =
-  | 'home'
   | 'giving'
   | 'history'
   | 'givers'
@@ -407,6 +406,4 @@ declare function setDonorStatus(message: string, tone?: string): void;
 declare module '*attribution.js' {}
 
 declare function refreshParishAttention(): void;
-declare function syncParishStaffHome(): boolean;
-declare function refreshParishStaffHome(): void;
 declare function syncParishAttentionBanner(): void;
