@@ -228,7 +228,14 @@ async function editRecurringGift(env, donorEmail, offerings, body) {
     await flagChange(changeId, 'edit', changeSummary, state.effectiveAt);
     return json({ ...state, pending: true });
   }
-  const finances = checkoutFinancials(amount, current.cover_fees === 'true', true, current.payment_method);
+  const includesBillingFee = typeof current.estimated_stripe_billing_fee_cents === 'string';
+  const finances = checkoutFinancials(
+    amount,
+    current.cover_fees === 'true',
+    true,
+    current.payment_method,
+    includesBillingFee
+  );
   const priceForm = new URLSearchParams({
     currency: 'usd',
     product: price.product,
@@ -289,6 +296,9 @@ async function editRecurringGift(env, donorEmail, offerings, body) {
     charge_cents: String(finances.chargeCents),
     agapay_fee_cents: String(finances.agapayFeeCents),
     estimated_stripe_fee_cents: String(finances.estimatedStripeFeeCents),
+    ...(includesBillingFee
+      ? { estimated_stripe_billing_fee_cents: String(finances.estimatedStripeBillingFeeCents) }
+      : {}),
     total_fee_cents: String(finances.totalTransactionFeeCents),
     frequency,
     fund: fund.name,

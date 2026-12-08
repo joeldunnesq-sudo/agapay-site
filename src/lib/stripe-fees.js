@@ -38,8 +38,8 @@ function grossUpForAchFeeCents(netAmountCents, agapayFeeCents) {
 function checkoutPaymentMethod(value, recurring) {
   return normalizePaymentMethod(value, recurring);
 }
-function checkoutFinancials(amountCents, coverFees, recurring, paymentMethod = 'card') {
-  return calculateCheckoutFinancials(amountCents, coverFees, recurring, paymentMethod);
+function checkoutFinancials(amountCents, coverFees, recurring, paymentMethod = 'card', includeStripeBillingFee = true) {
+  return calculateCheckoutFinancials(amountCents, coverFees, recurring, paymentMethod, includeStripeBillingFee);
 }
 import { offeringFeeBreakdown } from './offering-fee-breakdown.js';
 function donorName(body) {

@@ -41,6 +41,30 @@ for (const amount of [1, 2, 17, 18, 49, 50, 99, 100, 999, 10_000, 62_437, 62_438
     );
   }
 }
+const recurringCover = fees.checkoutFinancials(35_000, true, true, 'ach');
+assert.deepEqual(recurringCover, {
+  chargeCents: 36_338,
+  estimatedStripeFeeCents: 1_084,
+  estimatedStripeBillingFeeCents: 254,
+  agapayFeeCents: 0,
+  totalTransactionFeeCents: 1_338,
+  paymentMethod: 'card',
+  feeScheduleId: 'stripe_standard_card_us',
+});
+assert.equal(fees.checkoutFinancials(35_000, true, true, 'card', false).chargeCents, 36_076);
+assert.equal(fees.checkoutFinancials(35_000, false, true).chargeCents, 35_000);
+assert.equal(fees.checkoutFinancials(35_000, false, true).totalTransactionFeeCents, 1_290);
+for (let amount = 1; amount <= 10_000; amount += 1) {
+  const quote = fees.checkoutFinancials(amount, true, true);
+  assert.equal(quote.chargeCents - quote.totalTransactionFeeCents, amount);
+  // Independent brute-force check around the analytic estimate. A jump in
+  // both fees at one cent may reduce the net for that charge.
+  const settle = (charge) => charge - Math.round((charge * 290) / 10_000) - 30 - Math.round((charge * 70) / 10_000);
+  for (let candidate = Math.max(amount, quote.chargeCents - 4); candidate < quote.chargeCents; candidate++) {
+    assert.ok(settle(candidate) < amount, 'recurring gift earns the requested net at the lowest charge');
+  }
+}
+
 for (const input of [undefined, null, '', 'invalid', -1, 0, NaN, Infinity, -Infinity]) {
   assert.equal(fees.estimateStripeAchFeeCents(input), 0);
   assert.equal(fees.estimateStripeProcessingFeeCents(input), 0);

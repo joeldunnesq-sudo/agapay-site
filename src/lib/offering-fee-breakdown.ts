@@ -7,6 +7,7 @@ export interface OfferingFeeInput {
   readonly amountChargedCents?: unknown;
   readonly stripeFeeCents?: unknown;
   readonly estimatedStripeFeeCents?: unknown;
+  readonly estimatedStripeBillingFeeCents?: unknown;
   readonly agapayFeeCents?: unknown;
   readonly totalFeeCents?: unknown;
   readonly donorCoveredFeeCents?: unknown;
@@ -30,7 +31,10 @@ export function offeringFeeBreakdown(offering: OfferingFeeInput = {}): OfferingF
   const chargeCents = numericCents(offering.chargeCents ?? offering.amountChargedCents ?? giftAmountCents);
   const stripeFeeCents = numericCents(offering.stripeFeeCents ?? offering.estimatedStripeFeeCents);
   const agapayFeeCents = numericCents(offering.agapayFeeCents);
-  const totalFeeCents = numericCents(offering.totalFeeCents ?? stripeFeeCents + agapayFeeCents);
+  const estimatedBillingFeeCents = numericCents(offering.estimatedStripeBillingFeeCents);
+  const totalFeeCents = numericCents(
+    offering.totalFeeCents ?? stripeFeeCents + estimatedBillingFeeCents + agapayFeeCents
+  );
   const coverFees = Boolean(offering.coverFees);
   const donorCoveredFeeCents = coverFees
     ? numericCents(offering.donorCoveredFeeCents ?? Math.max(0, chargeCents - giftAmountCents))

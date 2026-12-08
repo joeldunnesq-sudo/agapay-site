@@ -15,6 +15,7 @@ export interface PublicPaymentFeeSchedule {
 export interface CheckoutFinancials {
   chargeCents: number;
   estimatedStripeFeeCents: number;
+  estimatedStripeBillingFeeCents: number;
   agapayFeeCents: number;
   totalTransactionFeeCents: number;
   paymentMethod: PaymentMethod;
@@ -24,6 +25,8 @@ export interface CheckoutFinancials {
 // Authoritative payment-fee schedules and integer-cent calculations.
 // Stripe may approve account-specific pricing; these defaults represent
 // AGAPAY's currently supported public card and ACH Direct Debit estimates.
+
+export const STRIPE_BILLING_FEE_BASIS_POINTS = 70;
 
 export const PAYMENT_FEE_SCHEDULES = Object.freeze({
   card: Object.freeze({
@@ -85,20 +88,30 @@ export function estimatePaymentFeeCents(chargeCents: unknown, schedule?: Payment
   return maximum == null ? uncappedFee : Math.min(maximum, uncappedFee);
 }
 
-export function grossUpForPaymentFeeCents(netAmountCents: unknown, schedule?: PaymentFeeScheduleInput | null): number {
+function estimateBillingFeeCents(chargeCents: number, billingBasisPoints: number): number {
+  return Math.round((chargeCents * billingBasisPoints) / 10_000);
+}
+
+export function grossUpForPaymentFeeCents(
+  netAmountCents: unknown,
+  schedule?: PaymentFeeScheduleInput | null,
+  billingBasisPoints = 0
+): number {
   const target = positiveInteger(netAmountCents);
   if (!target) return 0;
 
-  const rate = Math.max(0, positiveInteger(schedule?.rateBasisPoints)) / 10_000;
-  const fixed = Math.max(0, positiveInteger(schedule?.fixedFeeCents));
-  const maximum = schedule?.maxFeeCents == null ? null : Math.max(0, positiveInteger(schedule.maxFeeCents));
-  const uncappedCandidate = rate < 1 ? Math.ceil((target + fixed) / (1 - rate)) : target + fixed;
-  const cappedCandidate = maximum == null ? uncappedCandidate : target + maximum;
-  let charge = Math.max(target, Math.min(uncappedCandidate, cappedCandidate));
+  const billingRate = billingBasisPoints / 10_000;
+  const rate = positiveInteger(schedule?.rateBasisPoints) / 10_000 + billingRate;
+  const fixed = positiveInteger(schedule?.fixedFeeCents);
+  const maximum = schedule?.maxFeeCents == null ? null : positiveInteger(schedule.maxFeeCents);
 
-  while (charge - estimatePaymentFeeCents(charge, schedule) < target) charge += 1;
-  while (charge > target && charge - 1 - estimatePaymentFeeCents(charge - 1, schedule) >= target) {
-    charge -= 1;
+  // Stripe rounds Payments and Billing independently. Start from a lower
+  // bound because both fees can round up when a charge increases by one cent.
+  const uncappedLowerBound = rate < 1 ? Math.floor((target + fixed - 1) / (1 - rate)) : target + fixed;
+  const cappedLowerBound = maximum == null ? uncappedLowerBound : Math.floor((target + maximum - 1) / (1 - billingRate));
+  let charge = Math.max(target, Math.min(uncappedLowerBound, cappedLowerBound));
+  while (charge - estimatePaymentFeeCents(charge, schedule) - estimateBillingFeeCents(charge, billingBasisPoints) < target) {
+    charge += 1;
   }
   return charge;
 }
@@ -126,18 +139,22 @@ export function checkoutFinancials(
   amountCents: unknown,
   coverFees: boolean,
   recurring: boolean,
-  paymentMethod: unknown = 'card'
+  paymentMethod: unknown = 'card',
+  includeStripeBillingFee = true
 ): CheckoutFinancials {
   const giftAmountCents = positiveInteger(amountCents);
   const method = normalizePaymentMethod(paymentMethod, recurring);
   const schedule = paymentFeeSchedule(method);
-  const chargeCents = coverFees ? grossUpForPaymentFeeCents(giftAmountCents, schedule) : giftAmountCents;
+  const billingBasisPoints = recurring && includeStripeBillingFee ? STRIPE_BILLING_FEE_BASIS_POINTS : 0;
+  const chargeCents = coverFees ? grossUpForPaymentFeeCents(giftAmountCents, schedule, billingBasisPoints) : giftAmountCents;
   const estimatedStripeFeeCents = estimatePaymentFeeCents(chargeCents, schedule);
+  const estimatedStripeBillingFeeCents = estimateBillingFeeCents(chargeCents, billingBasisPoints);
   return {
     chargeCents,
     estimatedStripeFeeCents,
+    estimatedStripeBillingFeeCents,
     agapayFeeCents: 0,
-    totalTransactionFeeCents: estimatedStripeFeeCents,
+    totalTransactionFeeCents: estimatedStripeFeeCents + estimatedStripeBillingFeeCents,
     paymentMethod: method,
     feeScheduleId: schedule.id,
   };

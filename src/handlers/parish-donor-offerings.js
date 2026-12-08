@@ -354,11 +354,18 @@ async function stripePaymentIntentFinancialUpdates(env, paymentIntentId, parishI
   const stripeFeeCents = balanceTransaction
     ? Math.max(0, balanceFeeCents - agapayFeeCents)
     : numericCents(fallback.stripeFeeCents ?? fallback.estimatedStripeFeeCents);
-  const totalFeeCents = balanceTransaction ? balanceFeeCents : numericCents(stripeFeeCents + agapayFeeCents);
+  const estimatedStripeBillingFeeCents = numericCents(
+    metadata.estimated_stripe_billing_fee_cents ?? fallback.estimatedStripeBillingFeeCents
+  );
+  const chargeFeeCents = balanceTransaction ? balanceFeeCents : stripeFeeCents + agapayFeeCents;
+  const totalFeeCents = chargeFeeCents + estimatedStripeBillingFeeCents;
   const coverFees = booleanFromStripeMetadata(metadata.cover_fees, fallback.coverFees);
   const donorCoveredFeeCents = coverFees ? Math.max(0, chargeCents - giftAmountCents) : 0;
-  const balanceNetCents = numericCents(balanceTransaction?.net);
-  const parishNetCents = balanceTransaction ? balanceNetCents : Math.max(0, chargeCents - totalFeeCents);
+  const stripeBalanceNetCents = balanceTransaction ? numericCents(balanceTransaction.net) : void 0;
+  const parishNetCents = Math.max(
+    0,
+    (stripeBalanceNetCents ?? chargeCents - chargeFeeCents) - estimatedStripeBillingFeeCents
+  );
   const paymentMethod = charge?.payment_method_details?.type || fallback.paymentMethod || '';
   return {
     amountCents: giftAmountCents,
@@ -366,6 +373,9 @@ async function stripePaymentIntentFinancialUpdates(env, paymentIntentId, parishI
     chargeCents,
     stripeFeeCents,
     estimatedStripeFeeCents: stripeFeeCents,
+    ...(metadata.estimated_stripe_billing_fee_cents != null || fallback.estimatedStripeBillingFeeCents != null
+      ? { estimatedStripeBillingFeeCents, ...(stripeBalanceNetCents == null ? {} : { stripeBalanceNetCents }) }
+      : {}),
     agapayFeeCents,
     totalFeeCents,
     donorCoveredFeeCents,

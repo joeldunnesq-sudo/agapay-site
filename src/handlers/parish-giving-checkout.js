@@ -221,8 +221,14 @@ async function handleCheckout(request, env) {
     donorDashboardReturn,
     campaign: body.campaign,
   });
-  const { chargeCents, estimatedStripeFeeCents, agapayFeeCents, totalTransactionFeeCents, paymentMethod } =
-    checkoutFinancials(amountCents, Boolean(body.coverFees), recurring, body.paymentMethod);
+  const {
+    chargeCents,
+    estimatedStripeFeeCents,
+    estimatedStripeBillingFeeCents,
+    agapayFeeCents,
+    totalTransactionFeeCents,
+    paymentMethod,
+  } = checkoutFinancials(amountCents, Boolean(body.coverFees), recurring, body.paymentMethod);
   const giftLabel = checkoutGiftType.replace(/-/g, ' ');
   const normalizedDonorName = donorName(body);
   const checkoutMetadata = {
@@ -251,6 +257,7 @@ async function handleCheckout(request, env) {
     charge_cents: String(chargeCents),
     agapay_fee_cents: String(agapayFeeCents),
     estimated_stripe_fee_cents: String(estimatedStripeFeeCents),
+    ...(recurring ? { estimated_stripe_billing_fee_cents: String(estimatedStripeBillingFeeCents) } : {}),
     total_fee_cents: String(totalTransactionFeeCents),
     payment_method: paymentMethod,
     cover_fees: body.coverFees ? 'true' : 'false',
@@ -364,6 +371,7 @@ async function handleCheckout(request, env) {
       chargeCents,
       agapayFeeCents,
       estimatedStripeFeeCents,
+      ...(recurring ? { estimatedStripeBillingFeeCents } : {}),
       paymentMethod,
       coverFees: Boolean(body.coverFees),
       status: 'checkout_created',
