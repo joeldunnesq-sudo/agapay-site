@@ -52,6 +52,14 @@ export interface ReceiptOffering extends PaidOfferingStatusInput {
   cancelledAt?: string;
   createdAt?: string;
   amountCents?: number;
+  chargeCents?: number;
+  stripeFeeCents?: number;
+  estimatedStripeBillingFeeCents?: number;
+  stripeBalanceNetCents?: number;
+  agapayFeeCents?: number;
+  parishNetCents?: number;
+  stripeRefundedCents?: number;
+  stripeDisputed?: boolean;
 }
 interface StripeOfferingObject {
   [field: string]: unknown;
@@ -448,7 +456,7 @@ export async function stripePaymentIntentFinancialUpdates(
   paymentIntentId: string | undefined,
   parishId: string | undefined,
   fallback: ReceiptOffering = {}
-) {
+): Promise<ReceiptOffering> {
   if (!paymentIntentId || !parishId) return {};
   const parish = await findCheckoutParish(env, parishId);
   if (!parish?.stripeAccountId) return {};

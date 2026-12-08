@@ -1265,7 +1265,8 @@ await withFixedRateLimitClock(async () => {
       assert.equal(init.headers["Stripe-Account"], "acct_connected_recurring");
       const form = new URLSearchParams(init.body);
       assert.equal(form.get("mode"), "subscription");
-      assert.equal(form.get("line_items[0][price_data][unit_amount]"), "2606");
+      assert.equal(form.get("line_items[0][price_data][unit_amount]"), "2624");
+      assert.equal(form.get("subscription_data[metadata][estimated_stripe_billing_fee_cents]"), "18");
       assert.equal(form.get("subscription_data[application_fee_percent]"), null);
       assert.equal(form.get("subscription_data[on_behalf_of]"), null);
       assert.equal(form.get("payment_intent_data[application_fee_amount]"), null);
@@ -1298,9 +1299,10 @@ await withFixedRateLimitClock(async () => {
   assert.ok(offeringRaw);
   const offering = JSON.parse(offeringRaw);
   assert.equal(offering.amountCents, 2500);
-  assert.equal(offering.chargeCents, 2606);
+  assert.equal(offering.chargeCents, 2624);
   assert.equal(offering.agapayFeeCents, 0);
   assert.equal(offering.estimatedStripeFeeCents, 106);
+  assert.equal(offering.estimatedStripeBillingFeeCents, 18);
   assert.equal(offering.stripeCustomerId, "cus_recurring_test");
 }
 
