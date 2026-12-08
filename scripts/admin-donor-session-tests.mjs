@@ -37,6 +37,7 @@ function fixture(withDb = false) {
   };
   if (withDb)
     env.AGAPAY_DB = {
+      batch: (statements) => Promise.all(statements.map((statement) => statement.run())),
       prepare: (sql) => ({
         bind: (...params) => ({
           first: async () => {
@@ -48,6 +49,7 @@ function fixture(withDb = false) {
           run: async () => {
             calls.push(['run', sql, params]);
             if (sql.includes('INSERT INTO app_settings')) settings.set(params[0], params[1]);
+            else if (sql.includes('DELETE FROM app_settings')) settings.delete(params[0]);
             else if (sql.includes('INSERT INTO donors')) donors.set(params[0], params[5]);
             else if (sql.includes('DELETE FROM donors')) donors.delete(params[0]);
             return { success: true };

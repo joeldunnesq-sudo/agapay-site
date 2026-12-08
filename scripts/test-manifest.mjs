@@ -18,6 +18,7 @@ const core = [
   'scripts/support-operational-readiness-tests.mjs',
   'scripts/storage-session-contract-tests.mjs',
   'scripts/admin-donor-session-tests.mjs',
+  'scripts/identity-delete-guard-tests.mjs',
   'scripts/identity-contract-tests.mjs',
   'scripts/login-invitation-contract-tests.mjs',
   'scripts/organization-action-provider-tests.mjs',
