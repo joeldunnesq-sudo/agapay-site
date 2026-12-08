@@ -46,7 +46,6 @@ function setPaymentStatus(msg, tone) {
   setStatus(msg, tone);
 }
 function switchTab(tab, recordHistory = true) {
-  if (tab === 'home' && !syncParishStaffHome()) tab = 'giving';
   if (tab === 'parishplus') tab = 'bookstore';
   if (tab === 'commerce') tab = 'bookstore';
   if (tab === 'funds') tab = 'options';
@@ -84,7 +83,6 @@ function switchTab(tab, recordHistory = true) {
   activeTab = tab;
   if (tab === 'settings') void loadParishBackup();
   const titles = {
-    home: 'Parish Home',
     giving: 'Giving Overview',
     reconcile: 'Monthly Reconciliation',
     history: 'Giving History',
@@ -112,10 +110,9 @@ function switchTab(tab, recordHistory = true) {
     const dialog = document.getElementById('parishSectionsDialog');
     if (dialog?.open) dialog.close();
     const url = new URL(window.location.href);
-    const defaultTab = document.getElementById('nav-home')?.hidden === false ? 'home' : 'giving';
-    const previousTab = url.searchParams.get('tab') || defaultTab;
+    const previousTab = url.searchParams.get('tab') || 'giving';
     if (previousTab !== tab) {
-      if (tab === defaultTab) url.searchParams.delete('tab');
+      if (tab === 'giving') url.searchParams.delete('tab');
       else url.searchParams.set('tab', tab);
       if (previousTab === 'communications') {
         for (const parameter of ['view', 'ministry', 'week', 'day']) url.searchParams.delete(parameter);
@@ -127,7 +124,6 @@ function switchTab(tab, recordHistory = true) {
     target.focus({ preventScroll: true });
   }
   syncTopbarTabIcon(tab);
-  if (tab === 'home') refreshParishStaffHome();
   if (tab === 'giving') refreshParishAttention();
   if (['history', 'givers', 'options', 'reconcile'].includes(tab)) loadRegisteredParishFeature('giving', tab);
   if (tab === 'campaigns' && currentParish) loadRegisteredParishFeature('campaigns');
