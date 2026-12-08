@@ -93,6 +93,7 @@ export async function handleDonorSubscriptionPortal(request: Request, env: Donor
   const action = (body as Record<string, unknown>)?.recurringGiftAction;
   if (
     action === 'read' ||
+    action === 'preview' ||
     action === 'save' ||
     action === 'payment' ||
     action === 'complete-payment' ||

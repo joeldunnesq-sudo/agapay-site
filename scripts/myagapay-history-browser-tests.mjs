@@ -29,6 +29,7 @@ try {
   const context = await browser.newContext({ viewport: { width: 412, height: 915 }, serviceWorkers: 'block' });
   let offline = false;
   const edits = [];
+  const renewal = '2027-01-10T12:00:00Z';
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.hostname !== 'agapay.test') return route.fulfill({ status: 204, body: '' });
@@ -55,7 +56,10 @@ try {
           amount: 25,
           frequency: 'monthly',
           fundId: 'general',
-          effectiveAt: '2027-01-10T00:00:00Z',
+          effectiveAt: renewal,
+          coverStripeFees: body.coverStripeFees === true,
+          canOptInToStripeFees: true,
+          ...(body.recurringGiftAction === 'preview' ? { chargeCents: 36338 } : {}),
           funds: [
             { id: 'general', name: 'General Operating Fund' },
             { id: 'building', name: 'Building Fund' },
@@ -197,6 +201,40 @@ try {
     amount: '35',
     frequency: 'weekly',
     fundId: 'building',
+    coverStripeFees: false,
+  });
+  const cover = recurring.getByRole('checkbox', { name: 'Cover both Stripe fees' });
+  assert.equal(await cover.isChecked(), false);
+  assert.match(
+    await recurring.locator('.recurring-gift-fee-option p').textContent(),
+    /Stripe charges.*0\.7% Billing fee.*AGAPAY charges \$0/
+  );
+  await recurring.getByLabel('Gift amount').fill('350');
+  await recurring.getByLabel('Frequency').selectOption('monthly');
+  await recurring.getByLabel('Fund').selectOption('general');
+  await cover.check();
+  const save = recurring.getByRole('button', { name: 'Save changes' });
+  let reviewText = '';
+  page.once('dialog', async (dialog) => {
+    reviewText = dialog.message();
+    await dialog.dismiss();
+  });
+  await save.click();
+  await recurring.getByRole('status').filter({ hasText: 'Review your gift' }).waitFor();
+  assert.match(reviewText, /\$363\.38.*\$350\.00.*next payment date stays the same/);
+  assert.equal(edits.at(-1).recurringGiftAction, 'preview');
+  page.once('dialog', (dialog) => dialog.accept());
+  await save.click();
+  await recurring.getByRole('status').filter({ hasText: 'Changes scheduled' }).waitFor();
+  assert.deepEqual(edits.at(-1), {
+    subscriptionId: 'sub_fixture',
+    recurringGiftAction: 'save',
+    amount: '350',
+    frequency: 'monthly',
+    fundId: 'general',
+    coverStripeFees: true,
+    confirmedChargeCents: 36338,
+    confirmedEffectiveAt: renewal,
   });
   for (const width of [412, 1280]) {
     await page.setViewportSize({ width, height: 915 });
@@ -206,6 +244,7 @@ try {
         .evaluate((element) => element.scrollWidth <= element.clientWidth + 1)
     );
     assert.ok(await recurring.evaluate((section) => section.scrollWidth <= section.clientWidth + 1));
+    assert.ok(await cover.isVisible());
     assert.ok(await recurring.getByRole('button', { name: 'Change payment method' }).isVisible());
     assert.ok(await recurring.getByRole('button', { name: 'Cancel gift' }).isVisible());
   }

@@ -550,6 +550,9 @@ interface RecurringGiftEditorState {
   funds: { id: string; name: string }[];
   effectiveAt: string;
   pending: boolean;
+  coverStripeFees: boolean;
+  canOptInToStripeFees: boolean;
+  chargeCents?: number;
   error?: string;
 }
 
@@ -579,12 +582,22 @@ async function openRecurringGiftEditor(button: HTMLButtonElement) {
         )
         .join('')}</select></label>
       <label>Fund<select name="fundId" required></select></label>
+      <div class="recurring-gift-fee-option">
+        <label><input type="checkbox" name="coverStripeFees" aria-describedby="recurring-fee-note"> Cover both Stripe fees</label>
+        <p id="recurring-fee-note">Stripe charges card processing and a separate 0.7% Billing fee. AGAPAY charges $0 per donation.</p>
+      </div>
       <p role="status"></p>
       <button class="btn btn-gold btn-sm" type="submit">Save changes</button>
       <button class="btn btn-sm" type="button">Close</button>`;
     const amount = form.querySelector<HTMLInputElement>('[name="amount"]')!;
     const frequency = form.querySelector<HTMLSelectElement>('[name="frequency"]')!;
     const fund = form.querySelector<HTMLSelectElement>('[name="fundId"]')!;
+    const coverStripeFees = form.querySelector<HTMLInputElement>('[name="coverStripeFees"]')!;
+    const feeNote = form.querySelector<HTMLElement>('#recurring-fee-note')!;
+    feeNote.id = `recurring-fee-note-${subscriptionId}`;
+    coverStripeFees.setAttribute('aria-describedby', feeNote.id);
+    coverStripeFees.checked = gift.coverStripeFees;
+    coverStripeFees.disabled = !gift.canOptInToStripeFees;
     const status = form.querySelector<HTMLElement>('[role="status"]')!;
     const save = form.querySelector<HTMLButtonElement>('[type="submit"]')!;
     const close = form.querySelector<HTMLButtonElement>('[type="button"]')!;
@@ -606,15 +619,35 @@ async function openRecurringGiftEditor(button: HTMLButtonElement) {
       event.preventDefault();
       if (save.disabled) return;
       save.disabled = close.disabled = true;
-      status.textContent = 'Saving changes…';
       try {
-        await request({
-          recurringGiftAction: 'save',
+        const fields = {
           amount: amount.value,
           frequency: frequency.value,
           fundId: fund.value,
-        });
-        status.textContent = `Changes scheduled for ${renewal}.`;
+          coverStripeFees: coverStripeFees.checked,
+        };
+        let confirmation = {};
+        if (gift.canOptInToStripeFees && fields.coverStripeFees) {
+          status.textContent = 'Checking the new charge…';
+          const preview = await request({ ...fields, recurringGiftAction: 'preview' });
+          if (typeof preview.chargeCents !== 'number') throw new Error('Unable to confirm the new charge.');
+          if (preview.effectiveAt !== gift.effectiveAt)
+            throw new Error('Your renewal date changed. Close the editor and open it again.');
+          const date = new Date(preview.effectiveAt).toLocaleDateString();
+          const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+          if (
+            !window.confirm(
+              `Start covering both Stripe fees on ${date}? Stripe will charge ${currency.format(preview.chargeCents / 100)} per gift. The parish is expected to receive ${currency.format(Number(fields.amount))}. Your next payment date stays the same.`
+            )
+          ) {
+            status.textContent = 'Review your gift and save when you’re ready.';
+            return;
+          }
+          confirmation = { confirmedChargeCents: preview.chargeCents, confirmedEffectiveAt: preview.effectiveAt };
+        }
+        status.textContent = 'Saving changes…';
+        const saved = await request({ ...fields, ...confirmation, recurringGiftAction: 'save' });
+        status.textContent = `Changes scheduled for ${new Date(saved.effectiveAt).toLocaleDateString()}.`;
       } catch (error) {
         status.textContent = (error as Error).message || 'Unable to save your changes.';
       } finally {

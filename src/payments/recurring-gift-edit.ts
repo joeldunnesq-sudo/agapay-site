@@ -236,6 +236,10 @@ export async function editRecurringGift(
   }
   const pending = managed ? existing?.phases?.find((phase) => phase.start_date === end)?.metadata : undefined;
   const settings = pending || current;
+  const activeCoversBoth =
+    current.cover_fees === 'true' && typeof current.estimated_stripe_billing_fee_cents === 'string';
+  const pendingCoversBoth =
+    pending?.cover_fees === 'true' && typeof pending.estimated_stripe_billing_fee_cents === 'string';
   const funds = [
     { id: 'general', name: 'General Operating Fund' },
     ...(parish.designatedFundsEnabled
@@ -251,6 +255,8 @@ export async function editRecurringGift(
     funds,
     effectiveAt: new Date(end * 1000).toISOString(),
     pending: Boolean(pending),
+    coverStripeFees: activeCoversBoth || pendingCoversBoth,
+    canOptInToStripeFees: !activeCoversBoth,
   };
   if (body.recurringGiftAction === 'read') return json(state);
   const amount = centsFromAmount(body.amount);
@@ -259,25 +265,39 @@ export async function editRecurringGift(
   const fund = funds.find(({ id }) => id === body.fundId);
   if (!amount || !cadence || !fund)
     return json({ error: 'Choose a valid amount, recurring frequency, and parish fund.' }, { status: 422 });
-  const revision = await sha256Hex(JSON.stringify([subscriptionId, end, amount, frequency, fund.id]));
+  const coverStripeFees = activeCoversBoth || (body.coverStripeFees ?? pendingCoversBoth) === true;
+  const coverFees = coverStripeFees || current.cover_fees === 'true';
+  const includesBillingFee = coverStripeFees || typeof current.estimated_stripe_billing_fee_cents === 'string';
+  const finances = checkoutFinancials(amount, coverFees, true, current.payment_method, includesBillingFee);
+  if (action === 'preview') {
+    return json({ ...state, chargeCents: finances.chargeCents });
+  }
+  if (
+    coverStripeFees &&
+    !activeCoversBoth &&
+    (body.confirmedChargeCents !== finances.chargeCents || body.confirmedEffectiveAt !== state.effectiveAt)
+  ) {
+    return json(
+      { error: 'The charge or renewal date needs to be confirmed. Review the gift and try again.' },
+      { status: 409 }
+    );
+  }
+  const revision = await sha256Hex(
+    JSON.stringify([subscriptionId, end, amount, frequency, fund.id, ...(coverStripeFees ? ['cover_stripe_fees'] : [])])
+  );
   const changeId =
     pending?.agapay_gift_revision === revision && pending.agapay_gift_change_id
       ? pending.agapay_gift_change_id
       : crypto.randomUUID();
-  const changeSummary = `$${(amount / 100).toFixed(2)} · ${frequency} · ${fund.name}`;
+  const feeSummary =
+    coverStripeFees && !activeCoversBoth
+      ? ` · Both Stripe fees covered (${(finances.chargeCents / 100).toFixed(2)} total)`
+      : '';
+  const changeSummary = `${(amount / 100).toFixed(2)} · ${frequency} · ${fund.name}${feeSummary}`;
   if (pending?.agapay_gift_change_id === changeId) {
     await flagChange(changeId, 'edit', changeSummary, state.effectiveAt);
     return json({ ...state, pending: true });
   }
-  // Carry forward the fee terms accepted when the donor set up this gift.
-  const includesBillingFee = typeof current.estimated_stripe_billing_fee_cents === 'string';
-  const finances = checkoutFinancials(
-    amount,
-    current.cover_fees === 'true',
-    true,
-    current.payment_method,
-    includesBillingFee
-  );
   const priceForm = new URLSearchParams({
     currency: 'usd',
     product: price.product,
@@ -304,7 +324,7 @@ export async function editRecurringGift(
     existing = created.body as GiftSchedule;
   }
   const phase = existing?.current_phase;
-  if (!existing?.id || !phase || phase.start_date >= end)
+  if (!existing?.id || !phase || phase.start_date >= end || phase.end_date !== end)
     return json({ error: 'The renewal date changed. Reload the gift before editing it.' }, { status: 409 });
   const nextPrice = await stripeFormConnectedRequest(
     env,
@@ -330,7 +350,8 @@ export async function editRecurringGift(
     'phases[1][duration][interval_count]': String(cadence.count),
     'phases[1][items][0][price]': nextPrice.body.id,
     'phases[1][items][0][quantity]': '1',
-    'phases[1][billing_cycle_anchor]': 'phase_start',
+    'phases[1][billing_cycle_anchor]':
+      frequency === normalizeGivingFrequency(current.frequency) ? 'automatic' : 'phase_start',
     'phases[1][proration_behavior]': 'none',
   });
   const metadata = {
@@ -339,6 +360,7 @@ export async function editRecurringGift(
     amount_cents: String(amount),
     charge_cents: String(finances.chargeCents),
     agapay_fee_cents: String(finances.agapayFeeCents),
+    cover_fees: String(coverFees),
     estimated_stripe_fee_cents: String(finances.estimatedStripeFeeCents),
     ...(includesBillingFee
       ? { estimated_stripe_billing_fee_cents: String(finances.estimatedStripeBillingFeeCents) }
@@ -364,5 +386,5 @@ export async function editRecurringGift(
   if (!updated.ok)
     return json({ error: 'Could not schedule the gift change. Refresh before trying again.' }, { status: 502 });
   await flagChange(changeId, 'edit', changeSummary, state.effectiveAt);
-  return json({ ...state, amount: amount / 100, frequency, fundId: fund.id, pending: true });
+  return json({ ...state, amount: amount / 100, frequency, fundId: fund.id, coverStripeFees, pending: true });
 }

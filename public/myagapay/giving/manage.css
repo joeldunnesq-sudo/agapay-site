@@ -113,7 +113,7 @@
   background: #f8f3e9;
 }
 
-.manage-giving-page .recurring-gift-edit input,
+.manage-giving-page .recurring-gift-edit input[type="number"],
 .manage-giving-page .recurring-gift-edit select {
   min-height: 40px;
   padding: 0.45rem 0.6rem;
@@ -122,6 +122,27 @@
   background: white;
   color: var(--deep);
   font: inherit;
+}
+
+.manage-giving-page .recurring-gift-fee-option {
+  flex-basis: 100%;
+}
+
+.manage-giving-page .recurring-gift-fee-option label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.manage-giving-page .recurring-gift-fee-option input {
+  width: auto;
+  accent-color: var(--deep);
+}
+
+.manage-giving-page .recurring-gift-fee-option p {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 .manage-giving-summary > summary {
