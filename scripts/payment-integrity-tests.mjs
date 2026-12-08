@@ -936,8 +936,12 @@ try {
     items: { data: [{ quantity: 1, price: { id: 'price_current', currency: 'usd', product: 'prod_gift' } }] },
   };
   const stripeWrites = [];
+  let managedSchedule;
   globalThis.fetch = async (url, options) => {
     assert.equal(options.headers['Stripe-Account'], 'acct_test');
+    if (url.endsWith('/v1/subscription_schedules/sub_sched_gift') && !options.method) {
+      return Response.json(managedSchedule);
+    }
     if (url.endsWith('/v1/subscriptions/sub_gift') && (!options.method || options.method === 'GET'))
       return Response.json(recurring);
     if (url.includes('/v1/checkout/sessions/cs_test_setup'))
@@ -995,6 +999,55 @@ try {
     ['edit', 'payment', 'cancel']
   );
   console.log('PASS - donor recurring changes begin at renewal and management links use the verified subscription');
+
+  const sameGift = { amount: 350, frequency: 'monthly', fundId: 'general', coverStripeFees: true };
+  recurring.metadata.amount_cents = '35000';
+  const initial = await (await act('read')).json();
+  assert.equal(initial.coverStripeFees, false);
+  assert.equal(initial.canOptInToStripeFees, true);
+  const writesBeforePreview = stripeWrites.length;
+  const preview = await (await act('preview', sameGift)).json();
+  assert.equal(preview.chargeCents, 36338);
+  assert.equal(preview.effectiveAt, initial.effectiveAt);
+  const confirmed = { ...sameGift, confirmedChargeCents: preview.chargeCents, confirmedEffectiveAt: preview.effectiveAt };
+  assert.equal((await act('save', sameGift)).status, 409);
+  assert.equal((await act('save', { ...confirmed, confirmedChargeCents: 36076 })).status, 409);
+  assert.equal((await act('save', { ...confirmed, confirmedEffectiveAt: '2026-01-01' })).status, 409);
+  assert.equal(stripeWrites.length, writesBeforePreview);
+  assert.equal((await (await act('save', confirmed)).json()).effectiveAt, initial.effectiveAt);
+  const [createdSchedule, newPrice, updatedSchedule] = stripeWrites.slice(writesBeforePreview);
+  assert.equal(createdSchedule.get('from_subscription'), 'sub_gift');
+  assert.equal(newPrice.get('unit_amount'), '36338');
+  assert.equal(newPrice.get('recurring[interval]'), 'month');
+  assert.equal(updatedSchedule.get('end_behavior'), 'release');
+  assert.equal(updatedSchedule.get('phases[0][items][0][price]'), 'price_current');
+  assert.equal(updatedSchedule.get('phases[0][end_date]'), String(renewal));
+  assert.equal(updatedSchedule.get('phases[1][start_date]'), String(renewal));
+  assert.equal(updatedSchedule.get('phases[1][billing_cycle_anchor]'), 'automatic');
+  assert.equal(updatedSchedule.get('phases[1][proration_behavior]'), 'none');
+  const phaseMetadata = Object.fromEntries([...updatedSchedule].flatMap(([key, value]) => {
+    const match = /^phases\[1\]\[metadata\]\[([^\]]+)\]$/.exec(key);
+    return match ? [[match[1], value]] : [];
+  }));
+  assert.equal(phaseMetadata.cover_fees, 'true');
+  assert.equal(phaseMetadata.estimated_stripe_billing_fee_cents, '254');
+  assert.equal(phaseMetadata.amount_cents, '35000');
+  assert.equal(phaseMetadata.fund_id, 'general');
+  assert.equal(phaseMetadata.agapay_fee_cents, '0');
+  recurring.schedule = 'sub_sched_gift';
+  managedSchedule = {
+    id: recurring.schedule, metadata: { agapay_gift_edit: 'sub_gift' },
+    current_phase: { start_date: renewal - 5000, end_date: renewal },
+    phases: [{ start_date: renewal, metadata: phaseMetadata }],
+  };
+  const writesBeforeRetry = stripeWrites.length;
+  assert.equal((await (await act('read')).json()).coverStripeFees, true);
+  assert.equal((await act('save', confirmed)).status, 200);
+  assert.equal(stripeWrites.length, writesBeforeRetry);
+  assert.equal((await act('save', { ...sameGift, coverStripeFees: false })).status, 200);
+  assert.equal(stripeWrites.at(-2).get('unit_amount'), '36076');
+  assert.equal(stripeWrites.at(-1).has('phases[1][metadata][estimated_stripe_billing_fee_cents]'), false);
+  console.log('PASS - fee opt-in requires the confirmed total and preserves the subscription and next renewal');
 } finally {
   globalThis.fetch = originalFetch;
 }

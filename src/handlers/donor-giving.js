@@ -66,6 +66,7 @@ async function handleDonorSubscriptionPortal(request, env) {
   const action = body?.recurringGiftAction;
   if (
     action === 'read' ||
+    action === 'preview' ||
     action === 'save' ||
     action === 'payment' ||
     action === 'complete-payment' ||
