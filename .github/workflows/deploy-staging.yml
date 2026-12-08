@@ -130,6 +130,13 @@ jobs:
           echo "The staging health check could not confirm build $EXPECTED_BUILD." >&2
           exit 1
 
+      - name: Activate My AGAPAY account deletion guard
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          wranglerVersion: '4'
+          command: d1 execute agapay-staging --remote --env staging --file scripts/activate-identity-delete-guard.sql
+
       - name: Verify Stripe Connect sandbox destination
         run: node scripts/check-stripe-connect-webhook.mjs
         env:

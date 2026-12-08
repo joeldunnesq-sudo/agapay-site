@@ -184,6 +184,13 @@ jobs:
           wranglerVersion: '4'
           command: deploy --env="" --var AGAPAY_BUILD_SHA:${{ github.sha }} --var AGAPAY_DEPLOYED_AT:${{ env.AGAPAY_DEPLOYED_AT }}
 
+      - name: Activate My AGAPAY account deletion guard
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          wranglerVersion: '4'
+          command: d1 execute agapay-production --remote --env="" --file scripts/activate-identity-delete-guard.sql
+
   post-deploy-accounting-smoke:
     name: Post-deploy accounting smoke
     needs: deploy

@@ -548,7 +548,17 @@ async function loadDonor(env, email) {
 async function deleteDonor(env, email) {
   const normalized = normalizeEmail(email);
   if (!normalized) return;
-  if (d1(env)) await d1Run(env, 'DELETE FROM donors WHERE email = ?1', normalized);
+  if (d1(env)) {
+    const permitKey = `donor_identity_delete_permit:${normalized}`;
+    await d1Batch(env, [
+      {
+        sql: "INSERT INTO app_settings (key, value, updated_at) VALUES (?1, 'authorized', datetime('now'))",
+        params: [permitKey],
+      },
+      { sql: 'DELETE FROM donors WHERE email = ?1', params: [normalized] },
+      { sql: 'DELETE FROM app_settings WHERE key = ?1', params: [permitKey] },
+    ]);
+  }
   if (env.AGAPAY_REGISTRATIONS) await env.AGAPAY_REGISTRATIONS.delete(donorKey(normalized));
 }
 function hasActiveStewardshipComp(registration) {
