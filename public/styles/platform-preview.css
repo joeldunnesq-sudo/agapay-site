@@ -164,11 +164,17 @@ p { margin: 0; line-height: 1.7; }
 .op-pillar-icon svg { width: 22px; height: 22px; stroke: var(--gold-2); fill: none; stroke-width: 1.6; }
 .op-pillar h3 { font-size: 1.22rem; margin-bottom: 0.55rem; }
 .op-pillar p { color: var(--muted); font-size: 0.95rem; flex: 1; }
-.op-pillar-tag {
-  display: inline-flex; align-self: flex-start; margin-top: 1rem; font-size: 0.68rem;
-  font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--forest);
-  background: rgba(46,107,63,.1); padding: 0.28rem 0.6rem; border-radius: 999px;
-}
+
+.op-parish-management { background: var(--paper); border-top: 1px solid var(--line); }
+.op-workflows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(0.85rem, 2vw, 1.5rem); }
+.op-workflow { min-width: 0; background: var(--cream); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.op-workflow-screen { display: grid; place-items: center; aspect-ratio: 16 / 11; padding: clamp(0.45rem, 1vw, 0.85rem); background: var(--paper); border-bottom: 1px solid var(--line); }
+.op-workflow-screen img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.op-workflow-copy { padding: 1.2rem clamp(0.9rem, 2vw, 1.45rem) 1.4rem; }
+.op-workflow-copy h3 { font-size: clamp(1.3rem, 2vw, 1.55rem); line-height: 1.15; }
+.op-workflow-copy p { margin-top: 0.55rem; color: var(--muted); font-size: 0.95rem; }
+.op-parish-management-actions { flex-wrap: wrap; gap: 0.85rem; }
+.op-parish-management-note { max-width: 66ch; margin: 1rem auto clamp(2rem, 5vw, 3rem); text-align: center; color: var(--muted); font-size: 0.95rem; }
 
 /* ── Liturgical connector band ────────────────────────────────── */
 /* ── One parish, one connected system ───────────────────────────── */
@@ -445,7 +451,11 @@ p { margin: 0; line-height: 1.7; }
   .op-install-visual { order: -1; }
   .op-trust-grid { grid-template-columns: repeat(2, 1fr); }
 }
+@media (max-width: 820px) {
+  .op-workflows { grid-template-columns: 1fr; }
+}
 @media (max-width: 620px) {
+  .op-parish-management-actions .op-btn { width: 100%; }
   .op-hero::after { right: -13rem; top: 48%; width: 33rem; opacity: .04; }
   .op-pillars { grid-template-columns: 1fr; }
   .op-jurisdictions-inner { min-height: 96px; align-items: flex-start; padding-block: 1.25rem; text-align: left; }
