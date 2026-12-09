@@ -17,13 +17,6 @@ const TIER_MODULES = Object.fromEntries(
     },
   ])
 );
-const LEGACY_MODULES = /* @__PURE__ */ new Set([
-  'sacraments',
-  'bookstore',
-  'library',
-  'accounting',
-  'accountingAdvancedOperations',
-]);
 const MODULE_IDS = ['stewardshipHealth', 'sacraments', 'directory', 'bookstore', 'commerceSuite', 'textToGive'];
 const GIVING_FEATURES = Object.freeze({
   basicGiving: null,
@@ -47,7 +40,7 @@ function normalizedSubscriptionTier(registration) {
   return tier === 'mission' ? 'starter' : tier;
 }
 function tierIncludesModule(registration, moduleId) {
-  const tier = normalizedSubscriptionTier(registration) || 'parish';
+  const tier = normalizedSubscriptionTier(registration);
   if (!subscriptionEntitlementActive(registration)) return false;
   return Boolean(TIER_MODULES[tier]?.[moduleId]);
 }
@@ -65,7 +58,8 @@ function hasLegacyParishPlusAddOn(registration) {
   return hasStewardshipAccess(registration);
 }
 function subscriptionAddOnIncludesModule(registration, moduleId) {
-  if (!subscriptionEntitlementActive(registration)) return false;
+  if (normalizedSubscriptionTier(registration) !== 'giving' || !subscriptionEntitlementActive(registration))
+    return false;
   const selected = new Set(subscriptionAddOnsFor(registration));
   return subscriptionAddOns.some((addOn) => selected.has(addOn.id) && addOn.modules.includes(moduleId));
 }
@@ -84,15 +78,13 @@ function organizationEligibleForEntitlementModule(registration, moduleId) {
 function hasModuleAccess(registration, moduleId) {
   return (
     organizationEligibleForEntitlementModule(registration, moduleId) &&
-    (tierIncludesModule(registration, moduleId) ||
-      subscriptionAddOnIncludesModule(registration, moduleId) ||
-      (LEGACY_MODULES.has(moduleId) && hasLegacyParishPlusAddOn(registration)))
+    (tierIncludesModule(registration, moduleId) || subscriptionAddOnIncludesModule(registration, moduleId))
   );
 }
 function hasParishPlusAccess(registration) {
   return (
     MODULE_IDS.every((moduleId) => organizationEligibleForEntitlementModule(registration, moduleId)) &&
-    (tierIncludesParishPlus(registration) || hasLegacyParishPlusAddOn(registration))
+    tierIncludesParishPlus(registration)
   );
 }
 function stewardshipToolAccess(registration) {
@@ -147,11 +139,10 @@ function moduleSource(registration, moduleId) {
   if (!organizationEligibleForEntitlementModule(registration, moduleId)) return 'none';
   if (tierIncludesModule(registration, moduleId)) return 'tier';
   if (subscriptionAddOnIncludesModule(registration, moduleId)) return 'add_on';
-  if (LEGACY_MODULES.has(moduleId) && hasLegacyParishPlusAddOn(registration)) return 'legacy_addon';
   return 'none';
 }
 function entitlementsSummary(registration) {
-  const tier = normalizedSubscriptionTier(registration) || 'parish';
+  const tier = normalizedSubscriptionTier(registration);
   const classification = organizationClassificationForRegistration(registration);
   const moduleProfile = organizationModuleProfile(classification.organizationType);
   const parishPlusStructurallyEligible = MODULE_IDS.every((moduleId) =>

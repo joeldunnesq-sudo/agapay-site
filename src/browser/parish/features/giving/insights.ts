@@ -1,4 +1,6 @@
 'use strict';
+
+/* global moduleIncluded */
 // Describes the existing JSON boundary. Numeric validity remains checked by the renderer.
 interface ParishGivingInsightResponse {
   readonly total_actual_cents?: unknown;

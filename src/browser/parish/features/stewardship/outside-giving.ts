@@ -1,6 +1,6 @@
 'use strict';
 
-/* global financialsState, currentParish, renderGivingMetricsUpgrade, givingMetricsState,
+/* global moduleIncluded, financialsState, currentParish, renderGivingMetricsUpgrade, givingMetricsState,
   stewardshipApi, authHeaders, escapeHtml, escapeAttr, loadGivingMetricsPanel,
   loadStewardshipHealthScorePanel, loadFinancialSnapshotsPanel, outsideRequest,
   resetOutsideParish, outsideGivingState, outsideGiftAction */

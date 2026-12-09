@@ -75,7 +75,8 @@ const legacy = {
   subscriptionStatus: 'canceled',
   stewardshipComp: { active: true },
 };
-assert.equal(entitlementsSummary(legacy).modules.accounting.source, 'legacy_addon');
+assert.equal(entitlementsSummary(legacy).modules.accounting.source, 'none');
+assert.equal(accountingEnabledFor(legacy), false);
 assert.equal(accountingEnabledFor({ ...legacy, stewardshipComp: { active: true, expiresAt: '2000-01-01' } }), false);
 assert.deepEqual(normalizeSubscriptionAddOns('sacraments,full_commerce,accounting,accounting'), [
   'sacraments',

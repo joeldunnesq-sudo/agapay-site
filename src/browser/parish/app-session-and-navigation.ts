@@ -1,4 +1,4 @@
-import type { ParishAppIdentity, ParishAppFeatureRequest, ParishAppPayload, ParishAppError } from './app-contracts.js';
+import type { ParishAppFeatureRequest, ParishAppPayload, ParishAppError } from './app-contracts.js';
 import type { ParishAppBindings } from './app.js';
 declare const selectParishSettings: ParishAppBindings['selectParishSettings'];
 declare const loadParishBackup: ParishAppBindings['loadParishBackup'];

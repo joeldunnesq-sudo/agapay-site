@@ -1,6 +1,6 @@
 'use strict';
 
-/* global currentParish, syncDashboardPaywall,
+/* global moduleIncluded, currentParish, syncDashboardPaywall,
   renderParishPlusMeetingsPane, authHeaders, updateStewardshipBadges, loadStewardshipHealthScorePanel,
   loadGivingMetricsPanel, loadFinancialSnapshotsPanel, loadDonorConcentrationPanel,
   loadRecurringGivingPanel, loadGivingIntelligencePanels, loadStewardshipAttendancePanel,
@@ -85,12 +85,6 @@ function loadStewardshipEssentialPanels() {
   setTimeout(() => loadRecurringGivingPanel(), 1500);
 }
 
-// ── SACRAMENTS & SERVICES ──────────────────────────────────
-// A Parish tier feature — gated server-side by the exact same
-// hasStewardshipAccess() check as the rest of the tier features. This panel
-// reuses stewardshipState (already fetched by loadStewardshipPanel) to
-// decide whether to show the upsell or the actual request list, so
-// switching to this tab never needs a second status round-trip.
 async function prefetchStewardshipBadge() {
   if (!currentParish) return;
   try {

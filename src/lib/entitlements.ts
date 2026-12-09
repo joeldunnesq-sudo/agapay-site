@@ -13,11 +13,8 @@ type RegistrationInput = EntitlementRegistration | null | undefined;
 // up defined twice, byte-identical, in parish.js and donor.js, and how the
 // client carried its own copy of the tier check in public/parish/app.js).
 //
-// AGAPAY Parish + was previously sold as a separate $39/mo add-on
-// subscription. It is no longer sold that way: each module below is
-// included on specific tiers instead. Parishes with a still-active legacy
-// add-on subscription or comp grant keep their historical module access.
-// This compatibility path is not a purchasable plan or a feature gate.
+// The retired Parish + subscription fields are available for billing history.
+// Module access comes from the current subscription catalog.
 import { hasActiveStewardshipComp, hasStewardshipAccess, stewardshipStatus } from './core.js';
 import {
   subscriptionAddOns,
@@ -40,7 +37,6 @@ const TIER_MODULES: Record<string, Record<string, boolean | string> | undefined>
     },
   ])
 );
-const LEGACY_MODULES = new Set(['sacraments', 'bookstore', 'library', 'accounting', 'accountingAdvancedOperations']);
 const MODULE_IDS = ['stewardshipHealth', 'sacraments', 'directory', 'bookstore', 'commerceSuite', 'textToGive'];
 export const GIVING_FEATURES = Object.freeze({
   basicGiving: null,
@@ -66,7 +62,7 @@ export function normalizedSubscriptionTier(registration: RegistrationInput) {
 }
 
 export function tierIncludesModule(registration: RegistrationInput, moduleId: string) {
-  const tier = normalizedSubscriptionTier(registration) || 'parish';
+  const tier = normalizedSubscriptionTier(registration);
   if (!subscriptionEntitlementActive(registration)) return false;
   return Boolean(TIER_MODULES[tier]?.[moduleId]);
 }
@@ -85,15 +81,14 @@ export function tierIncludesParishPlus(registration: RegistrationInput) {
   return MODULE_IDS.every((moduleId) => tierIncludesModule(registration, moduleId));
 }
 
-// The legacy $39/mo add-on: active/trialing Stripe subscription or an
-// active comp grant. Not sold to new parishes; honored for existing ones,
-// and unlocks every module (matching what the add-on always included).
+// Historical status of the retired $39/mo add-on for billing and support.
 export function hasLegacyParishPlusAddOn(registration: RegistrationInput) {
   return hasStewardshipAccess(registration);
 }
 
 export function subscriptionAddOnIncludesModule(registration: RegistrationInput, moduleId: string) {
-  if (!subscriptionEntitlementActive(registration)) return false;
+  if (normalizedSubscriptionTier(registration) !== 'giving' || !subscriptionEntitlementActive(registration))
+    return false;
   const selected = new Set(subscriptionAddOnsFor(registration as EntitlementRegistration));
   return subscriptionAddOns.some((addOn) => selected.has(addOn.id) && addOn.modules.includes(moduleId));
 }
@@ -117,19 +112,15 @@ export function organizationEligibleForEntitlementModule(registration: Registrat
 export function hasModuleAccess(registration: RegistrationInput, moduleId: string) {
   return (
     organizationEligibleForEntitlementModule(registration, moduleId) &&
-    (tierIncludesModule(registration, moduleId) ||
-      subscriptionAddOnIncludesModule(registration, moduleId) ||
-      (LEGACY_MODULES.has(moduleId) && hasLegacyParishPlusAddOn(registration)))
+    (tierIncludesModule(registration, moduleId) || subscriptionAddOnIncludesModule(registration, moduleId))
   );
 }
 
-// True if the parish has at least the Parish-tier module set, or the
-// legacy add-on. Used where a single "Parish + active" boolean is needed
-// (e.g. dashboard nav badges) rather than a per-module check.
+// Compatibility field for clients that display the full Parish tier.
 export function hasParishPlusAccess(registration: RegistrationInput) {
   return (
     MODULE_IDS.every((moduleId) => organizationEligibleForEntitlementModule(registration, moduleId)) &&
-    (tierIncludesParishPlus(registration) || hasLegacyParishPlusAddOn(registration))
+    tierIncludesParishPlus(registration)
   );
 }
 
@@ -202,14 +193,13 @@ function moduleSource(registration: RegistrationInput, moduleId: string) {
   if (!organizationEligibleForEntitlementModule(registration, moduleId)) return 'none';
   if (tierIncludesModule(registration, moduleId)) return 'tier';
   if (subscriptionAddOnIncludesModule(registration, moduleId)) return 'add_on';
-  if (LEGACY_MODULES.has(moduleId) && hasLegacyParishPlusAddOn(registration)) return 'legacy_addon';
   return 'none';
 }
 
 // A single payload the parish dashboard client can consume directly,
 // instead of re-deriving tier/add-on logic itself.
 export function entitlementsSummary(registration: RegistrationInput) {
-  const tier = normalizedSubscriptionTier(registration) || 'parish';
+  const tier = normalizedSubscriptionTier(registration);
   const classification = organizationClassificationForRegistration(registration);
   const moduleProfile = organizationModuleProfile(classification.organizationType);
   const parishPlusStructurallyEligible = MODULE_IDS.every((moduleId) =>

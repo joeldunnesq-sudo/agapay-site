@@ -1,6 +1,6 @@
 'use strict';
 
-/* global currentParish, stewardshipApi, authHeaders, escapeHtml, accountingMoney, escapeAttr,
+/* global moduleIncluded, currentParish, stewardshipApi, authHeaders, escapeHtml, accountingMoney, escapeAttr,
   parishSessionStorageKey, selectedStewardshipReportMonth */
 /* exported importAccountingFinancialSnapshot, openStewardshipMonthlyFinancialReport */
 

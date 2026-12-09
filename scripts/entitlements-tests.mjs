@@ -154,16 +154,15 @@ await test("Monastery tier receives the basic Giving feature set for free", asyn
   assert.equal(tierIncludesParishPlus(reg), false);
 });
 
-await test("An active legacy add-on preserves its original modules but not new Parish-only features", async () => {
+await test("A retired add-on remains visible in billing and cannot grant module access", async () => {
   const reg = { subscriptionTier: "mission", stewardshipStatus: "active" };
   assert.equal(hasLegacyParishPlusAddOn(reg), true);
-  assert.equal(hasParishPlusAccess(reg), true);
-  assert.equal(hasModuleAccess(reg, "stewardshipHealth"), false);
-  assert.equal(hasModuleAccess(reg, "sacraments"), true);
-  assert.equal(hasModuleAccess(reg, "bookstore"), true);
-  assert.equal(hasModuleAccess(reg, "commerceSuite"), false);
-  assert.equal(hasModuleAccess(reg, "directory"), false);
-  assert.equal(hasModuleAccess(reg, "textToGive"), false);
+  assert.equal(hasParishPlusAccess(reg), false);
+  for (const module of Object.values(entitlementsSummary(reg).modules)) {
+    assert.equal(module.included, false);
+    assert.equal(module.source, "none");
+  }
+  assert.equal(entitlementsSummary({ ...reg, subscriptionTier: "parish" }).modules.accounting.source, "tier");
 });
 
 await test("A cancelled legacy add-on does not grant access on Mission tier", async () => {
@@ -172,14 +171,15 @@ await test("A cancelled legacy add-on does not grant access on Mission tier", as
   assert.equal(hasParishPlusAccess(reg), false);
 });
 
-await test("An active stewardship comp grant grandfathers a Mission-tier parish regardless of Stripe status", async () => {
+await test("A historical stewardship comp does not activate current plan features", async () => {
   const reg = {
     subscriptionTier: "mission",
     stewardshipStatus: "cancelled",
     stewardshipComp: { active: true, expiresAt: new Date(Date.now() + 86400000).toISOString() }
   };
   assert.equal(hasLegacyParishPlusAddOn(reg), true);
-  assert.equal(hasParishPlusAccess(reg), true);
+  assert.equal(hasParishPlusAccess(reg), false);
+  assert.equal(accountingEnabledFor(reg), false);
 });
 
 await test("An expired comp grant does not grant access", async () => {
@@ -265,20 +265,30 @@ await test("bookstoreEnabledFor defaults open (not explicitly false) once module
   assert.equal(bookstoreEnabledFor({ subscriptionTier: "giving", bookstoreEnabled: false }), false);
   assert.equal(bookstoreEnabledFor({ subscriptionTier: "giving", subscriptionAddOns: ["full_commerce"] }), true);
   assert.equal(bookstoreEnabledFor({ subscriptionTier: "monastery_free" }), false);
-  assert.equal(bookstoreEnabledFor({ subscriptionTier: "starter", stewardshipStatus: "active" }), true);
+  assert.equal(bookstoreEnabledFor({ subscriptionTier: "starter", stewardshipStatus: "active" }), false);
 });
 
-await test("entitlementsSummary reports source as tier, legacy_addon, or none", async () => {
+await test("entitlementsSummary reports access from a current tier, current add-on, or neither", async () => {
   assert.equal(entitlementsSummary({ subscriptionTier: "parish" }).modules.stewardshipHealth.source, "tier");
   assert.equal(entitlementsSummary({ subscriptionTier: "mission", stewardshipStatus: "active" }).modules.stewardshipHealth.source, "none");
   assert.equal(entitlementsSummary({ subscriptionTier: "mission" }).modules.stewardshipHealth.source, "none");
+  assert.equal(entitlementsSummary({ subscriptionTier: "giving", subscriptionAddOns: ["accounting"] }).modules.accounting.source, "add_on");
 });
 
-await test("entitlementsSummary shape carries parishPlusIncludedInTier and parishPlusActive independently", async () => {
+await test("entitlementsSummary keeps retired billing history separate from current access", async () => {
   const summary = entitlementsSummary({ subscriptionTier: "mission", stewardshipStatus: "trialing" });
   assert.equal(summary.parishPlusIncludedInTier, false);
-  assert.equal(summary.parishPlusActive, true);
+  assert.equal(summary.parishPlusActive, false);
   assert.equal(summary.legacyAddOnActive, true);
+});
+
+await test("Paid modules require a recognized current tier", async () => {
+  for (const subscriptionTier of [undefined, "", "stewardship", "retired_billing_tier"]) {
+    const summary = entitlementsSummary({ subscriptionTier, subscriptionStatus: "active", subscriptionAddOns: ["accounting"] });
+    assert.equal(summary.modules.stewardshipHealth.included, false);
+    assert.equal(summary.modules.accounting.included, false);
+    assert.equal(summary.modules.annualMeetingPackets.included, false);
+  }
 });
 
 if (process.exitCode) {

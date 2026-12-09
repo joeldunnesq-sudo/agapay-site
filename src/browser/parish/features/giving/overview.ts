@@ -1,5 +1,7 @@
 'use strict';
 
+/* global moduleIncluded */
+
 // These contracts describe the existing JSON boundary, without runtime validation.
 interface ParishGivingSummaryView {
   readonly dataSource?: unknown;
