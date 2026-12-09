@@ -34,7 +34,7 @@ function swReportBudget(s, year) {
     ${chart}<div class="sw-report-chart-footer"><span>Annual pledge goal</span><strong>${hasGoal ? fmtDollars(goal) : 'Not set'}</strong></div>
     <p class="sw-chart-note">Expected giving follows the elapsed portion of the year. The projection estimates year-end giving at the current pace.</p></section>`;
 }
-function swReportFunds(f) {
+function swReportFunds(f, retry = 'loadGivingMetricsPanel()', heading = 'h3') {
   const funds = (f.funds || [])
     .filter((fund) => fund.total_cents > 0)
     .slice()
@@ -48,11 +48,11 @@ function swReportFunds(f) {
     })
     .join('');
   const content = f.error
-    ? '<p class="sw-chart-empty">Fund breakdown is temporarily unavailable. The giving totals are still shown above.</p><button type="button" class="sw-action-btn" onclick="loadGivingMetricsPanel()">Try again</button>'
+    ? `<p class="sw-chart-empty">Fund breakdown is temporarily unavailable. The giving totals are still shown above.</p><button type="button" class="sw-action-btn" onclick="${escapeAttr(retry)}">Try again</button>`
     : rows
       ? `<ul class="sw-report-funds">${rows}</ul>`
       : '<p class="sw-chart-empty">No giving by fund yet. Recorded gifts will appear here with their share of the fund total.</p>';
-  return `<section class="sw-report-chart-card"><div class="sw-report-chart-heading"><h3>Giving by Fund</h3><span class="sw-report-chart-caption">Share of fund giving</span></div>
+  return `<section class="sw-report-chart-card"><div class="sw-report-chart-heading"><${heading}>Giving by Fund</${heading}><span class="sw-report-chart-caption">Share of fund giving</span></div>
     <div class="sw-report-chart-metric"><strong>${f.error ? '—' : fmtDollars(total)}</strong><span>${f.error ? 'fund total unavailable' : `across ${funds.length} ${funds.length === 1 ? 'fund' : 'funds'}`}</span></div>
     ${content}<p class="sw-chart-note">Recorded AGAPAY gifts by fund. Outside giving is included in the overall collected total, but not this breakdown.</p></section>`;
 }
@@ -65,6 +65,110 @@ function renderGivingMetrics(s, f, year) {
   return `<div class="sw-report-overview"><div class="sw-report-collected"><span class="sw-report-eyebrow">${escapeHtml(label)}</span><strong>${swReportAmount(s.total_actual_cents)}</strong><span>${swNumber(s.active_donors)} active donors · includes qualified outside giving</span></div>
     <div class="sw-kpi-grid sw-report-kpis">${gmKpi('Annual pledges', swReportAmount(s.total_pledged_cents), swNumber(s.pledging_donors) + ' pledging households')}${gmKpi('Projected year-end', swReportAmount(s.run_rate_cents), 'at the current giving pace')}${gmKpi('Average per donor', swReportAmount(s.avg_per_donor_cents), 'recorded giving per active donor')}</div></div>
     <div class="sw-report-chart-grid">${swReportBudget(s, year)}${swReportFunds(f)}</div>${prior}`;
+}
+async function readStewardshipGivingReport(year, signal) {
+  const options = { headers: authHeaders(), signal };
+  const [summaryResponse, fundsResponse] = await Promise.all([
+    fetch(stewardshipApi('/giving/summary?year=' + year), options),
+    fetch(stewardshipApi('/giving/funds?year=' + year), options).catch(() => null),
+  ]);
+  const summary = await summaryResponse.json().catch(() => ({}));
+  if (!summaryResponse.ok) throw new Error(summary.detail || summary.error || 'The giving report could not load.');
+  const funds = await fundsResponse?.json().catch(() => ({}));
+  return {
+    summary,
+    funds:
+      fundsResponse?.ok && funds ? funds : { error: funds?.detail || funds?.error || 'Giving by fund is unavailable.' },
+  };
+}
+function givingPledgeProgress(summary, isCurrentYear) {
+  const {
+    total_pledged_cents: goal,
+    pledge_actual_cents: received,
+    day_of_year: elapsed,
+    days_in_year: days,
+  } = summary;
+  const hasGoal = goal > 0;
+  const expected =
+    hasGoal && isCurrentYear && elapsed > 0 && days > 0 ? Math.round(goal * Math.min(1, elapsed / days)) : null;
+  const fulfillment = hasGoal && received != null ? Math.round((received / goal) * 100) : null;
+  const gap = expected !== null && received != null ? received - expected : null;
+  const pace =
+    gap === null
+      ? ''
+      : gap === 0
+        ? 'On pace with expected giving'
+        : `${fmtDollars(Math.abs(gap))} ${gap > 0 ? 'ahead of' : 'behind'} expected giving`;
+  const scale = Math.max(goal || 0, received || 0, 1);
+  const chart = hasGoal
+    ? `<div class="giving-pledge-bars">
+    ${swReportBar('Received toward pledges', received, scale, 'green')}
+    ${expected === null ? '' : swReportBar('Expected by now', expected, scale, 'sand')}
+    ${swReportBar('Total pledged', goal, scale, 'gold')}
+  </div>`
+    : '<p class="sw-chart-empty">No pledges are recorded for this year.</p>';
+  return `<section class="sw-report-chart-card giving-pledge-progress">
+    <div class="sw-report-chart-heading"><h4>Pledge progress</h4></div>
+    ${fulfillment === null ? '' : `<div class="sw-report-chart-metric"><strong>${fulfillment}%</strong><span>of pledged giving received</span></div>`}
+    ${pace ? `<p class="giving-pledge-gap">${pace}</p>` : ''}
+    ${chart}
+    ${expected === null ? '' : '<p class="sw-chart-note">Expected giving assumes pledges are fulfilled evenly throughout the year.</p>'}
+  </section>`;
+}
+function renderGivingPledgesReport(summary, funds, year, now) {
+  const isCurrentYear = year === now.getFullYear();
+  const through = isCurrentYear
+    ? now.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+    : 'December 31, ' + year;
+  return `<div class="giving-pledge-overview">
+    <div class="giving-pledge-total">
+      <span>Total giving</span><strong>${swReportAmount(summary.total_actual_cents)}</strong>
+      <span>${escapeHtml(currentParish?.parishName || 'Parish')} · January 1–${through}</span>
+    </div>
+    <dl class="giving-pledge-totals">
+      <div><dt>Total pledged</dt><dd>${swReportAmount(summary.total_pledged_cents)}</dd></div>
+      <div><dt>Received toward pledges</dt><dd>${swReportAmount(summary.pledge_actual_cents)}</dd></div>
+    </dl>
+  </div>
+  <div class="sw-report-chart-grid giving-pledge-charts">
+    ${givingPledgeProgress(summary, isCurrentYear)}
+    ${swReportFunds(funds, 'loadGivingPledgesReport()', 'h4')}
+  </div>`;
+}
+let givingPledgesReportRequest;
+async function loadGivingPledgesReport() {
+  const pane = document.getElementById('givingPledgesReport');
+  const yearSelect = document.querySelector('#givingPledgesYear');
+  const printButton = document.querySelector('#givingPledgesPrint');
+  const parishId = currentParish?.parishId;
+  if (!pane || !yearSelect || !printButton || !parishId || !parishReportingAvailable()) return;
+  const now = /* @__PURE__ */ new Date();
+  const currentYear = now.getFullYear();
+  if (!yearSelect.options.length) {
+    for (let year2 = currentYear; year2 >= currentYear - 5; year2--) {
+      yearSelect.add(new Option(String(year2), String(year2)));
+    }
+  }
+  const year = Number(yearSelect.value);
+  givingPledgesReportRequest?.abort();
+  const request = new AbortController();
+  givingPledgesReportRequest = request;
+  const isCurrent = () => !request.signal.aborted && pane.isConnected && currentParish?.parishId === parishId;
+  printButton.disabled = true;
+  pane.setAttribute('aria-busy', 'true');
+  pane.innerHTML = '<p class="sw-tool-loading" role="status">Generating giving report…</p>';
+  try {
+    const { summary, funds } = await readStewardshipGivingReport(year, request.signal);
+    if (!isCurrent()) return;
+    pane.innerHTML = renderGivingPledgesReport(summary, funds, year, now);
+    printButton.disabled = false;
+  } catch (error) {
+    if (!isCurrent()) return;
+    pane.innerHTML = `<p role="alert">${escapeHtml(error.message)}</p>
+      <button type="button" class="sw-action-btn" onclick="loadGivingPledgesReport()">Try again</button>`;
+  } finally {
+    if (isCurrent()) pane.setAttribute('aria-busy', 'false');
+  }
 }
 function diocesanStatisticsApi(year) {
   return (

@@ -8,22 +8,7 @@ async function loadGivingMetricsPanel(year) {
   if (!pane.querySelector('.sw-kpi-grid')) pane.innerHTML = '<p class="sw-tool-loading">Loading…</p>';
   try {
     const y = givingMetricsState.year;
-    const base = stewardshipApi().replace('/stewardship', '/stewardship/giving');
-    const [summaryRes, fundsRes] = await Promise.all([
-      fetch(base + '/summary?year=' + y, { headers: authHeaders() }),
-      fetch(base + '/funds?year=' + y, { headers: authHeaders() }),
-    ]);
-    const summary = await summaryRes.json().catch(() => ({}));
-    let funds = await fundsRes.json().catch(() => ({}));
-    if (!summaryRes.ok)
-      throw new Error(summary.detail || summary.error || `Giving summary failed (${summaryRes.status}).`);
-    if (!fundsRes.ok) {
-      funds = {
-        funds: [],
-        total_cents: 0,
-        error: funds.detail || funds.error || `Giving funds failed (${fundsRes.status}).`,
-      };
-    }
+    const { summary, funds } = await readStewardshipGivingReport(y);
     if (summary.error && summary.error.includes('not activated')) {
       pane.innerHTML = renderGivingMetricsUpgrade();
       return;

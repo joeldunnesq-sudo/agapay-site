@@ -2,7 +2,7 @@
 'use strict';
 
 /* global currentParish, stewardshipApi, authHeaders, checkNudgeEligibility, escapeHtml,
-  parishSessionStorageKey, renderGivingMetrics, ensureOutsideGivingCard */
+  parishSessionStorageKey, readStewardshipGivingReport, renderGivingMetrics, ensureOutsideGivingCard */
 /* exported loadGivingMetricsPanel, loadStewardshipHealthScorePanel, loadDonorConcentrationPanel,
   loadRecurringGivingPanel, loadGivingIntelligencePanels, loadStewardshipAttendancePanel,
   saveStewardshipAttendance, saveAttendanceDelegate, syncAttendanceEntryFromWeek,
@@ -21,28 +21,7 @@ async function loadGivingMetricsPanel(year?: number) {
   if (!pane.querySelector<HTMLElement>('.sw-kpi-grid')) pane.innerHTML = '<p class="sw-tool-loading">Loading…</p>';
   try {
     const y = givingMetricsState.year;
-    const base = stewardshipApi().replace('/stewardship', '/stewardship/giving');
-    const [summaryRes, fundsRes] = await Promise.all([
-      fetch(base + '/summary?year=' + y, { headers: authHeaders() }),
-      fetch(base + '/funds?year=' + y, { headers: authHeaders() }),
-    ]);
-    const summary = (await summaryRes.json().catch(() => ({}))) as StewardshipSummaryView & {
-      detail?: string;
-      error?: string;
-    };
-    let funds = (await fundsRes.json().catch(() => ({}))) as StewardshipFundsView & {
-      detail?: string;
-      total_cents?: number;
-    };
-    if (!summaryRes.ok)
-      throw new Error(summary.detail || summary.error || `Giving summary failed (${summaryRes.status}).`);
-    if (!fundsRes.ok) {
-      funds = {
-        funds: [],
-        total_cents: 0,
-        error: funds.detail || funds.error || `Giving funds failed (${fundsRes.status}).`,
-      };
-    }
+    const { summary, funds } = await readStewardshipGivingReport(y);
     if (summary.error && summary.error.includes('not activated')) {
       pane.innerHTML = renderGivingMetricsUpgrade();
       return;

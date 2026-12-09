@@ -219,6 +219,7 @@ interface ParishNudgePreview {
   behind?: { donorEmail: string; pledgeCents: number; givenCents: number; expectedCents: number }[];
 }
 interface StewardshipSummaryView {
+  pledge_actual_cents?: number;
   total_pledged_cents: number;
   total_actual_cents: number;
   run_rate_cents: number;
