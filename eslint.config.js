@@ -950,6 +950,8 @@ export default [
         refreshParishStaffHome: 'readonly',
         saveSession: 'readonly',
         renderDashboard: 'readonly',
+        parishReportingAvailable: 'readonly',
+        accountingReportsAvailable: 'readonly',
         isStarterTier: 'readonly',
         moduleIncluded: 'readonly',
         switchTab: 'readonly',
@@ -1395,8 +1397,7 @@ export default [
       globals: {
         currentParish: 'readonly',
         stewardshipApi: 'readonly',
-        isStarterTier: 'readonly',
-        isParishTier: 'readonly',
+        parishReportingAvailable: 'readonly',
         isParishPlusActive: 'readonly',
         syncDashboardPaywall: 'readonly',
         renderParishPlusMeetingsPane: 'readonly',

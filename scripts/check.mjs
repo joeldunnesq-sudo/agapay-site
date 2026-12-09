@@ -737,7 +737,7 @@ assert.ok(parishDashboardApp.includes("campaignPublicUrl") && parishDashboardApp
 assert.ok(
   parishDashboardApp.includes("function orderTierNavigation()")
     && parishDashboardApp.includes("tabs: ['giving', 'history', 'givers', 'reconcile', 'options', 'qr']")
-    && parishDashboardApp.includes("tabs: ['campaigns', 'stewardship', 'directory', 'library', 'communications', 'bookstore']")
+    && parishDashboardApp.includes("tabs: ['campaigns', 'stewardship', 'accounting-reports', 'directory', 'library', 'communications', 'bookstore']")
     && parishDashboardApp.includes("tabs: ['sacraments', 'accounting', 'text']")
     && parishDashboardApp.includes("group.appendChild(item)")
     && parishDashboardApp.includes("sidebar.appendChild(group)"),

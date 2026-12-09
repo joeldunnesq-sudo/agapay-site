@@ -129,7 +129,7 @@ assert.match(
 );
 assert.match(
   parishApp,
-  /tabs: \['campaigns', 'stewardship', 'directory', 'library', 'communications', 'bookstore'\]/,
+  /tabs: \['campaigns', 'stewardship', 'accounting-reports', 'directory', 'library', 'communications', 'bookstore'\]/,
   'runtime navigation ordering must keep Library after Directory and Koinonia before Accounting'
 );
 assert.match(parishApp, /communicationsNav\.hidden = !parishLifeAvailable/);

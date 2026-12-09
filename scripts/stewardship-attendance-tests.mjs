@@ -179,8 +179,8 @@ try {
   const groups = readBrowserContractSourceSync('public/myagapay/groups.js');
   assert.match(dashboard, /id="stewardshipAttendanceMount"/);
   assert.ok(
-    dashboard.indexOf('stewardshipAttendanceMount') < dashboard.indexOf('Stewardship Reports'),
-    'attendance mount appears before reports'
+    /id="tab-accounting-reports"[\s\S]*aria-controls="parish-report-attendance"[\s\S]*aria-controls="parish-report-monthly"[\s\S]*id="stewardshipAttendanceMount"/.test(dashboard),
+    'Reports & Budgets puts Attendance tracking before the monthly financial report'
   );
   assert.match(metrics, /id="stewardshipAttendancePane"/);
   assert.match(metrics, /function swTrendChart\(points\)/);
