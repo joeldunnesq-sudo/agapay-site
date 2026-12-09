@@ -753,7 +753,7 @@ try {
       await page.evaluate(() => loadDashboard());
       await settled(page);
       assert.equal(await page.locator('#tab-stewardship > .starter-tier-paywall').count(), 0);
-      assert.equal(await page.locator('#stewardshipStatusLabel').textContent(), 'Included in Parish tier');
+      assert.equal(await page.locator('#stewardshipStatusLabel').textContent(), 'Included in your plan');
       const loaded = statusRequests;
       await page.locator('#nav-giving').click();
       await page.locator('#nav-stewardship').click();
@@ -763,6 +763,10 @@ try {
       await page.evaluate(() => loadDashboard());
       await refreshedStatus;
       assert.ok(statusRequests > loaded, 'dashboard refresh must invalidate Stewardship status');
+      await page.locator('#stewardshipPlanPane').getByRole('button', { name: 'Plan & billing' }).click();
+      assert.equal(await page.locator('#settings-billing').isVisible(), true);
+      await page.goto(origin + '/parish/dashboard?tab=settings&settings=billing');
+      await page.locator('#settings-billing').getByRole('heading', { name: 'Plan & billing' }).waitFor();
     },
     {
       '/stewardship': () => {

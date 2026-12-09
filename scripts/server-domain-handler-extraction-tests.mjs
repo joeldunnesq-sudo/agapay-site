@@ -382,7 +382,6 @@ assert.equal(stewardshipHttpDomain.displayToCents('12.34'), 1234);
 assert.equal(stewardshipHttpDomain.centsToDisplay(1234), '12.34');
 assert.deepEqual(Object.keys(stewardshipPresentationDomain).sort(), [
   'annualMeetingFormHtml',
-  'billingHtml',
   'paywallHtml',
   'stewardshipHomeHtml',
 ]);

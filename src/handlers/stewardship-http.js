@@ -231,7 +231,9 @@ function publicMeetingDetails(meeting, agendaItems, reports, financialSummary, r
 function isMissingStewardshipSchema(error) {
   return /stewardship_annual_meetings|no such table|not found/i.test(String(error?.message || error || ''));
 }
+const PARISH_BILLING_SETTINGS_PATH = '/parish/dashboard?tab=settings&settings=billing';
 export {
+  PARISH_BILLING_SETTINGS_PATH,
   apiFormFromMeetingPayload,
   centsFromApi,
   centsToDisplay,

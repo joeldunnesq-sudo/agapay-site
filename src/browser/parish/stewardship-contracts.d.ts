@@ -69,8 +69,6 @@ interface StewardshipWorkspaceResponse {
   subscribePlans?: unknown[];
   setupRequired?: boolean;
   comingSoon?: boolean;
-  checkoutUrl?: string;
-  portalUrl?: string;
 }
 interface StewardshipAttendancePoint {
   weekOf: string;

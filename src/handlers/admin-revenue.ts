@@ -138,7 +138,7 @@ export function buildSubscriptionRevenueSummary(registrations: AdminRegistration
     }
 
     const stewardshipStatus = normalizeProductSubscriptionStatus(registration.stewardshipStatus);
-    if (stewardshipStatus) {
+    if (stewardshipStatus && registration.stewardshipStripeSubscriptionId) {
       const plan = String(registration.stewardshipPlan || registration.stewardshipBillingInterval || '').toLowerCase();
       const monthlyCents = plan === 'annual' ? Math.round(39900 / 12) : 3900;
       addSubscriptionRevenueProduct(summary, 'stewardship', 'AGAPAY Parish +', monthlyCents, stewardshipStatus);

@@ -92,7 +92,11 @@ function switchTab(tab, recordHistory = true) {
   content?.classList.toggle('sacraments-tab-active', tab === 'sacraments');
   if (['accounting', 'reconcile'].includes(tab)) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   activeTab = tab;
-  if (tab === 'settings') void loadParishBackup();
+  if (tab === 'settings') {
+    if (!recordHistory && new URLSearchParams(window.location.search).get('settings') === 'billing')
+      selectParishSettings('billing');
+    void loadParishBackup();
+  }
   const titles = {
     giving: 'Giving Overview',
     reconcile: 'Monthly Reconciliation',
@@ -122,6 +126,7 @@ function switchTab(tab, recordHistory = true) {
     if (previousTab !== routeTab) {
       if (routeTab === 'giving') url.searchParams.delete('tab');
       else url.searchParams.set('tab', routeTab);
+      if (previousTab === 'settings') url.searchParams.delete('settings');
       if (previousTab === 'communications') {
         for (const parameter of ['view', 'ministry', 'week', 'day']) url.searchParams.delete(parameter);
       }

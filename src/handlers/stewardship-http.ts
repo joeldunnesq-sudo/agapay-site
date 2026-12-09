@@ -289,3 +289,5 @@ export function isMissingStewardshipSchema(error: { message?: unknown } | null |
 // Body: { parishId: string }
 // Grants one year of free AGAPAY Parish + access, capped at
 // STEWARDSHIP_COMP_PROMO_LIMIT total grants across all parishes.
+
+export const PARISH_BILLING_SETTINGS_PATH = '/parish/dashboard?tab=settings&settings=billing';

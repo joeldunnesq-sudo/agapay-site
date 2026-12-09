@@ -147,12 +147,12 @@
       "count": 24
     },
     "src/handlers/stewardship-http.js": {
-      "sha256": "3b83a10f9df2462962db9ecbbe841c0ccf7613cc214f492069769e2f71bcbf4d",
-      "count": 17
+      "sha256": "a87b1132dfbf9bd47c61012a480f75f7a5b0235b6c2f638f68341f0359be4def",
+      "count": 18
     },
     "src/handlers/stewardship-presentation.js": {
-      "sha256": "e1e2a69f94a0573fb2d8f308a2852bfbb8fd4bfbbc21eea5d9bdf48dc71cc026",
-      "count": 4
+      "sha256": "b9d81664204fdfe7cb3453ac7f0d99d70f00530e04dad25553f69c1c6f11b02e",
+      "count": 3
     },
     "src/handlers/stewardship-packet-presentation.js": {
       "sha256": "829cd88dff906f7789bbfea8c73d775f1e8ff1242667fa317a3094a2d92a0ca0",

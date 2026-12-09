@@ -81,50 +81,8 @@ async function prefetchStewardshipBadge() {
       comingSoon: !!data.comingSoon,
       selectedMeeting: null,
     };
-    const sw = stewardshipState.stewardship || {};
     updateStewardshipBadges({ renderPanel: false });
-    maybeShowStewardshipCompExpiryNotice(sw);
   } catch {}
-}
-function maybeShowStewardshipCompExpiryNotice(sw) {
-  const comp = sw?.comp;
-  if (sw?.status !== 'comped' || !comp?.expiresAt) return;
-  const expiresAt = new Date(comp.expiresAt).getTime();
-  if (!Number.isFinite(expiresAt)) return;
-  const msUntilExpiry = expiresAt - Date.now();
-  const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1e3;
-  if (msUntilExpiry > THIRTY_DAYS_MS || msUntilExpiry < 0) return;
-  const dismissKey = 'agapay.stewardshipCompNotice.' + (currentParish?.parishId || '') + '.' + comp.expiresAt;
-  const today = /* @__PURE__ */ new Date().toISOString().slice(0, 10);
-  if (localStorage.getItem(dismissKey) === today) return;
-  localStorage.setItem(dismissKey, today);
-  showStewardshipCompExpiryModal(comp);
-}
-function showStewardshipCompExpiryModal(comp) {
-  document.getElementById('stewardshipCompNoticeOverlay')?.remove();
-  const expiresLabel = new Date(comp.expiresAt).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
-  const daysLeft = Math.max(1, Math.round((new Date(comp.expiresAt).getTime() - Date.now()) / (24 * 60 * 60 * 1e3)));
-  const overlay = document.createElement('div');
-  overlay.id = 'stewardshipCompNoticeOverlay';
-  overlay.className = 'sw-comp-notice-overlay';
-  overlay.innerHTML =
-    '<div class="sw-comp-notice-card" role="dialog" aria-modal="true" aria-labelledby="swCompNoticeTitle"><button class="sw-comp-notice-close" type="button" aria-label="Close" onclick="dismissStewardshipCompNotice()">×</button><div class="sw-comp-notice-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M12 2 4 6v6c0 5.25 3.4 9.74 8 11 4.6-1.26 8-5.75 8-11V6l-8-4z" fill="currentColor"/></svg></div><span class="sw-comp-notice-eyebrow">Founding Parish</span><h2 id="swCompNoticeTitle">Your free year is ending soon</h2><p>Your complimentary year of <strong>Parish tier features</strong> ends on <strong>' +
-    escapeHtml(expiresLabel) +
-    '</strong> — about ' +
-    daysLeft +
-    ` days from now.</p><p class="sw-comp-notice-sub">No action is needed if you would like to let it lapse. If your parish council would like to continue, you can add it as a paid feature at any time.</p><div class="sw-comp-notice-actions"><button class="sw-comp-notice-btn-primary" type="button" onclick="dismissStewardshipCompNotice(); switchTab('settings')">Review Parish tier</button><button class="sw-comp-notice-btn-secondary" type="button" onclick="dismissStewardshipCompNotice()">Remind me later</button></div></div>`;
-  document.body.appendChild(overlay);
-  requestAnimationFrame(() => overlay.classList.add('sw-comp-notice-overlay--visible'));
-}
-function dismissStewardshipCompNotice() {
-  const overlay = document.getElementById('stewardshipCompNoticeOverlay');
-  if (!overlay) return;
-  overlay.classList.remove('sw-comp-notice-overlay--visible');
-  setTimeout(() => overlay.remove(), 200);
 }
 function renderStewardshipUnavailableForTier() {
   const statusEl = document.getElementById('stewardshipStatusLabel');
@@ -136,7 +94,7 @@ function renderStewardshipUnavailableForTier() {
   const recurringPane = document.getElementById('stewardshipRecurringPane');
   const manualIncomePane = document.getElementById('stewardshipManualIncomePane');
   if (statusEl) {
-    statusEl.textContent = 'Parish tier';
+    statusEl.textContent = 'Give + required';
     statusEl.className = 'sw-suite-status-label sw-suite-status--upsell';
   }
   if (planPane) {
@@ -159,53 +117,24 @@ function renderStewardshipPanel() {
   const statusEl = document.getElementById('stewardshipStatusLabel');
   const planPane = document.getElementById('stewardshipPlanPane');
   if (!planPane) return;
-  const sw = stewardshipState.stewardship || {};
   const isActive = moduleIncluded('stewardshipHealth');
-  const isTrialing = sw.status === 'trialing';
-  const isComped = sw.status === 'comped' && sw.comp;
   if (statusEl) {
-    statusEl.textContent = isActive
-      ? sw.includedInParishTier
-        ? 'Included in Parish tier'
-        : isComped
-          ? 'Free — Founding Parish'
-          : isTrialing
-            ? 'Trial active'
-            : 'Active'
-      : 'Parish tier';
+    statusEl.textContent = isActive ? 'Included in your plan' : 'Give + required';
     statusEl.className = 'sw-suite-status-label ' + (isActive ? 'sw-suite-status--active' : 'sw-suite-status--upsell');
   }
   updateStewardshipBadges({ renderPanel: false });
   if (isActive) {
-    renderStewardshipActiveState(planPane, sw, isTrialing);
+    planPane.innerHTML = `<div class="sw-plan-row-inner">
+      <div class="sw-plan-row-copy"><span class="sw-plan-badge">Included</span>
+      <span class="sw-plan-name">Stewardship Health</span>
+      <span class="sw-plan-parish">${escapeHtml(currentParish?.parishName || '')}</span></div>
+      <button class="sw-manage-btn" type="button" onclick="switchTab('settings');selectParishSettings('billing')">Plan &amp; billing</button>
+    </div>`;
+    const finActions = document.getElementById('financialsHeaderActions');
+    if (finActions) finActions.hidden = false;
   } else {
     renderStewardshipUpsellState(planPane);
   }
-}
-function renderStewardshipActiveState(planPane, sw, isTrialing) {
-  const isComped = sw.status === 'comped' && sw.comp;
-  const expiresLabel =
-    isComped && sw.comp.expiresAt
-      ? new Date(sw.comp.expiresAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
-      : '';
-  planPane.innerHTML =
-    '<div class="sw-plan-row-inner"><div class="sw-plan-row-copy"><span class="sw-plan-badge">' +
-    (sw.includedInParishTier ? 'Included' : isComped ? 'Free Year' : isTrialing ? 'Trial' : 'Active') +
-    '</span><span class="sw-plan-name">Stewardship</span><span class="sw-plan-parish">' +
-    escapeHtml(currentParish?.parishName || '') +
-    '</span>' +
-    (isComped
-      ? '<span class="sw-plan-parish" style="opacity:.75;">Founding parish — free through ' +
-        escapeHtml(expiresLabel) +
-        '</span>'
-      : '') +
-    '</div>' +
-    (sw.includedInParishTier || isComped
-      ? ''
-      : '<button class="sw-manage-btn" type="button" onclick="openStewardshipBilling(this)">Manage billing</button>') +
-    '</div>';
-  const finActions = document.getElementById('financialsHeaderActions');
-  if (finActions) finActions.hidden = false;
 }
 function renderStewardshipUpsellState(planPane) {
   planPane.innerHTML = `<div class="sw-upsell-row-inner"><div class="sw-upsell-row-copy"><strong>Stewardship Health · Give +</strong><p>Stewardship reports, pledge context, and giving-health insights are included with Give + and Parish.</p></div><div class="sw-upsell-row-actions"><button class="sw-subscribe-btn" type="button" onclick="switchTab('settings')">Review tier settings</button></div></div>`;
@@ -244,54 +173,6 @@ function renderStewardshipUpsellState(planPane) {
   if (manualIncomePane) {
     manualIncomePane.innerHTML =
       '<div class="sw-tool-locked"><div class="sw-tool-locked-items"><div><span>✓</span> Log weekly cash &amp; check totals</div><div><span>✓</span> Add contributions from Tithe.ly, PayPal, and other giving platforms</div></div><div class="sw-tool-locked-badge">Subscribe to unlock</div></div>';
-  }
-}
-async function startStewardshipSubscription(plan, btn) {
-  if (!currentParish) {
-    setStatus('Load a parish first.', 'error');
-    return;
-  }
-  if (btn) {
-    btn.disabled = true;
-    btn.classList.add('loading');
-  }
-  try {
-    const res = await fetch(stewardshipApi('/subscribe'), {
-      method: 'POST',
-      headers: { ...authHeaders(), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ plan }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Unable to start Stewardship checkout.');
-    if (data.checkoutUrl) window.location.href = data.checkoutUrl;
-  } catch (err) {
-    setStatus(err.message, 'error');
-    if (btn) {
-      btn.disabled = false;
-      btn.classList.remove('loading');
-    }
-  }
-}
-async function openStewardshipBilling(btn) {
-  if (!currentParish) {
-    setStatus('Load a parish first.', 'error');
-    return;
-  }
-  if (btn) {
-    btn.disabled = true;
-    btn.classList.add('loading');
-  }
-  try {
-    const res = await fetch(stewardshipApi('/billing-portal'), { method: 'POST', headers: authHeaders() });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Unable to open Stewardship billing.');
-    if (data.portalUrl) window.location.href = data.portalUrl;
-  } catch (err) {
-    setStatus(err.message, 'error');
-    if (btn) {
-      btn.disabled = false;
-      btn.classList.remove('loading');
-    }
   }
 }
 function selectParishReportingTool(button, focus = true) {

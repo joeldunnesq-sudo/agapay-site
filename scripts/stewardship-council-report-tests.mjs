@@ -11,6 +11,11 @@ import {
   handleStewardshipGivingFunds,
   handleStewardshipGivingHealthScore,
 } from '../src/handlers/stewardship-giving.js';
+import {
+  handleParishStewardshipBillingPortal,
+  handleStewardshipBilling,
+  handleStewardshipBillingPortal,
+} from '../src/handlers/stewardship-billing.js';
 import { handleParishStewardshipMeetings } from '../src/handlers/stewardship-meeting-api.js';
 import { handleParishStewardshipSummary } from '../src/handlers/stewardship.js';
 import { readStewardshipAccountingSnapshot } from '../src/handlers/stewardship-accounting-bridge.js';
@@ -46,6 +51,16 @@ try {
       headers: { Authorization: 'Bearer ' + token },
     });
   const pid = f.registration.parishId;
+  const billingLink = '/parish/dashboard?tab=settings&settings=billing';
+  const legacyPortal = await handleParishStewardshipBillingPortal(request(), f.env, pid);
+  assert.equal(legacyPortal.status, 410);
+  assert.equal((await legacyPortal.json()).settingsUrl, billingLink);
+  assert.equal((await handleParishStewardshipBillingPortal(request('', 'invalid'), f.env, pid)).status, 401);
+  for (const legacyPage of [handleStewardshipBilling, handleStewardshipBillingPortal]) {
+    const redirected = await legacyPage(request('t=synthetic-old-link'), { AGAPAY_PUBLIC_URL: 'https://parish.test' });
+    assert.equal(redirected.status, 303);
+    assert.equal(redirected.headers.get('Location'), 'https://parish.test' + billingLink);
+  }
   f.registration.subscriptionTier = 'parish';
   f.registration.subscriptionStatus = 'trialing';
   f.registration.subscriptionTrialEndsAt = new Date(Date.now() + 86400000).toISOString();
