@@ -15,6 +15,7 @@ import {
 } from '../lib/entitlements.js';
 import { absoluteWebsiteUrl } from './parish.js';
 import {
+  PARISH_BILLING_SETTINGS_PATH,
   centsToDisplay,
   dashboardNav,
   escAttr,
@@ -83,7 +84,7 @@ export function stewardshipHomeHtml(registration: MeetingRegistration, meetings:
       <div class="page-header">
         <div>
           <h1>Stewardship</h1>
-          <p style="color:var(--text-muted);margin:0">Subscription: <span style="color:${statusColor};font-weight:600">${statusLabel}</span> · <a href="/parish/stewardship/billing">Manage billing →</a></p>
+          <p style="color:var(--text-muted);margin:0">Subscription: <span style="color:${statusColor};font-weight:600">${statusLabel}</span> · <a href="${PARISH_BILLING_SETTINGS_PATH}">Manage billing →</a></p>
         </div>
         ${packetsAvailable ? '<a href="/parish/stewardship/annual-meetings/new" class="btn btn-primary">+ New Annual Meeting Packet</a>' : ''}
       </div>
@@ -295,69 +296,6 @@ export function stewardshipHomeHtml(registration: MeetingRegistration, meetings:
     })();
   </script>
 
-  ${stewardshipSessionScript()}
-</body>
-</html>`;
-}
-
-// ─── Billing page ─────────────────────────────────────────────────────────────
-
-export function billingHtml(registration: MeetingRegistration, subscription: unknown, env: Partial<Env>) {
-  const base = absoluteWebsiteUrl(env.AGAPAY_PUBLIC_URL);
-  const status = stewardshipStatus(registration);
-  const periodEnd = registration.stewardshipPeriodEnd
-    ? new Date(registration.stewardshipPeriodEnd * 1000).toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      })
-    : '—';
-
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AGAPAY Stewardship Billing</title>
-  <link rel="stylesheet" href="${base}/site-chrome.css" />
-  <link rel="stylesheet" href="${base}/parish/style.css" />
-  <link rel="stylesheet" href="${base}/styles/stewardship.css" />
-</head>
-<body class="dashboard-body">
-  <div class="dashboard-shell">
-    ${dashboardNav(registration, 'stewardship', base)}
-    <main class="dashboard-main">
-      <div class="page-header">
-        <div>
-          <h1>AGAPAY Stewardship Billing</h1>
-          <p style="color:var(--text-muted);margin:0"><a href="/parish/stewardship">← Back to Stewardship</a></p>
-        </div>
-      </div>
-
-      <div class="module-card" style="max-width:520px">
-        <table class="info-table">
-          <tr><th>Plan</th><td>AGAPAY Stewardship</td></tr>
-          <tr><th>Status</th><td><strong>${escHtml(status)}</strong></td></tr>
-          <tr><th>Renewal Date</th><td>${periodEnd}</td></tr>
-          ${registration.stewardshipCancelAtPeriodEnd ? `<tr><th></th><td style="color:var(--red,#f87171)">Cancels at end of period</td></tr>` : ''}
-        </table>
-
-        ${
-          hasStewardshipToolAccess(registration)
-            ? `
-        <div style="margin-top:1.5rem">
-          <form method="POST" action="/parish/stewardship/billing-portal">
-            <button type="submit" class="btn btn-secondary">Manage Billing in Stripe →</button>
-          </form>
-        </div>`
-            : `
-        <div style="margin-top:1.5rem">
-          <a href="/parish/stewardship" class="btn btn-primary">Back to Stewardship →</a>
-        </div>`
-        }
-      </div>
-    </main>
-  </div>
   ${stewardshipSessionScript()}
 </body>
 </html>`;

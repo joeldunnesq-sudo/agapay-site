@@ -1423,7 +1423,7 @@ export default [
       'no-unused-vars': [
         'error',
         {
-          varsIgnorePattern: '^(dismissStewardshipCompNotice|startStewardshipSubscription|openStewardshipBilling)$',
+          varsIgnorePattern: '^selectParishReportingTool$',
         },
       ],
     },
@@ -1434,7 +1434,7 @@ export default [
       '@typescript-eslint/no-unused-vars': [
         'error',
         {
-          varsIgnorePattern: '^(dismissStewardshipCompNotice|startStewardshipSubscription|openStewardshipBilling)$',
+          varsIgnorePattern: '^selectParishReportingTool$',
         },
       ],
     },

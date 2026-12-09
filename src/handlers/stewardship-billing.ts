@@ -16,7 +16,7 @@ import { requireAdmin } from './admin.js';
 
 import '../lib/core.js';
 
-import { billingHtml } from './stewardship-presentation.js';
+import { PARISH_BILLING_SETTINGS_PATH } from './stewardship-http.js';
 
 import './stewardship-packet-presentation.js';
 
@@ -24,37 +24,16 @@ import './stewardship-financials.js';
 
 import './stewardship-communications.js';
 import {
-  STEWARDSHIP_COMING_SOON,
   STEWARDSHIP_COMP_PROMO_CODE,
   STEWARDSHIP_COMP_PROMO_LIMIT,
   STEWARDSHIP_COMP_PROMO_KV_KEY,
 } from './stewardship-shared.js';
-import {
-  requireParishContext,
-  requireParishApiContext,
-  stewardshipComingSoonJson,
-  stewardshipComingSoonHtml,
-} from './stewardship-shared.js';
+import { requireParishContext, requireParishApiContext } from './stewardship-shared.js';
 import './stewardship.js';
 import './stewardship-meeting-api.js';
 import './stewardship-meeting-pages.js';
 import './stewardship-metrics-page.js';
 import './stewardship-meeting-storage.js';
-export async function stripePlatformPost(env: StewardshipEnvironment, path: string, body: Record<string, string>) {
-  const params = new URLSearchParams(body).toString();
-  const res = await fetch('https://api.stripe.com/v1' + path, {
-    method: 'POST',
-    headers: {
-      Authorization: 'Bearer ' + env.STRIPE_SECRET_KEY,
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body: params,
-  });
-  return res.json() as Promise<{ url?: string; error?: { message?: string } }>;
-}
-
-// ─── Paywall page ─────────────────────────────────────────────────────────────
-
 export async function handleAdminGrantStewardshipComp(request: Request, env: StewardshipEnvironment) {
   if (!(await requireAdmin(request, env))) return unauthorized();
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, { status: 405 });
@@ -102,23 +81,16 @@ export async function handleParishStewardshipBillingPortal(
   env: StewardshipEnvironment,
   parishId: string
 ) {
-  if (!hasProductionStore(env)) return missingProductionStoreResponse();
   const ctx = await requireParishApiContext(request, env, parishId);
   if (!ctx.ok) return ctx.response;
-  const { registration } = ctx;
-  if (STEWARDSHIP_COMING_SOON) return stewardshipComingSoonJson();
-
-  const customerId = registration.stewardshipStripeCustomerId;
-  if (!customerId) return json({ error: 'No Stewardship billing customer found.' }, { status: 400 });
-
-  const portal = await stripePlatformPost(env, '/billing_portal/sessions', {
-    customer: customerId,
-    return_url: absoluteWebsiteUrl(env.AGAPAY_PUBLIC_URL) + '/parish/dashboard?tab=stewardship',
-  });
-  if (portal.error || !portal.url) {
-    return json({ error: portal.error?.message || 'Could not open billing portal.' }, { status: 500 });
-  }
-  return json({ ok: true as const, portalUrl: portal.url });
+  return json(
+    {
+      error: 'Manage the parish subscription in Plan & billing.',
+      code: 'subscription_option_retired',
+      settingsUrl: PARISH_BILLING_SETTINGS_PATH,
+    },
+    { status: 410 }
+  );
 }
 
 // POST /parish/stewardship/subscribe
@@ -135,49 +107,8 @@ export async function handleStewardshipSubscribe(request: Request, env: Stewards
   );
 }
 
-export async function handleStewardshipBilling(request: Request, env: StewardshipEnvironment) {
-  if (!hasProductionStore(env)) return missingProductionStoreResponse();
-  const ctx = await requireParishContext(request, env);
-  if (!ctx.ok) return ctx.response;
-  const { registration } = ctx;
-  if (STEWARDSHIP_COMING_SOON) {
-    return new Response(stewardshipComingSoonHtml(registration, env), {
-      headers: { 'Content-Type': 'text/html;charset=utf-8' },
-    });
-  }
-
-  return new Response(billingHtml(registration, null, env), {
-    headers: { 'Content-Type': 'text/html;charset=utf-8' },
-  });
+export async function handleStewardshipBilling(_request: Request, env: StewardshipEnvironment) {
+  return Response.redirect(absoluteWebsiteUrl(env.AGAPAY_PUBLIC_URL) + PARISH_BILLING_SETTINGS_PATH, 303);
 }
 
-// POST /parish/stewardship/billing-portal
-export async function handleStewardshipBillingPortal(request: Request, env: StewardshipEnvironment) {
-  if (!hasProductionStore(env)) return missingProductionStoreResponse();
-  const ctx = await requireParishContext(request, env);
-  if (!ctx.ok) return ctx.response;
-  const { registration } = ctx;
-  if (STEWARDSHIP_COMING_SOON) {
-    return new Response(stewardshipComingSoonHtml(registration, env), {
-      status: 409,
-      headers: { 'Content-Type': 'text/html;charset=utf-8' },
-    });
-  }
-
-  const customerId = registration.stewardshipStripeCustomerId;
-  if (!customerId) {
-    return Response.redirect(absoluteWebsiteUrl(env.AGAPAY_PUBLIC_URL) + '/parish/stewardship', 303);
-  }
-
-  const base = absoluteWebsiteUrl(env.AGAPAY_PUBLIC_URL);
-  const portal = await stripePlatformPost(env, '/billing_portal/sessions', {
-    customer: customerId,
-    return_url: base + '/parish/stewardship/billing',
-  });
-
-  if (portal.error || !portal.url) {
-    return json({ error: 'Could not open billing portal.' }, { status: 500 });
-  }
-
-  return Response.redirect(portal.url, 303);
-}
+export const handleStewardshipBillingPortal = handleStewardshipBilling;
