@@ -724,6 +724,8 @@ try {
       await page.getByRole('button', { name: /^Council Financial Packet/ }).click();
       await council.getByRole('heading', { name: 'Parish council financial packet' }).waitFor();
       assert.ok(await council.evaluate((element) => element.scrollWidth <= element.clientWidth + 1));
+      await page.reload();
+      await council.getByRole('heading', { name: 'Parish council financial packet' }).waitFor();
       assert.equal(await pane.isVisible(), false);
       await page.evaluate((session) => sessionStorage.setItem('agapay.accountingStaff.synthetic-parish', session), accountingSession);
       await page.setViewportSize({ width: 1280, height: 720 });

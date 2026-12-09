@@ -110,6 +110,7 @@ export interface ParishRouteContext<TEnv, TExecutionContext> {
   actions: ParishActions<TEnv, TExecutionContext>;
 }
 
+import { handleParishAccountingReports } from '../handlers/parish-accounting-reports.js';
 import { handleParishOutsideGifts } from '../handlers/parish-outside-gifts.js';
 import { handleParishThisWeek } from '../handlers/parish-this-week.js';
 import { handleParishFastReminders } from '../handlers/fast-reminders.js';
@@ -212,6 +213,9 @@ export async function routeParishRequest<TEnv extends Env, TExecutionContext>({
   const slashIndex = remainder.indexOf('/');
   const parishId = decodeURIComponent(slashIndex < 0 ? remainder : remainder.slice(0, slashIndex));
   const suffix = slashIndex < 0 ? '' : remainder.slice(slashIndex);
+  if (suffix.startsWith('/accounting-reports/')) {
+    return handleParishAccountingReports(request, env, parishId, suffix.slice('/accounting-reports'.length));
+  }
   if (suffix === '/this-week') return handleParishThisWeek(request, env, parishId);
   if (suffix === '/fast-reminders') return handleParishFastReminders(request, env, parishId);
   if (suffix === '/outside-gifts' || suffix.startsWith('/outside-gifts/')) {
