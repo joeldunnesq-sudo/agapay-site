@@ -261,14 +261,14 @@ function restrictionLabel(value: string) {
 
 let accountingWorkspaceReady: Promise<void> | undefined;
 let accountingWorkspaceLoadRequest = 0;
-let requestedAccountingEntry: 'overview' | 'reports' | undefined;
+let requestedAccountingEntry: 'overview' | 'reports' | 'council' | undefined;
 
 function openRequestedAccountingEntry() {
   if (!requestedAccountingEntry || activeTab !== 'accounting') return false;
   const entry = requestedAccountingEntry;
   requestedAccountingEntry = undefined;
   if (entry === 'reports') openAccountingWorkspace('reports');
-  else setAccountingView('overview');
+  else setAccountingView(entry);
   return true;
 }
 
@@ -357,10 +357,11 @@ Object.assign(window, { openAccountingRecovery });
 
 window.ParishFeatureRegistry.register('accounting', {
   load: (entry) => {
-    if (entry === 'reports') requestedAccountingEntry = entry;
+    if (entry === 'reports' || entry === 'council') requestedAccountingEntry = entry;
     if (
       entry === 'overview' &&
       (requestedAccountingEntry === 'reports' ||
+        requestedAccountingEntry === 'council' ||
         accountingView === 'reports' ||
         accountingView === 'council' ||
         (accountingView === 'workspace' && accountingSelectedWorkspace === 'reports'))

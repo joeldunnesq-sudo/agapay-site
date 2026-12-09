@@ -99,7 +99,11 @@ assert.ok(
     dashboard.indexOf('/parish/features/sacraments.js?')
 );
 assert.doesNotMatch(core, /function loadAccountingTab/);
-assert.match(core, /loadRegisteredParishFeature\('accounting', routeTab === 'accounting-reports-books' \? 'reports' : 'overview'\)/);
+assert.match(
+  core,
+  /routeTab === 'accounting-reports-council' \? 'council' : protectedReport \? 'reports' : 'overview'/
+);
+assert.match(core, /loadRegisteredParishFeature\('accounting', accountingEntry\)/);
 assert.match(accounting, /ParishFeatureRegistry\.register\('accounting'/);
 assert.match(core, /function accountingStaffSession\(/, 'shared authentication must work without feature scripts');
 assert.doesNotMatch(core, /function (loadBookstoreCatalogTab|switchCommerceProduct|loadEventsOversightPanel)/);

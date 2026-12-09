@@ -17,5 +17,6 @@ export function stewardshipGivingSummary(
     parishId: string,
     startDate: string,
     endDate: string
-  ) => Promise<number>
+  ) => Promise<number>,
+  cutoff?: { throughDate: string; nextDate: string }
 ): Promise<GivingSummaryResult>;

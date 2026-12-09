@@ -50,14 +50,15 @@ export async function stewardshipGivingSummary(
   env: Pick<Env, 'AGAPAY_DB'>,
   parishId: string,
   year: number,
-  manualIncomeTotalCents: typeof readManualIncome
+  manualIncomeTotalCents: typeof readManualIncome,
+  cutoff?: { throughDate: string; nextDate: string }
 ): Promise<StewardshipGivingSummary> {
   const yearStart = `${year}-01-01`;
-  const yearEnd = `${year}-12-31`;
+  const yearEnd = cutoff?.throughDate || `${year}-12-31`;
 
   const today = new Date();
   // Explicit conversion retains the numeric coercion used by Date subtraction.
-  const dayOfYear = Math.max(1, Math.ceil((Number(today) - Number(new Date(`${year}-01-01`))) / 86400000));
+  const dayOfYear = Math.max(1, Math.ceil((Number(cutoff ? new Date(cutoff.nextDate) : today) - Number(new Date(yearStart))) / 86400000));
   const daysInYear = year % 4 === 0 ? 366 : 365;
 
   const [pledgeRow, actualRow, priorRow, manualCurrentCents, manualPriorCents] = await Promise.all([
@@ -102,7 +103,7 @@ export async function stewardshipGivingSummary(
   const totalActual = (actualRow?.total_actual_cents || 0) + manualCurrentCents;
   const totalPrior = (priorRow?.total_prior_cents || 0) + manualPriorCents;
   const runRate = Math.round((totalActual / dayOfYear) * daysInYear);
-  const pledgeActual = await parishPledgeReceivedCents(env, parishId, year);
+  const pledgeActual = await parishPledgeReceivedCents(env, parishId, year, cutoff);
   const fulfillment = totalPledged > 0 ? Math.round((pledgeActual / totalPledged) * 100) : null;
   const avgPerDonor = (actualRow?.active_donors || 0) > 0 ? Math.round(totalActual / actualRow!.active_donors) : 0;
 

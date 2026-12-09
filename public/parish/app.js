@@ -50,12 +50,13 @@ function switchTab(tab, recordHistory = true) {
   if (tab === 'commerce') tab = 'bookstore';
   if (tab === 'funds') tab = 'options';
   if (tab === 'accounting-reports' && !parishReportingAvailable()) tab = 'accounting-reports-books';
-  if (tab === 'accounting-reports-books' && !accountingReportsAvailable()) {
+  if (['accounting-reports-books', 'accounting-reports-council'].includes(tab) && !accountingReportsAvailable()) {
     tab = parishReportingAvailable() ? 'accounting-reports' : 'accounting';
   }
   const routeTab = tab;
-  const navigationTab = tab === 'accounting-reports-books' ? 'accounting-reports' : tab;
-  if (tab === 'accounting-reports-books') tab = 'accounting';
+  const protectedReport = ['accounting-reports-books', 'accounting-reports-council'].includes(tab);
+  const navigationTab = protectedReport ? 'accounting-reports' : tab;
+  if (protectedReport) tab = 'accounting';
   const panel = document.getElementById('tab-' + tab);
   if (!panel) {
     setStatus('That dashboard section is unavailable. Your current page was left open.', 'error');
@@ -133,10 +134,9 @@ function switchTab(tab, recordHistory = true) {
   if (tab === 'directory' && moduleIncluded('directory')) loadRegisteredParishFeature('directory');
   if (tab === 'library') loadRegisteredParishFeature('library');
   if (tab === 'communications') loadRegisteredParishFeature('koinonia');
-  const accountingLoad =
-    tab === 'accounting'
-      ? loadRegisteredParishFeature('accounting', routeTab === 'accounting-reports-books' ? 'reports' : 'overview')
-      : null;
+  const accountingEntry =
+    routeTab === 'accounting-reports-council' ? 'council' : protectedReport ? 'reports' : 'overview';
+  const accountingLoad = tab === 'accounting' ? loadRegisteredParishFeature('accounting', accountingEntry) : null;
   if (tab === 'bookstore') loadRegisteredParishFeature('commerce');
   content?.scrollTo({ top: 0, behavior: 'smooth' });
   if (window.matchMedia('(max-width: 760px)').matches) window.scrollTo({ top: 0, behavior: 'smooth' });

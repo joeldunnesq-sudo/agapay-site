@@ -1,8 +1,8 @@
 'use strict';
 
-/* global currentParish, authHeaders, escapeHtml, escapeAttr, fmtDollars, swNumber, gmKpi, stewardshipApi, parishReportingAvailable */
+/* global currentParish, authHeaders, escapeHtml, escapeAttr, fmtDollars, swNumber, gmKpi, stewardshipApi, parishReportingAvailable, downloadBlob */
 /* exported renderGivingMetrics, ensureDiocesanStatisticsCard, loadDiocesanStatisticsPreview,
-  downloadDiocesanStatisticsReport, saveDiocesanStatisticsTotals, readStewardshipGivingReport, loadGivingPledgesReport */
+  downloadDiocesanStatisticsReport, saveDiocesanStatisticsTotals, readStewardshipGivingReport, loadGivingPledgesReport, downloadGivingPledgesPdf */
 
 // Visual report summary. All amounts come from the existing giving APIs.
 function swReportAmount(value: number | null | undefined) {
@@ -42,11 +42,12 @@ function swReportBudget(s: StewardshipSummaryView, year: number) {
     <p class="sw-chart-note">Expected giving follows the elapsed portion of the year. The projection estimates year-end giving at the current pace.</p></section>`;
 }
 
+function givingReportFunds(f: StewardshipFundsView) {
+  return (f.funds || []).filter((fund) => fund.total_cents > 0).sort((a, b) => b.total_cents - a.total_cents);
+}
+
 function swReportFunds(f: StewardshipFundsView, retry = 'loadGivingMetricsPanel()', heading = 'h3') {
-  const funds = (f.funds || [])
-    .filter((fund) => fund.total_cents > 0)
-    .slice()
-    .sort((a, b) => b.total_cents - a.total_cents);
+  const funds = givingReportFunds(f);
   const total = funds.reduce((sum, fund) => sum + fund.total_cents, 0);
   const rows = funds
     .map((fund, index) => {
@@ -76,11 +77,13 @@ function renderGivingMetrics(s: StewardshipSummaryView, f: StewardshipFundsView,
     <div class="sw-report-chart-grid">${swReportBudget(s, year)}${swReportFunds(f)}</div>${prior}`;
 }
 
-async function readStewardshipGivingReport(year: number, signal?: AbortSignal) {
+async function readStewardshipGivingReport(year: number, signal?: AbortSignal, month = '') {
+  const query = new URLSearchParams({ year: String(year) });
+  if (month) query.set('month', month);
   const options = { headers: authHeaders(), signal };
   const [summaryResponse, fundsResponse] = await Promise.all([
-    fetch(stewardshipApi('/giving/summary?year=' + year), options),
-    fetch(stewardshipApi('/giving/funds?year=' + year), options).catch(() => null),
+    fetch(stewardshipApi('/giving/summary?' + query), options),
+    fetch(stewardshipApi('/giving/funds?' + query), options).catch(() => null),
   ]);
   const summary = (await summaryResponse.json().catch(() => ({}))) as StewardshipSummaryView & {
     detail?: string;
@@ -96,16 +99,15 @@ async function readStewardshipGivingReport(year: number, signal?: AbortSignal) {
   };
 }
 
-function givingPledgeProgress(summary: StewardshipSummaryView, isCurrentYear: boolean) {
-  const {
-    total_pledged_cents: goal,
-    pledge_actual_cents: received,
-    day_of_year: elapsed,
-    days_in_year: days,
-  } = summary;
+function expectedGivingPledges(summary: StewardshipSummaryView, compare: boolean) {
+  const { total_pledged_cents: goal, day_of_year: elapsed, days_in_year: days } = summary;
+  return goal > 0 && compare && elapsed > 0 && days > 0 ? Math.round(goal * Math.min(1, elapsed / days)) : null;
+}
+
+function givingPledgeProgress(summary: StewardshipSummaryView, compare: boolean) {
+  const { total_pledged_cents: goal, pledge_actual_cents: received } = summary;
   const hasGoal = goal > 0;
-  const expected =
-    hasGoal && isCurrentYear && elapsed > 0 && days > 0 ? Math.round(goal * Math.min(1, elapsed / days)) : null;
+  const expected = expectedGivingPledges(summary, compare);
   const fulfillment = hasGoal && received != null ? Math.round((received / goal) * 100) : null;
   const gap = expected !== null && received != null ? received - expected : null;
   const pace =
@@ -134,27 +136,124 @@ function givingPledgeProgress(summary: StewardshipSummaryView, isCurrentYear: bo
 function renderGivingPledgesReport(
   summary: StewardshipSummaryView,
   funds: StewardshipFundsView,
-  year: number,
-  now: Date
+  period: GivingPledgesPeriod
 ) {
-  const isCurrentYear = year === now.getFullYear();
-  const through = isCurrentYear
-    ? now.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-    : 'December 31, ' + year;
   return `<div class="giving-pledge-overview">
     <div class="giving-pledge-total">
-      <span>Total giving</span><strong>${swReportAmount(summary.total_actual_cents)}</strong>
-      <span>${escapeHtml(currentParish?.parishName || 'Parish')} · January 1–${through}</span>
+      <span>${escapeHtml(period.title)}</span><strong>${swReportAmount(period.amount)}</strong>
+      <span>${escapeHtml(currentParish?.parishName || 'Parish')} · ${escapeHtml(period.range)}</span>
     </div>
     <dl class="giving-pledge-totals">
       <div><dt>Total pledged</dt><dd>${swReportAmount(summary.total_pledged_cents)}</dd></div>
-      <div><dt>Received toward pledges</dt><dd>${swReportAmount(summary.pledge_actual_cents)}</dd></div>
+      <div><dt>${period.pledgeLabel}</dt><dd>${swReportAmount(summary.pledge_actual_cents)}</dd></div>
     </dl>
   </div>
   <div class="sw-report-chart-grid giving-pledge-charts">
-    ${givingPledgeProgress(summary, isCurrentYear)}
+    ${givingPledgeProgress(summary, period.comparison)}
     ${swReportFunds(funds, 'loadGivingPledgesReport()', 'h4')}
   </div>`;
+}
+
+interface GivingPledgesPeriod {
+  amount: number | undefined;
+  range: string;
+  title: string;
+  pledgeLabel: string;
+  comparison: boolean;
+}
+
+function givingPledgesPeriod(
+  summary: StewardshipSummaryView,
+  year: number,
+  month: string,
+  now: Date
+): GivingPledgesPeriod {
+  if (month && summary.month_label && summary.through_date) {
+    const dates = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    const through = dates.format(new Date(summary.through_date));
+    return {
+      amount: summary.month_actual_cents,
+      range: `${summary.month_label} · through ${through}`,
+      title: `Giving in ${summary.month_label}`,
+      pledgeLabel: 'Received toward pledges · YTD',
+      comparison: true,
+    };
+  }
+  const currentYear = year === now.getFullYear();
+  const through = currentYear
+    ? now.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+    : 'December 31, ' + year;
+  return {
+    amount: summary.total_actual_cents,
+    range: 'January 1–' + through,
+    title: 'Total giving',
+    pledgeLabel: 'Received toward pledges',
+    comparison: currentYear,
+  };
+}
+
+function givingPledgesPdf(
+  summary: StewardshipSummaryView,
+  funds: StewardshipFundsView,
+  period: GivingPledgesPeriod,
+  monthly: boolean
+): AccountingStatement {
+  const expected = expectedGivingPledges(summary, period.comparison);
+  const rows: AccountingStatement['rows'] = [
+    { kind: 'grand', cells: [period.title, period.amount] },
+    { kind: 'section', cells: [monthly ? 'Pledge progress through the reporting date' : 'Pledge progress'] },
+    { kind: 'detail', cells: ['Annual pledges', summary.total_pledged_cents] },
+    { kind: 'detail', cells: [period.pledgeLabel, summary.pledge_actual_cents] },
+  ];
+  if (expected !== null)
+    rows.push({ kind: 'detail', cells: ['Expected pledge receipts by the reporting date', expected] });
+  if (summary.total_pledged_cents > 0 && summary.pledge_actual_cents != null) {
+    const pct = Math.round((summary.pledge_actual_cents / summary.total_pledged_cents) * 100);
+    rows.push({ kind: 'detail', cells: [`Pledge fulfillment: ${pct}% of annual pledges received`] });
+  }
+  rows.push({ kind: 'section', cells: ['Giving by Fund'] });
+  const listed = givingReportFunds(funds);
+  if (funds.error) rows.push({ kind: 'detail', cells: ['Fund breakdown unavailable when this report was generated.'] });
+  else if (!listed.length) rows.push({ kind: 'detail', cells: ['No fund giving recorded for this period.'] });
+  else for (const fund of listed) rows.push({ kind: 'detail', cells: [fund.fund_name, fund.total_cents] });
+  const notes = ['Total giving includes eligible outside gifts. The fund breakdown shows recorded AGAPAY gifts.'];
+  if (expected !== null) notes.push('Expected receipts assume pledges are fulfilled evenly through the year.');
+  if (monthly)
+    notes.push(
+      'Monthly giving and fund figures cover the selected month. Pledge receipts are cumulative through the reporting date.'
+    );
+  return {
+    title: monthly ? 'Giving & Pledges - Monthly Council Report' : 'Giving & Pledges',
+    parish: currentParish?.parishName || 'Parish',
+    period: period.range,
+    basis: 'Recorded gifts',
+    currency: 'USD',
+    columns: [{ label: 'Measure' }, { label: 'Amount', money: true }],
+    rows,
+    notes,
+  };
+}
+
+let givingPledgesDownload: { parishId: string; report: AccountingStatement; filename: string } | undefined;
+
+async function downloadGivingPledgesPdf(button: HTMLButtonElement) {
+  const download = givingPledgesDownload;
+  if (!download || currentParish?.parishId !== download.parishId || !parishReportingAvailable()) return;
+  const status = document.getElementById('givingPledgesDownloadStatus');
+  button.disabled = true;
+  if (status) status.textContent = 'Preparing PDF…';
+  try {
+    const { createAccountingReportPdf } = await import('/parish/accounting-report-pdf.js?v=20261103treasurer1');
+    const bytes = await createAccountingReportPdf(download.report);
+    if (currentParish?.parishId !== download.parishId || !parishReportingAvailable()) return;
+    downloadBlob(download.filename, new Blob([bytes], { type: 'application/pdf' }));
+    if (status && download === givingPledgesDownload) status.textContent = 'PDF ready.';
+  } catch (error) {
+    if (status && download === givingPledgesDownload)
+      status.textContent = (error as Error).message || 'Unable to download the PDF.';
+  } finally {
+    if (download === givingPledgesDownload) button.disabled = false;
+  }
 }
 
 let givingPledgesReportRequest: AbortController | undefined;
@@ -163,8 +262,20 @@ async function loadGivingPledgesReport() {
   const pane = document.getElementById('givingPledgesReport');
   const yearSelect = document.querySelector<HTMLSelectElement>('#givingPledgesYear');
   const printButton = document.querySelector<HTMLButtonElement>('#givingPledgesPrint');
+  const downloadButton = document.querySelector<HTMLButtonElement>('#givingPledgesDownload');
+  const monthly = document.querySelector<HTMLSelectElement>('#givingPledgesFrequency')?.value === 'monthly';
+  const monthInput = document.querySelector<HTMLInputElement>('#givingPledgesMonth');
   const parishId = currentParish?.parishId;
-  if (!pane || !yearSelect || !printButton || !parishId || !parishReportingAvailable()) return;
+  if (
+    !pane ||
+    !yearSelect ||
+    !monthInput ||
+    !printButton ||
+    !downloadButton ||
+    !parishId ||
+    !parishReportingAvailable()
+  )
+    return;
   const now = new Date();
   const currentYear = now.getFullYear();
   if (!yearSelect.options.length) {
@@ -172,19 +283,39 @@ async function loadGivingPledgesReport() {
       yearSelect.add(new Option(String(year), String(year)));
     }
   }
-  const year = Number(yearSelect.value);
+  const monthKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  monthInput.max = monthKey(now);
+  monthInput.min = '2000-01';
+  monthInput.value ||= monthKey(new Date(currentYear, now.getMonth() - 1, 1));
+  yearSelect.closest('label')!.hidden = monthly;
+  monthInput.closest('label')!.hidden = !monthly;
+  const month = monthly ? monthInput.value : '';
+  const year = monthly ? Number(month.slice(0, 4)) : Number(yearSelect.value);
   givingPledgesReportRequest?.abort();
   const request = new AbortController();
   givingPledgesReportRequest = request;
   const isCurrent = () => !request.signal.aborted && pane.isConnected && currentParish?.parishId === parishId;
   printButton.disabled = true;
+  downloadButton.disabled = true;
+  givingPledgesDownload = undefined;
+  const status = document.getElementById('givingPledgesDownloadStatus');
+  if (status) status.textContent = '';
   pane.setAttribute('aria-busy', 'true');
   pane.innerHTML = '<p class="sw-tool-loading" role="status">Generating giving report…</p>';
   try {
-    const { summary, funds } = await readStewardshipGivingReport(year, request.signal);
+    const { summary, funds } = await readStewardshipGivingReport(year, request.signal, month);
     if (!isCurrent()) return;
-    pane.innerHTML = renderGivingPledgesReport(summary, funds, year, now);
+    if (monthly && (!summary.month_label || !summary.through_date))
+      throw new Error('Choose a reporting month to generate the monthly report.');
+    const period = givingPledgesPeriod(summary, year, month, now);
+    pane.innerHTML = renderGivingPledgesReport(summary, funds, period);
+    givingPledgesDownload = {
+      parishId,
+      report: givingPledgesPdf(summary, funds, period, monthly),
+      filename: `agapay-giving-pledges-${month || year}.pdf`,
+    };
     printButton.disabled = false;
+    downloadButton.disabled = false;
   } catch (error) {
     if (!isCurrent()) return;
     pane.innerHTML = `<p role="alert">${escapeHtml((error as Error).message)}</p>

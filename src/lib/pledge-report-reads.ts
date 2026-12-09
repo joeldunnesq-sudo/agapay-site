@@ -30,7 +30,8 @@ export type AugmentedPledgeSummary<Summary extends PledgeSummary> = Omit<
 export async function outsidePledgeGiving(
   env: DatabaseReadEnv,
   parishId: string,
-  year: number
+  year: number,
+  throughDate: string | null = null
 ): Promise<OutsidePledgeRow[]> {
   if (!env.AGAPAY_DB) return [];
   try {
@@ -41,9 +42,10 @@ export async function outsidePledgeGiving(
       FROM manual_income_entries m JOIN outside_gift_details d ON d.gift_id=m.id AND d.parish_id=m.parish_id
       LEFT JOIN donor_offerings o ON o.id=d.giver_reference_id AND o.parish_id=d.parish_id
       WHERE d.parish_id=? AND d.record_state='active' AND d.giving_kind='pledge' AND d.pledge_year=? AND m.contribution_eligible=1
+      AND (? IS NULL OR m.entry_date <= ?)
       GROUP BY donor_email`
     )
-      .bind(parishId, year)
+      .bind(parishId, year, throughDate, throughDate)
       .all<OutsidePledgeRow>();
     return result.results;
   } catch (error) {
@@ -58,7 +60,8 @@ export async function outsidePledgeGiving(
 export async function parishPledgeReceivedCents(
   env: Pick<Env, 'AGAPAY_DB'>,
   parishId: string,
-  year: number
+  year: number,
+  cutoff?: { throughDate: string; nextDate: string }
 ): Promise<number> {
   const online = await env.AGAPAY_DB.prepare(
     `SELECT COALESCE(SUM(COALESCE(json_extract(o.data,'$.giftAmountCents'),json_extract(o.data,'$.amountCents'),0)),0) cents
@@ -67,11 +70,11 @@ export async function parishPledgeReceivedCents(
     AND lower(COALESCE(json_extract(o.data,'$.giftType'),'stewardship')) IN ('stewardship','general')
     AND EXISTS(SELECT 1 FROM household_pledges p WHERE p.parish_id=o.parish_id AND lower(p.donor_email)=lower(o.donor_email) AND p.fiscal_year=? AND p.target_amount_cents>0)`
   )
-    .bind(parishId, `${year}-01-01`, `${year + 1}-01-01`, year)
+    .bind(parishId, `${year}-01-01`, cutoff?.nextDate || `${year + 1}-01-01`, year)
     .first<{ cents: unknown }>();
   return (
     Number(online!.cents) +
-    (await outsidePledgeGiving(env, parishId, year)).reduce((sum, row) => sum + Number(row.given_cents), 0)
+    (await outsidePledgeGiving(env, parishId, year, cutoff?.throughDate)).reduce((sum, row) => sum + Number(row.given_cents), 0)
   );
 }
 

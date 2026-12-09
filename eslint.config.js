@@ -1048,6 +1048,7 @@ export default [
         gmKpi: 'readonly',
         stewardshipApi: 'readonly',
         parishReportingAvailable: 'readonly',
+        downloadBlob: 'readonly',
       },
     },
     rules: {
@@ -1055,7 +1056,7 @@ export default [
         'error',
         {
           varsIgnorePattern:
-            '^(renderGivingMetrics|ensureDiocesanStatisticsCard|loadDiocesanStatisticsPreview|downloadDiocesanStatisticsReport|saveDiocesanStatisticsTotals|readStewardshipGivingReport|loadGivingPledgesReport)$',
+            '^(renderGivingMetrics|ensureDiocesanStatisticsCard|loadDiocesanStatisticsPreview|downloadDiocesanStatisticsReport|saveDiocesanStatisticsTotals|readStewardshipGivingReport|loadGivingPledgesReport|downloadGivingPledgesPdf)$',
         },
       ],
     },
@@ -1067,7 +1068,7 @@ export default [
         'error',
         {
           varsIgnorePattern:
-            '^(renderGivingMetrics|saveDiocesanStatisticsTotals|loadDiocesanStatisticsPreview|downloadDiocesanStatisticsReport|readStewardshipGivingReport|loadGivingPledgesReport)$',
+            '^(renderGivingMetrics|saveDiocesanStatisticsTotals|loadDiocesanStatisticsPreview|downloadDiocesanStatisticsReport|readStewardshipGivingReport|loadGivingPledgesReport|downloadGivingPledgesPdf)$',
         },
       ],
     },

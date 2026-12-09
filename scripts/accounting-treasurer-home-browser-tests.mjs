@@ -116,7 +116,7 @@ try {
           totals: { revenue: 156000, expenses: 62000, changeInNetAssets: 94000 },
         },
       },
-      '/reports/statement-of-financial-position': { report: {} },
+      '/reports/statement-of-financial-position': { report: { totals: { assets: 243580, liabilities: 58120, netAssets: 185460 } } },
       '/reports/fund-activity': {
         report: { rows: [{ fundId: fund.id, name: fund.name, restrictionType: 'unrestricted', endingBalance: 94000 }] },
       },
@@ -280,7 +280,7 @@ try {
         body: { budgets: [{ id: 'approved-budget', fiscalYearId: fiscal.id, versionNumber: 2, status: 'approved' }] },
       };
       api['/accounting/budgets/approved-budget/variance'] = {
-        body: { report: { budget: { name: 'Parish plan', versionNumber: 2 }, throughDate: '2026-10-31', rows: [] } },
+        body: { report: { budget: { name: 'Parish plan', versionNumber: 2 }, throughDate: '2026-10-31', rows: [{ category: 'revenue', budget: 180000, actual: 156000 }, { category: 'expense', budget: 70000, actual: 62000 }] } },
       };
     }
     api['/accounting/journals'] = (request) => {
@@ -447,10 +447,11 @@ try {
       };
     };
     api['/accounting/migration/sessions'] = { body: { sessions: [] } };
+    api['/stewardship/attendance'] = { body: { points: [], summary: {}, range: { weeks: 52 } } };
     const fixture = await openParishFixture(
       browser,
       () => ({
-        parish: { ...parish, accountingAvailable: true, entitlements: { modules: { accounting: { included: true } } } },
+        parish: { ...parish, subscriptionTier: 'parish', accountingAvailable: true, entitlements: { modules: { stewardshipHealth: { included: true }, accounting: { included: true } } } },
       }),
       api
     );
@@ -474,6 +475,7 @@ try {
       const accountingNav = page.locator('#nav-accounting');
       const reportsNav = page.locator('#nav-tier-giving-plus #nav-accounting-reports');
       await reportsNav.click();
+      await page.locator('#parishReportsAccounting').click();
       await pane.getByRole('heading', { name: 'Accounting reports', exact: true }).waitFor();
       assert.equal(await reportsNav.getAttribute('aria-current'), 'page');
       assert.equal(await pane.getByRole('button', { name: /Report library/ }).count(), 1);
@@ -545,6 +547,7 @@ try {
       await pane.getByText('Retired building fund', { exact: true }).waitFor();
       assert.equal(await pane.getByRole('button', { name: 'Open fund report', exact: true }).count(), 0);
       await reportsNav.click();
+      await page.locator('#parishReportsAccounting').click();
       await pane.getByRole('button', { name: /Report library/ }).click();
       await pane.getByRole('searchbox', { name: 'Find a report' }).fill('cash flows');
       await pane.getByRole('button', { name: /Statement of Cash Flows/ }).waitFor();
@@ -641,16 +644,27 @@ try {
       }
 
       await reportsNav.click();
-      await pane.getByRole('button', { name: /^Council packet/ }).click();
-      await pane.getByLabel('From', { exact: true }).fill('2026-01-01');
-      await pane.getByLabel('Through', { exact: true }).fill('2026-10-31');
-      await pane.getByRole('button', { name: 'Prepare packet', exact: true }).click();
+      assert.equal(await page.getByRole('button', { name: /^Monthly Financial Summary/ }).count(), 0);
+      await page.getByRole('button', { name: /^Council Financial Packet/ }).click();
       await pane.getByRole('heading', { name: 'Parish council financial packet' }).waitFor();
       assert.equal(await pane.getByText('Parish plan · Version 2').count(), parishTier ? 1 : 0);
+      if (parishTier) {
+        await pane.getByRole('heading', { name: 'Budget vs. Actual' }).waitFor();
+        await pane.getByText('$240.00 below plan', { exact: true }).waitFor();
+        await pane.getByText('$80.00 under budget', { exact: true }).waitFor();
+      }
+      await pane.locator('#accountingCouncilDocument table').first().getByText('Closing month', { exact: true }).waitFor();
+      await pane.getByRole('heading', { name: 'Processing and platform expenses', exact: true }).waitFor();
+      await pane.getByRole('columnheader', { name: 'Opening', exact: true }).waitFor();
+      await pane.getByRole('heading', { name: 'Balance sheet', exact: true }).waitFor();
       const printed = page.waitForEvent('popup');
       await pane.getByRole('button', { name: 'Print packet', exact: true }).click();
       const printWindow = await printed;
       await printWindow.getByRole('heading', { name: 'Fund balances' }).waitFor();
+      if (parishTier) {
+        const track = printWindow.locator('.acct-council-budget-track').first();
+        assert.ok(await track.evaluate((node) => node.getBoundingClientRect().height > 0));
+      }
       await printWindow.close();
       await accountingNav.click();
       if (parishTier) {
@@ -749,6 +763,7 @@ try {
         .waitFor();
       await page.getByRole('button', { name: 'Overview', exact: true }).click();
       await reportsNav.click();
+      await page.locator('#parishReportsAccounting').click();
       await pane.getByRole('button', { name: /Report library/ }).click();
       await pane.getByRole('button', { name: /Income and expenses/ }).click();
       await pane.locator('input[name="start"]').waitFor();
