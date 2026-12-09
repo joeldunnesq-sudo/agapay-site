@@ -219,7 +219,7 @@ function openRequestedAccountingEntry() {
   const entry = requestedAccountingEntry;
   requestedAccountingEntry = void 0;
   if (entry === 'reports') openAccountingWorkspace('reports');
-  else setAccountingView('overview');
+  else setAccountingView(entry);
   return true;
 }
 async function loadParishAccounting(force = false) {
@@ -301,10 +301,11 @@ async function openAccountingRecovery(button) {
 Object.assign(window, { openAccountingRecovery });
 window.ParishFeatureRegistry.register('accounting', {
   load: (entry) => {
-    if (entry === 'reports') requestedAccountingEntry = entry;
+    if (entry === 'reports' || entry === 'council') requestedAccountingEntry = entry;
     if (
       entry === 'overview' &&
       (requestedAccountingEntry === 'reports' ||
+        requestedAccountingEntry === 'council' ||
         accountingView === 'reports' ||
         accountingView === 'council' ||
         (accountingView === 'workspace' && accountingSelectedWorkspace === 'reports'))

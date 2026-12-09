@@ -919,8 +919,11 @@ function updateTierScopedNavigation() {
     .forEach((item) => {
       item.hidden = !accountingReportsAvailable() && !parishReportingAvailable();
     });
-  const reportingAccountingLink = document.getElementById('parishReportsAccounting');
-  if (reportingAccountingLink) reportingAccountingLink.hidden = !accountingReportsAvailable();
+  const monthly = document.getElementById('parishReportsMonthly');
+  if (monthly) monthly.hidden = accountingReportsAvailable();
+  document.querySelectorAll<HTMLElement>('#parishReportsAccounting, #parishReportsCouncil').forEach((entry) => {
+    entry.hidden = !accountingReportsAvailable();
+  });
   if (accountingNav)
     accountingNav.title = accountingIncluded ? 'Accounting workspace' : 'Requires Accounting add-on or Parish';
   document.querySelectorAll<HTMLElement>('.mobile-tab-link[data-nav-tab="stewardship"]').forEach((el) => {

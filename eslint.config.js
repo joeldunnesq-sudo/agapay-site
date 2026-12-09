@@ -1046,6 +1046,9 @@ export default [
         fmtDollars: 'readonly',
         swNumber: 'readonly',
         gmKpi: 'readonly',
+        stewardshipApi: 'readonly',
+        parishReportingAvailable: 'readonly',
+        downloadBlob: 'readonly',
       },
     },
     rules: {
@@ -1053,7 +1056,7 @@ export default [
         'error',
         {
           varsIgnorePattern:
-            '^(renderGivingMetrics|ensureDiocesanStatisticsCard|loadDiocesanStatisticsPreview|downloadDiocesanStatisticsReport|saveDiocesanStatisticsTotals)$',
+            '^(renderGivingMetrics|ensureDiocesanStatisticsCard|loadDiocesanStatisticsPreview|downloadDiocesanStatisticsReport|saveDiocesanStatisticsTotals|readStewardshipGivingReport|loadGivingPledgesReport|downloadGivingPledgesPdf)$',
         },
       ],
     },
@@ -1065,7 +1068,7 @@ export default [
         'error',
         {
           varsIgnorePattern:
-            '^(renderGivingMetrics|saveDiocesanStatisticsTotals|loadDiocesanStatisticsPreview|downloadDiocesanStatisticsReport)$',
+            '^(renderGivingMetrics|saveDiocesanStatisticsTotals|loadDiocesanStatisticsPreview|downloadDiocesanStatisticsReport|readStewardshipGivingReport|loadGivingPledgesReport|downloadGivingPledgesPdf)$',
         },
       ],
     },
@@ -1413,6 +1416,7 @@ export default [
         loadStewardshipAttendancePanel: 'readonly',
         loadStewardshipMonthlyFinancialPreview: 'readonly',
         loadDiocesanStatisticsPreview: 'readonly',
+        loadGivingPledgesReport: 'readonly',
         ensureDiocesanStatisticsCard: 'readonly',
         escapeHtml: 'readonly',
         setStatus: 'readonly',
@@ -1450,6 +1454,7 @@ export default [
         escapeHtml: 'readonly',
         parishSessionStorageKey: 'readonly',
         renderGivingMetrics: 'readonly',
+        readStewardshipGivingReport: 'readonly',
         ensureOutsideGivingCard: 'readonly',
       },
     },

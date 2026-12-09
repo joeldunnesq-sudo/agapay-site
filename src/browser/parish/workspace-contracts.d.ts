@@ -177,6 +177,7 @@ type ParishDashboardSection =
   | 'accounting'
   | 'accounting-reports'
   | 'accounting-reports-books'
+  | 'accounting-reports-council'
   | 'text'
   | 'settings';
 declare function switchTab(tab: ParishDashboardSection, recordHistory?: boolean): void;
@@ -219,6 +220,10 @@ interface ParishNudgePreview {
   behind?: { donorEmail: string; pledgeCents: number; givenCents: number; expectedCents: number }[];
 }
 interface StewardshipSummaryView {
+  pledge_actual_cents?: number;
+  month_actual_cents?: number;
+  month_label?: string;
+  through_date?: string;
   total_pledged_cents: number;
   total_actual_cents: number;
   run_rate_cents: number;

@@ -245,7 +245,9 @@ async function loadDashboardInner(btn: HTMLButtonElement | null | undefined) {
 document.getElementById('openParishSections')?.addEventListener('click', openParishSections);
 
 function parishDashboardNavigationItem(tab: ParishDashboardSection) {
-  return document.getElementById('nav-' + (tab === 'accounting-reports-books' ? 'accounting-reports' : tab));
+  return document.getElementById(
+    'nav-' + (['accounting-reports-books', 'accounting-reports-council'].includes(tab) ? 'accounting-reports' : tab)
+  );
 }
 
 window.addEventListener('popstate', () => {

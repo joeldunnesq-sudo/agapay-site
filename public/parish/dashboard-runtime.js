@@ -215,7 +215,9 @@ async function loadDashboardInner(btn) {
 }
 document.getElementById('openParishSections')?.addEventListener('click', openParishSections);
 function parishDashboardNavigationItem(tab) {
-  return document.getElementById('nav-' + (tab === 'accounting-reports-books' ? 'accounting-reports' : tab));
+  return document.getElementById(
+    'nav-' + (['accounting-reports-books', 'accounting-reports-council'].includes(tab) ? 'accounting-reports' : tab)
+  );
 }
 window.addEventListener('popstate', () => {
   if (!currentParish) return;

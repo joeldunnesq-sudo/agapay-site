@@ -507,16 +507,21 @@ function accountingPaidExpenseForm(assetPurchase = false) {
 }
 function renderAccountingCouncilDesk(pane) {
   const period = accountingReportPeriod();
+  const fiscal = accountingData.setup?.currentFiscalYear;
+  const start = fiscal?.startDate || period.start;
   const today = /* @__PURE__ */ new Date();
   const lastMonth = new Date(today.getFullYear(), today.getMonth(), 0).toLocaleDateString('en-CA');
-  const end = lastMonth < period.end && lastMonth >= period.start ? lastMonth : period.end;
-  pane.innerHTML = `<section class="acct-card"><h2>Choose the reporting period</h2><form class="acct-phase-form" onsubmit="prepareAccountingCouncilDesk(event)">
-    <div class="acct-form-grid"><label>From<input type="date" name="start" required value="${escapeAttr(period.start)}"></label><label>Through<input type="date" name="end" required value="${escapeAttr(end)}"></label></div>
+  const todayText = today.toLocaleDateString('en-CA');
+  const fiscalEnd = fiscal?.endDate || todayText;
+  const latest = lastMonth >= start ? lastMonth : todayText;
+  const end = latest < fiscalEnd ? latest : fiscalEnd;
+  pane.innerHTML = `<section class="acct-card"><h2>Choose the reporting period</h2><form class="acct-phase-form" onsubmit="event.preventDefault();prepareAccountingCouncilDesk(this)">
+    <div class="acct-form-grid"><label>From<input type="date" name="start" required value="${escapeAttr(start)}"></label><label>Through<input type="date" name="end" required value="${escapeAttr(end)}"></label></div>
     <button type="submit" class="acct-primary">Prepare packet</button><p role="status"></p></form><div id="accountingCouncilPreview"></div></section>`;
+  const form = pane.querySelector('form');
+  if (form) void prepareAccountingCouncilDesk(form);
 }
-async function prepareAccountingCouncilDesk(event) {
-  event.preventDefault();
-  const form = event.currentTarget;
+async function prepareAccountingCouncilDesk(form) {
   const { start, end } = Object.fromEntries(new FormData(form));
   const status = form.querySelector('[role="status"]');
   const button = form.querySelector('button');
@@ -525,52 +530,132 @@ async function prepareAccountingCouncilDesk(event) {
     status.textContent = 'Choose an end date on or after the start date.';
     return;
   }
+  const request = String(Number(form.dataset.packetRequest || 0) + 1);
+  form.dataset.packetRequest = request;
+  const isCurrent = () => form.isConnected && form.dataset.packetRequest === request;
   button.disabled = true;
   preview.replaceChildren();
   status.textContent = 'Preparing the packet…';
   try {
     const query = new URLSearchParams({ from: start, to: end });
-    const [{ report: activity }, { report: funds }, budget] = await Promise.all([
+    const monthStart = end.slice(0, 7) + '-01';
+    const closingMonth = start < monthStart ? new URLSearchParams({ from: monthStart, to: end }) : null;
+    const [{ report: activity }, { report: funds }, budget, position, month] = await Promise.all([
       accountingDeskRead(`/reports/statement-of-activities?${query}`),
-      accountingDeskRead(`/reports/fund-activity?${query}`),
+      accountingDeskRead(`/reports/fund-activity?${closingMonth || query}`),
       accountingCouncilBudget(start, end).catch(() => ({
         report: void 0,
         note: 'The budget comparison is unavailable.',
       })),
+      accountingDeskRead(`/reports/statement-of-financial-position?asOf=${encodeURIComponent(end)}`).catch(() => null),
+      closingMonth ? accountingDeskRead(`/reports/statement-of-activities?${closingMonth}`).catch(() => null) : null,
     ]);
-    if (!form.isConnected) return;
+    if (!isCurrent()) return;
     if (!activity?.totals || !Array.isArray(funds?.rows))
       throw new Error('The income statement or fund balances are unavailable.');
     const table = (headings, rows) =>
-      `<table><thead><tr>${headings.map((label) => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${rows.join('') || `<tr><td colspan="${headings.length}">No activity for this period.</td></tr>`}</tbody></table>`;
+      `<div class="acct-council-table-wrap"><table><thead><tr>${headings.map((label) => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${rows.join('') || `<tr><td colspan="${headings.length}">No activity for this period.</td></tr>`}</tbody></table></div>`;
     const comparison = budget?.report;
     const budgetSection = comparison
-      ? `<h3>Budget compared with actual</h3><p>${escapeHtml(comparison.budget.name)} · Version ${escapeHtml(comparison.budget.versionNumber)}</p>${table(
-          ['Category', 'Budget', 'Actual'],
-          ['revenue', 'expense'].map((category) => {
-            const rows = comparison.rows.filter((row) => row.category === category);
-            return `<tr><td>${category === 'revenue' ? 'Income' : 'Expenses'}</td><td>${accountingMoney(rows.reduce((sum, row) => sum + Number(row.budget), 0))}</td><td>${accountingMoney(rows.reduce((sum, row) => sum + Number(row.actual), 0))}</td></tr>`;
-          })
-        )}`
+      ? accountingCouncilBudgetTracker(comparison)
       : budget?.note
         ? `<p>${escapeHtml(budget.note)}</p>`
         : '';
-    preview.innerHTML = `<div class="acct-row-actions"><button type="button" class="acct-primary" onclick="printAccountingCouncilDesk()">Print packet</button></div><article id="accountingCouncilDocument" class="acct-council-document">
-      <h2>Parish council financial packet</h2><p>${escapeHtml(currentParish?.parishName || currentParish?.name || '')} · ${accountingDate(start)} – ${accountingDate(end)}</p>
-      <h3>Income and expenses</h3>${table(['Income', 'Expenses', 'Income less expenses'], [`<tr><td>${accountingMoney(activity.totals.revenue)}</td><td>${accountingMoney(activity.totals.expenses)}</td><td>${accountingMoney(activity.totals.changeInNetAssets)}</td></tr>`])}
-      <h3>Fund balances</h3>${table(
-        ['Fund', 'Restriction', 'Ending balance'],
-        funds.rows.map(
-          (fund) =>
-            `<tr><td>${escapeHtml(fund.name)}</td><td>${escapeHtml(restrictionLabel(String(fund.restrictionType || '')))}</td><td>${accountingMoney(fund.endingBalance)}</td></tr>`
+    const activityRow = (label, totals) =>
+      `<tr><td>${label}</td><td>${accountingMoney(totals.revenue)}</td><td>${accountingMoney(totals.expenses)}</td><td>${accountingMoney(totals.changeInNetAssets)}</td></tr>`;
+    const balance = position?.report.totals;
+    const balanceSheet = balance
+      ? table(
+          ['Assets', 'Liabilities', 'Net assets'],
+          [
+            `<tr><td>${accountingMoney(balance.assets)}</td><td>${accountingMoney(balance.liabilities)}</td><td>${accountingMoney(balance.netAssets)}</td></tr>`,
+          ]
         )
-      )}${budgetSection}</article>`;
+      : '<p>The balance sheet is unavailable for this date.</p>';
+    const close = month?.report ?? (closingMonth ? null : activity);
+    const dateRange = closingMonth ? monthStart : start;
+    const rangeLabel = `${accountingDate(dateRange)} – ${accountingDate(end)}`;
+    const feeRows = [
+      ['5840', 'Bank and payment processing'],
+      ['5850', 'AGAPAY transaction fees'],
+      ['5860', 'AGAPAY service subscription'],
+    ];
+    const fee = (report, number) =>
+      Array.isArray(report?.rows)
+        ? accountingMoney(
+            report.rows
+              .filter((row) => row.accountNumber === number)
+              .reduce((sum, row) => sum + Number(row.amount || 0), 0)
+          )
+        : '—';
+    const fees = table(
+      ['Expense line', 'Closing month', 'Selected period'],
+      feeRows.map(
+        ([number, label]) => `<tr><td>${label}</td><td>${fee(close, number)}</td><td>${fee(activity, number)}</td></tr>`
+      )
+    );
+    const fundRows = funds.rows.filter((fund) =>
+      [fund.beginningBalance, fund.revenue, fund.expenses, fund.otherActivity, fund.endingBalance].some(Number)
+    );
+    const fundAmount = (value) => (value == null ? '—' : accountingMoney(value));
+    const fundBalances = table(
+      ['Fund', 'Opening', 'Income', 'Expenses', 'Other activity', 'Ending'],
+      fundRows.map(
+        (fund) =>
+          `<tr><td><strong>${escapeHtml(fund.name)}</strong><small>${escapeHtml(restrictionLabel(String(fund.restrictionType || '')))}</small></td><td>${fundAmount(fund.beginningBalance)}</td><td>${fundAmount(fund.revenue)}</td><td>${fundAmount(fund.expenses)}</td><td>${fundAmount(fund.otherActivity)}</td><td>${fundAmount(fund.endingBalance)}</td></tr>`
+      )
+    );
+    preview.innerHTML = `<div class="acct-row-actions"><button type="button" class="acct-primary" onclick="printAccountingCouncilDesk()">Print packet</button></div><article id="accountingCouncilDocument" class="acct-council-document">
+      <header class="acct-council-document-header"><h2>Parish council financial packet</h2><p>${escapeHtml(currentParish?.parishName || currentParish?.name || '')} · ${accountingDate(start)} – ${accountingDate(end)}</p></header>
+      ${budgetSection}
+      <h3>Income and expenses</h3>${table(
+        ['Period', 'Income', 'Expenses', 'Income less expenses'],
+        [
+          ...(month?.report.totals ? [activityRow('Closing month', month.report.totals)] : []),
+          activityRow('Selected period', activity.totals),
+        ]
+      )}
+      <h3>Processing and platform expenses</h3>${fees}<p class="acct-council-note">These fees are included in total expenses. Fees mapped to other accounts remain in that total.</p>
+      <h3>Balance sheet</h3>${balanceSheet}
+      <h3>Fund balances</h3><p class="acct-council-note">${escapeHtml(rangeLabel)} · Other activity includes transfers between funds.</p>${fundBalances}</article>`;
     status.textContent = 'Packet ready.';
   } catch (error) {
-    if (form.isConnected) status.textContent = error instanceof Error ? error.message : String(error);
+    if (isCurrent()) status.textContent = error instanceof Error ? error.message : String(error);
   } finally {
-    button.disabled = false;
+    if (isCurrent()) button.disabled = false;
   }
+}
+function accountingCouncilBudgetTracker(comparison) {
+  const cards = [
+    { category: 'revenue', name: 'Income', over: 'above plan', under: 'below plan' },
+    { category: 'expense', name: 'Spending', over: 'over budget', under: 'under budget' },
+  ];
+  return `<section class="acct-council-budget">
+    <div class="acct-council-budget-heading"><div><h3>Budget vs. Actual</h3><p>${escapeHtml(comparison.budget.name)} · Version ${escapeHtml(comparison.budget.versionNumber)}</p></div><span>Through ${escapeHtml(accountingDate(comparison.throughDate))}</span></div>
+    <div class="acct-council-budget-grid">${cards
+      .map(({ category, name, over, under }) => {
+        const rows = comparison.rows.filter((row) => row.category === category);
+        const budget = rows.reduce((sum, row) => sum + Number(row.budget), 0);
+        const actual = rows.reduce((sum, row) => sum + Number(row.actual), 0);
+        const scale = Math.max(actual, budget, 1);
+        const filled = Math.max(0, (actual / scale) * 100);
+        const marker = Math.max(0, (budget / scale) * 100);
+        const gap = actual - budget;
+        const status =
+          budget <= 0
+            ? 'No budget set'
+            : gap === 0
+              ? 'On budget'
+              : `${accountingMoney(Math.abs(gap))} ${gap > 0 ? over : under}`;
+        const needsAttention = budget > 0 && (category === 'revenue' ? gap < 0 : gap > 0);
+        return `<section class="acct-council-budget-metric${needsAttention ? ' is-off-budget' : ''}"><div class="acct-council-budget-metric-head"><h4>${name}</h4><strong>${status}</strong></div>
+        <p><strong>${accountingMoney(actual)}</strong> actual <span>· ${accountingMoney(budget)} planned</span></p>
+        <div class="acct-council-budget-track" aria-hidden="true"><i style="width:${filled}%"></i>${budget > 0 ? `<b style="left:${marker}%"></b>` : ''}</div>
+      </section>`;
+      })
+      .join('')}</div>
+    <div class="acct-council-budget-legend"><span><i></i> Actual</span><span><b></b> Approved budget to date</span></div>
+  </section>`;
 }
 async function accountingCouncilBudget(start, end) {
   if (accountingData.tier !== 'advanced_operations') return null;
@@ -607,7 +692,40 @@ function printAccountingCouncilDesk() {
     return;
   }
   win.document.write(
-    `<!doctype html><html lang="en"><meta charset="utf-8"><title>Parish council financial packet</title><style>body{margin:2rem;color:#122333;font:14px system-ui}h2,h3{font-family:Georgia,serif}table{width:100%;border-collapse:collapse}th,td{padding:.5rem;text-align:left;border-bottom:1px solid #d9d5ca}tr{break-inside:avoid}@media print{button{display:none}}</style><button type="button" onclick="print()">Print or save PDF</button>${documentBody.outerHTML}</html>`
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Parish council financial packet</title><style>@page{size:letter;margin:.55in}*{box-sizing:border-box}
+body{max-width:760px;margin:28px auto;padding:0 16px;color:#122a38;font:10pt/1.35 system-ui,sans-serif}
+h2,h3{font-family:Georgia,serif}h2{margin:0;font-size:24pt;line-height:1.1}
+h3{margin:12px 0 5px;color:#132d3a;font-size:14pt}p{margin:4px 0;color:#485963}
+.acct-council-document-header{padding:17px 18px 18px;border-radius:9px;border:1px solid #163948;color:#fffefa;background:linear-gradient(120deg,#102631,#214552);break-inside:avoid}
+.acct-council-document-header::before{content:"";display:block;width:38px;height:3px;margin-bottom:9px;border-radius:2px;background:#cdae67}
+.acct-council-document-header p{margin:7px 0 0;color:#e6ddc9;font-size:9pt}
+.acct-council-document>h3{display:flex;align-items:center;gap:8px}
+.acct-council-document>h3::before{content:"";width:14px;height:2px;background:#af8847}
+table{width:100%;border-collapse:collapse;font-size:9.5pt}
+.acct-council-note{margin-top:5px;font-size:8.5pt}
+.acct-council-table-wrap td small{display:block;color:#51636d;font-size:8pt}
+.acct-council-table-wrap th:not(:first-child),.acct-council-table-wrap td:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+th,td{padding:4px 7px;text-align:left;border-bottom:1px solid #ded9cf}
+th{background:#eef3f3}th:first-child{border-radius:5px 0 0 0}th:last-child{border-radius:0 5px 0 0}
+tr:nth-child(even) td{background:#faf8f2}thead{display:table-header-group}tr{break-inside:avoid}
+th:last-child,td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.acct-council-budget{margin:14px 0;padding:13px;border:1px solid #dad4c7;border-radius:9px;background:#fffdfa;break-inside:avoid}
+.acct-council-budget-heading,.acct-council-budget-metric-head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 8px}
+.acct-council-budget-heading h3{margin:0}.acct-council-budget-heading p,.acct-council-budget-heading span{font-size:9pt}
+.acct-council-budget-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:9px}
+.acct-council-budget-metric{min-width:0;padding:8px;border:1px solid #dce5e5;border-radius:6px;background:#eef3f3}
+.acct-council-budget-metric h4{margin:0;font-size:10pt}.acct-council-budget-metric-head strong{font-size:8pt;color:#245640}
+.acct-council-budget-metric.is-off-budget .acct-council-budget-metric-head strong{color:#805020}
+.acct-council-budget-metric p{font-size:9pt;margin:4px 0 8px}.acct-council-budget-metric p strong{font:600 13pt Georgia,serif;color:#122a38}
+.acct-council-budget-track{position:relative;height:6px;border-radius:4px;background:#dae4e4}
+.acct-council-budget-track i{display:block;height:100%;border-radius:inherit;background:#297554}
+.acct-council-budget-metric.is-off-budget .acct-council-budget-track i{background:#a97430}
+.acct-council-budget-track b{position:absolute;top:-2px;bottom:-2px;width:2px;transform:translateX(-1px);background:#173341}
+.acct-council-budget-legend{display:flex;gap:13px;margin-top:8px;font-size:8pt;color:#485963}
+.acct-council-budget-legend span{display:inline-flex;align-items:center;gap:4px}
+.acct-council-budget-legend i{width:9px;height:4px;background:#297554}.acct-council-budget-legend b{width:2px;height:8px;background:#173341}
+footer{margin-top:18px;padding-top:8px;border-top:1px solid #c9b077;color:#52636d;font-size:8pt}
+@media print{body{margin:0;padding:0;max-width:none;print-color-adjust:exact}button{display:none}h3{break-after:avoid}}</style></head><body><button type="button" onclick="print()">Print or save PDF</button>${documentBody.outerHTML}<footer>AGAPAY · Prepared from posted Accounting entries</footer></body></html>`
   );
   win.document.close();
   win.focus();

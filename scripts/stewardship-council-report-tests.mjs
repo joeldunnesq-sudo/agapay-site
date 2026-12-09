@@ -128,6 +128,11 @@ try {
     yearGivingCents: (await (await handleStewardshipGivingSummary(request(), f.env, pid)).json()).total_actual_cents,
     annualPledgeGoalCents: 240000,
   });
+  const givingPledges = await handleStewardshipGivingSummary(request('view=giving-pledges-month&year=2026&month=2026-07'), f.env, pid);
+  assert.equal(givingPledges.status, 200);
+  const monthlyGiving = await givingPledges.json();
+  assert.equal(monthlyGiving.month_actual_cents, beforeMonth + 12300);
+  assert.equal(monthlyGiving.through_date, '2026-07-31');
   assert.equal((await handleStewardshipGivingSummary(request(overviewQuery, 'invalid'), f.env, pid)).status, 401);
   f.registration.subscriptionTier = 'parish';
   f.registration.accountingEnabled = false;

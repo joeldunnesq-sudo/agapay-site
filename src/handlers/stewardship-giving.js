@@ -158,6 +158,18 @@ async function handleStewardshipGivingActivate(request, env, parishId) {
   await seedStewardshipFunds(env, parishId);
   return json({ ok: true, fundsAdded: merged.added.length, fundsRemoved: merged.removed.length });
 }
+function givingReportMonth(url, now = /* @__PURE__ */ new Date()) {
+  const period = councilReportPeriod(url, now);
+  const today = now.toISOString().slice(0, 10);
+  if (!period || !url.searchParams.get('month') || period.monthStart > today) return null;
+  const throughDate = period.monthEnd < today ? period.monthEnd : today;
+  const next = new Date(throughDate);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return { ...period, throughDate, nextDate: next.toISOString().slice(0, 10) };
+}
+function invalidGivingReportMonth() {
+  return json({ error: 'Choose a valid reporting month through the current month.' }, { status: 422 });
+}
 async function handleStewardshipGivingSummary(request, env, parishId) {
   const auth = await verifyParishDashboard(request, env, parishId);
   if (!auth) return unauthorized();
@@ -165,23 +177,39 @@ async function handleStewardshipGivingSummary(request, env, parishId) {
   if (gate) return gate;
   const url = new URL(request.url);
   if (url.searchParams.get('view') === 'council-overview') {
-    const period = councilReportPeriod(url);
-    if (!period) return json({ error: 'Choose a valid report month and matching year.' }, { status: 422 });
-    const db = env;
-    const [summary, gifts, outsideCents] = await Promise.all([
-      stewardshipGivingSummary(db, parishId, period.year, manualIncomeTotalCents),
-      readStewardshipMonthGifts(db, parishId, period.monthStart, period.nextMonthStart),
-      manualIncomeTotalCents(db, parishId, period.monthStart, period.monthEnd),
+    const period2 = councilReportPeriod(url);
+    if (!period2) return json({ error: 'Choose a valid report month and matching year.' }, { status: 422 });
+    const db2 = env;
+    const [summary2, gifts2, outsideCents2] = await Promise.all([
+      stewardshipGivingSummary(db2, parishId, period2.year, manualIncomeTotalCents),
+      readStewardshipMonthGifts(db2, parishId, period2.monthStart, period2.nextMonthStart),
+      manualIncomeTotalCents(db2, parishId, period2.monthStart, period2.monthEnd),
     ]);
     return json({
-      monthLabel: period.monthLabel,
-      monthGivingCents: (gifts?.total_cents || 0) + outsideCents,
-      yearGivingCents: summary.total_actual_cents,
-      annualPledgeGoalCents: summary.total_pledged_cents,
+      monthLabel: period2.monthLabel,
+      monthGivingCents: (gifts2?.total_cents || 0) + outsideCents2,
+      yearGivingCents: summary2.total_actual_cents,
+      annualPledgeGoalCents: summary2.total_pledged_cents,
     });
   }
-  const year = parseInt(url.searchParams.get('year') || /* @__PURE__ */ new Date().getFullYear(), 10);
-  return json(await stewardshipGivingSummary(env, parishId, year, manualIncomeTotalCents));
+  const db = env;
+  const monthlyGivingPledges = url.searchParams.get('view') === 'giving-pledges-month';
+  const period = monthlyGivingPledges ? givingReportMonth(url) : null;
+  if (monthlyGivingPledges && !period) return invalidGivingReportMonth();
+  const year =
+    period?.year ?? parseInt(url.searchParams.get('year') || String(/* @__PURE__ */ new Date().getFullYear()), 10);
+  if (!period) return json(await stewardshipGivingSummary(env, parishId, year, manualIncomeTotalCents));
+  const [summary, gifts, outsideCents] = await Promise.all([
+    stewardshipGivingSummary(db, parishId, year, manualIncomeTotalCents, period),
+    readStewardshipMonthGifts(db, parishId, period.monthStart, period.nextDate),
+    manualIncomeTotalCents(db, parishId, period.monthStart, period.throughDate),
+  ]);
+  return json({
+    ...summary,
+    month_actual_cents: (gifts?.total_cents || 0) + outsideCents,
+    month_label: period.monthLabel,
+    through_date: period.throughDate,
+  });
 }
 async function handleStewardshipGivingFunds(request, env, parishId) {
   const auth = await verifyParishDashboard(request, env, parishId);
@@ -189,7 +217,11 @@ async function handleStewardshipGivingFunds(request, env, parishId) {
   const gate = await requireStewardshipFeature(env, parishId);
   if (gate) return gate;
   const url = new URL(request.url);
-  const year = parseInt(url.searchParams.get('year') || /* @__PURE__ */ new Date().getFullYear(), 10);
+  const monthlyGivingPledges = url.searchParams.get('view') === 'giving-pledges-month';
+  const period = monthlyGivingPledges ? givingReportMonth(url) : null;
+  if (monthlyGivingPledges && !period) return invalidGivingReportMonth();
+  const year =
+    period?.year ?? parseInt(url.searchParams.get('year') || String(/* @__PURE__ */ new Date().getFullYear()), 10);
   const rows = await env.AGAPAY_DB.prepare(
     `
     SELECT
@@ -206,14 +238,14 @@ async function handleStewardshipGivingFunds(request, env, parishId) {
                 ELSE lower(COALESCE(json_extract(o.data, '$.giftType'), json_extract(o.data, '$.fund'), ''))
               END = lower(gf.code)
           AND o.parish_id = ?
-          AND o.payment_status = 'paid'
-          AND o.created_at BETWEEN ? AND ?
+          AND o.payment_status IN ('paid','succeeded')
+          AND o.created_at >= ? AND o.created_at < ?
     WHERE gf.parish_id = ?
     GROUP BY gf.id, gf.name, gf.code
     ORDER BY gf.sort_order
   `
   )
-    .bind(parishId, `${year}-01-01`, `${year}-12-31`, parishId)
+    .bind(parishId, period?.monthStart ?? `${year}-01-01`, period?.nextDate ?? `${year + 1}-01-01`, parishId)
     .all();
   const totalCents = rows.results.reduce((s, r) => s + (r.total_cents || 0), 0);
   return json({

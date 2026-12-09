@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { stewardshipGivingSummary } from '../src/lib/stewardship-summary.js';
+import { readStewardshipMonthGifts, stewardshipGivingSummary } from '../src/lib/stewardship-summary.js';
 import { manualIncomeTotalCents } from '../src/lib/stewardship-income.js';
 
 const RealDate = Date;
@@ -104,6 +104,23 @@ try {
     ]
   );
   assert.ok(calls.every((args) => args[0] === env));
+  const june = await stewardshipGivingSummary(env, 'a', 2026, manualIncomeTotalCents, {
+    throughDate: '2026-06-30',
+    nextDate: '2026-07-01',
+  });
+  assert.equal(june.total_actual_cents, 220);
+  assert.equal(
+    june.pledge_actual_cents,
+    100,
+    'Later online and outside pledge receipts do not appear in a closed month'
+  );
+  assert.equal(june.day_of_year, 181);
+  assert.equal((await readStewardshipMonthGifts(env, 'a', '2026-06-01', '2026-07-01')).total_cents, 120);
+  const july = await stewardshipGivingSummary(env, 'a', 2026, manualIncomeTotalCents, {
+    throughDate: '2026-07-01',
+    nextDate: '2026-07-02',
+  });
+  assert.equal(july.pledge_actual_cents, 300, 'A pledge payment posted on the cutoff date is included');
   const empty = await stewardshipGivingSummary(env, 'empty', 2026, manualIncomeTotalCents);
   assert.equal(empty.fulfillment_rate_pct, null);
   for (const field of [

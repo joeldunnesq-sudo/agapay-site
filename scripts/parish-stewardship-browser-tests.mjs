@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { openParishFixture, parish, origin } from './lib/parish-browser-fixture.mjs';
 import { accountingCouncilReport, councilReportPeriod } from '../src/stewardship/council-reports.js';
 
@@ -264,6 +264,94 @@ try {
       },
     }
   );
+
+  {
+    let fundsUnavailable = true;
+    await scenario(
+      'Giving & Pledges generates annual and monthly reports and downloads a dated PDF',
+      async (page) => {
+        await openParishReport(page, 'giving');
+        const panel = page.locator('#parish-report-giving');
+        const yearPicker = panel.getByLabel('Report year');
+        const charts = panel.locator('.giving-pledge-charts');
+        await panel.getByText('$162,000', { exact: true }).waitFor();
+        await charts.getByText('80%', { exact: true }).waitFor();
+        await charts.getByText('Expected by now', { exact: true }).waitFor();
+        assert.equal(
+          await charts
+            .locator('.sw-report-bar-track i')
+            .first()
+            .evaluate((bar) => getComputedStyle(bar).backgroundColor !== 'rgba(0, 0, 0, 0)'),
+          true
+        );
+        assert.equal(await yearPicker.inputValue(), String(year));
+        await yearPicker.selectOption(String(year - 1));
+        await panel.getByText('$118,000', { exact: true }).waitFor();
+        await charts.getByText('Fund breakdown is temporarily unavailable.', { exact: false }).waitFor();
+        assert.equal(await charts.getByText('Expected by now', { exact: true }).count(), 0);
+        fundsUnavailable = false;
+        await charts.getByRole('button', { name: 'Try again', exact: true }).click();
+        await charts.getByText('General Operating Fund', { exact: true }).waitFor();
+        assert.equal(await yearPicker.inputValue(), String(year - 1));
+        await panel.getByLabel('Report period').selectOption('monthly');
+        const month = `${year - 1}-07`;
+        await panel.getByLabel('Report month').fill(month);
+        await panel.getByText('$12,300', { exact: true }).waitFor();
+        await panel.getByText(`Giving in July ${year - 1}`, { exact: true }).waitFor();
+        await panel.getByText('$3,100', { exact: true }).first().waitFor();
+        await panel.getByText('74%', { exact: true }).waitFor();
+        const pending = page.waitForEvent('download');
+        await panel.getByRole('button', { name: 'Download PDF', exact: true }).click();
+        const pdf = await pending;
+        assert.equal(pdf.suggestedFilename(), `agapay-giving-pledges-${month}.pdf`);
+        assert.equal((await readFile(await pdf.path())).subarray(0, 5).toString(), '%PDF-');
+        await page.setViewportSize({ width: 390, height: 900 });
+        assert.ok(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth + 1));
+        await page.emulateMedia({ media: 'print' });
+        assert.ok(await panel.isVisible());
+        assert.equal(await yearPicker.isVisible(), false);
+        assert.equal(await page.getByRole('list', { name: 'Parish reporting tools' }).isVisible(), false);
+        await page.emulateMedia({ media: 'screen' });
+      },
+      {
+        '/stewardship/giving/summary': (request) => {
+          assert.equal(request.headers().authorization, 'Bearer synthetic-session-token');
+          const query = new URL(request.url()).searchParams;
+          const current = Number(query.get('year')) === year;
+          const month = query.get('month');
+          return {
+            body: {
+              total_actual_cents: current ? 16_200_000 : 11_800_000,
+              total_pledged_cents: 10_000_000,
+              pledge_actual_cents: month ? 7_400_000 : 8_000_000,
+              ...(month
+                ? {
+                    month_actual_cents: 1_230_000,
+                    month_label: councilReportPeriod(new URL(request.url())).monthLabel,
+                    through_date: councilReportPeriod(new URL(request.url())).monthEnd,
+                  }
+                : {}),
+              day_of_year: month ? 212 : 343,
+              days_in_year: 365,
+            },
+          };
+        },
+        '/stewardship/giving/funds': (request) =>
+          fundsUnavailable && Number(new URL(request.url()).searchParams.get('year')) === year - 1
+            ? { status: 500, body: { error: 'Unavailable' } }
+            : {
+                body: {
+                  funds: [
+                    {
+                      fund_name: 'General Operating Fund',
+                      total_cents: new URL(request.url()).searchParams.has('month') ? 310_000 : 420_000,
+                    },
+                  ],
+                },
+              },
+      }
+    );
+  }
 
   await scenario('financial report Back preserves the open Reports & Stats tab', async (page) => {
     await settled(page);

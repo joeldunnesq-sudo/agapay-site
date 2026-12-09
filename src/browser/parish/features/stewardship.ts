@@ -455,6 +455,7 @@ function selectParishReportingTool(button: HTMLButtonElement, focus = true) {
   if (panel.id === 'parish-report-attendance' && !document.getElementById('stewardshipAttendancePane'))
     void loadStewardshipAttendancePanel();
   if (panel.id === 'parish-report-monthly') void loadStewardshipMonthlyFinancialPreview();
+  if (panel.id === 'parish-report-giving') void loadGivingPledgesReport();
   if (panel.id === 'parish-report-planning') {
     if (!stewardshipState.loaded) void prefetchStewardshipBadge();
     renderParishPlusMeetingsPane(document.getElementById('parishPlusMeetingsPane'), isParishPlusActive());
@@ -485,10 +486,22 @@ function mountParishReportingWorkspace(workspace: HTMLElement) {
                   <span class="parish-report-launcher-copy"><strong>Attendance tracking</strong><small>Record Sunday headcounts and review attendance trends.</small></span><b aria-hidden="true">→</b>
                 </button>
               </li>
-              <li>
+              <li id="parishReportsCouncil" hidden>
+                <button type="button" onclick="switchTab('accounting-reports-council')">
+                  <span class="parish-report-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16M10 9v10m3-6h4m-4 3h4"/></svg></span>
+                  <span class="parish-report-launcher-copy"><strong>Council Financial Packet</strong><small>Prepare the treasurer’s financial packet for council.</small></span><b aria-hidden="true">→</b>
+                </button>
+              </li>
+              <li id="parishReportsMonthly">
                 <button type="button" aria-expanded="false" aria-controls="parish-report-monthly" onclick="selectParishReportingTool(this)">
                   <span class="parish-report-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9h16M10 9v11M7 13h.01m6-.01h4M7 17h.01m6-.01h4"/></svg></span>
                   <span class="parish-report-launcher-copy"><strong>Monthly Financial Summary</strong><small>Review the figures for a month and open a printable report.</small></span><b aria-hidden="true">→</b>
+                </button>
+              </li>
+              <li>
+                <button type="button" aria-expanded="false" aria-controls="parish-report-giving" onclick="selectParishReportingTool(this)">
+                  <span class="parish-report-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20h18M6 16v-4m6 4V8m6 8V4"/><path d="m5 7 4-3 4 1 5-3"/></svg></span>
+                  <span class="parish-report-launcher-copy"><strong>Giving &amp; Pledges</strong><small>See pledge progress and giving by fund.</small></span><b aria-hidden="true">→</b>
                 </button>
               </li>
               <li>
@@ -506,6 +519,20 @@ function mountParishReportingWorkspace(workspace: HTMLElement) {
           </ul>
           <section id="parish-report-diocesan" class="parish-report-panel" aria-label="Parish statistics" tabindex="-1" hidden>
             <div id="diocesanStatisticsMount"></div>
+          </section>
+          <section id="parish-report-giving" class="parish-report-panel giving-pledge-panel" aria-labelledby="givingPledgesHeading" tabindex="-1" hidden>
+            <div class="giving-pledge-header">
+              <h3 id="givingPledgesHeading">Giving &amp; Pledges</h3>
+              <div class="giving-pledge-actions">
+                <label>Report period<select id="givingPledgesFrequency" onchange="loadGivingPledgesReport()"><option value="annual">Annual</option><option value="monthly">Monthly</option></select></label>
+                <label>Report year<select id="givingPledgesYear" onchange="loadGivingPledgesReport()"></select></label>
+                <label hidden>Report month<input type="month" id="givingPledgesMonth" onchange="loadGivingPledgesReport()"></label>
+                <button type="button" class="btn" id="givingPledgesDownload" onclick="downloadGivingPledgesPdf(this)" disabled>Download PDF</button>
+                <button type="button" class="btn" id="givingPledgesPrint" onclick="window.print()" disabled>Print</button>
+              </div>
+            </div>
+            <p id="givingPledgesDownloadStatus" class="giving-pledge-download-status" role="status"></p>
+            <div id="givingPledgesReport"></div>
           </section>
           <section id="parish-report-monthly" class="parish-report-panel" aria-labelledby="parishMonthlyReportHeading" tabindex="-1" hidden>
             <div class="sw-suite-tool-card sw-tool-financials-featured">
@@ -555,8 +582,11 @@ function mountParishReportingWorkspace(workspace: HTMLElement) {
           </section>
         </div>
   `;
-  const accounting = document.getElementById('parishReportsAccounting');
-  if (accounting) accounting.hidden = !accountingReportsAvailable();
+  const monthly = workspace.querySelector<HTMLElement>('#parishReportsMonthly');
+  if (monthly) monthly.hidden = accountingReportsAvailable();
+  workspace.querySelectorAll<HTMLElement>('#parishReportsAccounting, #parishReportsCouncil').forEach((entry) => {
+    entry.hidden = !accountingReportsAvailable();
+  });
 }
 
 function loadParishReporting() {

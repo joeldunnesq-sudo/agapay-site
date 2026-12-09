@@ -2229,7 +2229,7 @@ textarea {
 .parish-monthly-report-actions button:hover { background:#f7ebce; }
 .parish-monthly-report-preview:not([hidden]) { display:block; width:100%; min-height:320px; margin-top:16px; border:0; border-radius:12px; }
 .parish-reports-workspace .parish-report-launchers { grid-template-columns:repeat(2,minmax(0,1fr)); }
-.parish-report-launchers li { display:flex; }
+.parish-report-launchers li:not([hidden]) { display:flex; }
 .parish-reports-workspace .parish-report-launchers button {
   position:relative; flex-direction:column; align-items:start; justify-content:start; gap:9px;
   min-height:116px; padding:14px 16px; overflow:visible;
@@ -2252,7 +2252,7 @@ textarea {
   background:var(--forest); color:var(--paper);
 }
 @container (min-width:840px) {
-  .parish-reports-workspace .parish-report-launchers { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .parish-reports-workspace .parish-report-launchers { grid-template-columns:repeat(5,minmax(0,1fr)); }
 }
 @container (max-width:460px) {
   .parish-reports-workspace .parish-report-launchers { gap:8px; }
@@ -2261,6 +2261,98 @@ textarea {
   .parish-reports-workspace .parish-report-launchers button:not([aria-controls="parish-report-planning"]) small { display:none; }
   .parish-reports-workspace .parish-report-launchers b { inset:10px 8px auto auto; }
 }
+
+.acct-council-document { margin:14px 0 0; }
+.acct-council-table-wrap { overflow-x:auto; }
+.acct-council-table-wrap td small { display:block; color:#526471; }
+.acct-council-document .acct-council-note { margin:6px 0 8px; color:#526471; font-size:12px; }
+.acct-council-budget { margin:16px 0; padding:clamp(14px,2.5vw,22px); border:1px solid #ded7c8; border-radius:12px; background:#fffefa; }
+.acct-council-budget-heading,.acct-council-budget-metric-head { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:6px 14px; }
+.acct-council-budget-heading h3 { margin:0; color:#112c39; font:600 25px/1.1 var(--serif,Georgia,serif); }
+.acct-council-budget-heading p,.acct-council-budget-heading > span { margin:5px 0 0; color:#4a5b65; font-size:12px; }
+.acct-council-budget-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:14px; }
+.acct-council-budget-metric { min-width:0; padding:13px; border:1px solid #dfe7e7; border-radius:9px; background:#eff4f4; }
+.acct-council-budget-metric h4 { margin:0; color:#173341; font-size:14px; }
+.acct-council-budget-metric-head > strong { color:#205a45; font-size:12px; }
+.acct-council-budget-metric.is-off-budget .acct-council-budget-metric-head > strong { color:#85521e; }
+.acct-council-budget-metric p { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px; margin:10px 0; color:#405764; font-size:12px; }
+.acct-council-budget-metric p strong { color:#132d3a; font:600 24px/1 var(--serif,Georgia,serif); }
+.acct-council-budget-track { position:relative; height:9px; border-radius:6px; background:#dce6e6; }
+.acct-council-budget-track i { display:block; height:100%; border-radius:inherit; background:#297554; }
+.acct-council-budget-metric.is-off-budget .acct-council-budget-track i { background:#a97430; }
+.acct-council-budget-track b { position:absolute; top:-3px; bottom:-3px; width:2px; transform:translateX(-1px); border-radius:1px; background:#173341; }
+.acct-council-budget-legend { display:flex; flex-wrap:wrap; gap:6px 15px; align-items:center; margin-top:12px; color:#4a5b65; font-size:11px; }
+.acct-council-budget-legend span { display:inline-flex; align-items:center; gap:5px; }
+.acct-council-budget-legend i { display:block; width:12px; height:5px; border-radius:3px; background:#297554; }
+.acct-council-budget-legend b { display:block; width:2px; height:11px; background:#173341; }
+@media(max-width:560px) { .acct-council-budget-grid { grid-template-columns:minmax(0,1fr); } }
+@media print { .acct-council-budget { break-inside:avoid; print-color-adjust:exact; } }
+
+/* Giving and pledges report */
+.giving-pledge-panel {
+  --sw-chart-green:#287354; --sw-chart-gold:#ad8030; --sw-chart-sand:#bfae90;
+  padding:clamp(14px,2.3cqi,25px); border:1px solid #ded4bf; border-top:3px solid #aa803d; border-radius:14px;
+  background:#fcfaf5; box-shadow:0 9px 25px rgba(6,21,34,.07);
+}
+.giving-pledge-header { display:flex; align-items:end; justify-content:space-between; flex-wrap:wrap; gap:13px 22px; margin-bottom:18px; }
+.giving-pledge-header h3 { margin:0; color:var(--deep); font:600 clamp(26px,3.4cqi,34px)/1.06 var(--serif); }
+.giving-pledge-actions { display:flex; flex-wrap:wrap; align-items:end; gap:10px; }
+.giving-pledge-actions label { display:grid; gap:3px; color:#45594f; font:600 12px/1.35 var(--sans); }
+.giving-pledge-actions label[hidden],.giving-pledge-download-status:empty { display:none; }
+.giving-pledge-download-status { margin:0 0 8px; font-size:12px; }
+.giving-pledge-actions select,.giving-pledge-actions input,.giving-pledge-actions button {
+  min-height:44px; padding:8px 12px; border:1px solid #cbb78e; border-radius:8px; background:#fffefa; color:var(--deep);
+}
+.giving-pledge-actions button { background:#f4e8cd; }
+.giving-pledge-actions button:enabled:hover { background:#ecdbb4; }
+.giving-pledge-actions button:disabled { opacity:.54; }
+.giving-pledge-overview {
+  display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); align-items:center; gap:19px 28px;
+  padding:clamp(17px,2.7cqi,29px); border:1px solid #dfd8c9; border-radius:12px;
+  background:#fffefa; color:#132d3a;
+}
+.giving-pledge-total { display:grid; gap:5px; }
+.giving-pledge-total > span:first-child {
+  display:flex; align-items:center; gap:9px; color:#69522c;
+  font:700 11px/1.3 var(--sans); letter-spacing:.1em; text-transform:uppercase;
+}
+.giving-pledge-total > span:first-child::before {
+  content:""; flex:0 0 21px; height:2px; border-radius:1px; background:#b88a44;
+}
+.giving-pledge-total strong { font:600 clamp(37px,6.2cqi,62px)/.98 var(--serif); overflow-wrap:anywhere; }
+.giving-pledge-total > span:last-child { margin-top:5px; color:#526471; font:500 12px/1.45 var(--sans); }
+.giving-pledge-totals { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:0; }
+.giving-pledge-totals > div {
+  display:grid; align-content:space-between; gap:6px; min-width:0;
+  padding:clamp(10px,1.6cqi,17px); border:1px solid #dfe7e8; border-radius:9px; background:#eef3f3;
+}
+.giving-pledge-totals dt { color:#445b68; font:600 12px/1.4 var(--sans); }
+.giving-pledge-totals dd { margin:0; font:600 clamp(22px,3.1cqi,34px)/1.12 var(--serif); overflow-wrap:anywhere; }
+.giving-pledge-charts { margin-top:14px; }
+.giving-pledge-charts .sw-report-chart-card { min-width:0; background:#fffefa; border-color:#e1d8c5; }
+.giving-pledge-charts .sw-report-chart-heading h4 { margin:0; color:var(--deep); font:600 24px/1.05 var(--serif); }
+.giving-pledge-progress .sw-report-chart-metric strong { color:#265849; }
+.giving-pledge-gap { margin:8px 0 12px; color:#415b50; font:600 13px/1.45 var(--sans); }
+.giving-pledge-bars { display:grid; gap:9px; margin-top:13px; }
+.giving-pledge-bars .sw-report-bar-track { height:10px; }
+.giving-pledge-bars .sw-report-bar-label,.giving-pledge-charts .sw-report-fund-label { flex-wrap:wrap; gap:2px 9px; }
+.giving-pledge-charts .sw-report-fund-label span { overflow-wrap:anywhere; }
+@container (max-width:620px) {
+  .giving-pledge-overview,.giving-pledge-charts { grid-template-columns:minmax(0,1fr); }
+}
+@media print {
+  body:has(#tab-accounting-reports.active #parish-report-giving:not([hidden]) .giving-pledge-overview) {
+    background:#fff;
+    .app,.content,.detail-wrap,#tab-accounting-reports .parish-reports-workspace { display:block!important; width:100%; height:auto!important; overflow:visible!important; margin:0; padding:0; }
+    .app > :not(.content),.content > :not(.detail-wrap,#tab-accounting-reports),.detail-wrap > :not(#tab-accounting-reports),
+    #tab-accounting-reports .parish-reports-workspace > :not(#parish-report-giving),.giving-pledge-actions,
+    .giving-pledge-panel .sw-action-btn,.giving-pledge-download-status,.parish-mobile-bar { display:none!important; }
+    .giving-pledge-panel { padding:0; border:0; box-shadow:none; }
+    .giving-pledge-overview,.giving-pledge-charts { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    .giving-pledge-overview,.giving-pledge-progress,.giving-pledge-charts .sw-report-fund { break-inside:avoid; }
+  }
+}
+
 .acct-reports-workspace :is(h2,button):focus-visible { outline:2px solid #bc934d; outline-offset:2px; }
 .acct-reports-workspace .acct-workspace-tool-list strong { font:700 15px/1.3 var(--sans); }
 .acct-reports-workspace .acct-workspace-tool-list small { margin-top:5px; font:500 12px/1.45 var(--sans); }
