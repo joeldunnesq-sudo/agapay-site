@@ -558,7 +558,12 @@ export default withRequestDiagnostics({
 
     const accountingReportRoute = url.pathname.match(/^\/api\/parish\/dashboard\/([^/]+)\/accounting-reports(\/.*)$/);
     if (accountingReportRoute)
-      return handleParishAccountingReports(request, env, decodeURIComponent(accountingReportRoute[1]), accountingReportRoute[2]);
+      return handleParishAccountingReports(
+        request,
+        env,
+        decodeURIComponent(accountingReportRoute[1]),
+        accountingReportRoute[2]
+      );
 
     const portabilityRoute = url.pathname.match(/^\/api\/parish\/dashboard\/([^/]+)\/portability(\/.*)?$/);
     if (portabilityRoute)
