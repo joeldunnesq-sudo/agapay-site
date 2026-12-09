@@ -65,8 +65,8 @@ function accountingStaffSession() {
     return null;
   }
 }
-function updateStewardshipBadges(isActive, options = {}) {
-  window.ParishFeatureRegistry?.get('stewardship')?.renderMeetings(isActive);
+function updateStewardshipBadges(options = {}) {
+  window.ParishFeatureRegistry?.get('stewardship')?.renderMeetings(moduleIncluded('annualMeetingPackets'));
   const stewardshipActive = moduleIncluded('stewardshipHealth');
   const bookstoreActive = moduleIncluded('bookstore');
   const sacramentsActive = moduleIncluded('sacraments');

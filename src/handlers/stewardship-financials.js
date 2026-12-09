@@ -11,7 +11,7 @@ import {
   missingProductionStoreResponse,
   unauthorized,
 } from '../lib/core.js';
-import { stewardshipToolAccess as hasStewardshipToolAccess } from '../lib/entitlements.js';
+import { annualMeetingPacketAccess, stewardshipToolAccess as hasStewardshipToolAccess } from '../lib/entitlements.js';
 import { STEWARDSHIP_FUND_DEFAULTS } from '../lib/stewardship-funds.js';
 import { upsertStewardshipFinancialSnapshot } from '../stewardship/financial-snapshots.js';
 import { findRegistrationByParishId, verifyParishDashboardBearer } from './parish.js';
@@ -497,8 +497,8 @@ async function handleLegacyStewardshipFinancials(request, env, parishId) {
   const found = await findRegistrationByParishId(env, parishId);
   if (!found) return json({ error: 'Parish not found' }, { status: 404 });
   if (!(await verifyParishDashboardBearer(found.registration, getBearerToken(request)))) return unauthorized();
-  if (!hasStewardshipToolAccess(found.registration))
-    return json({ error: 'Stewardship requires the Stewardship or Parish plan.' }, { status: 403 });
+  if (!annualMeetingPacketAccess(found.registration))
+    return json({ error: 'Annual Meeting Packets require the Parish plan.' }, { status: 403 });
   const url = new URL(request.url);
   const year = parseInt(url.searchParams.get('year') || /* @__PURE__ */ new Date().getFullYear(), 10);
   if (request.method === 'GET') {

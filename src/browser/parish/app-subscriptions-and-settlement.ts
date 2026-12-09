@@ -104,8 +104,10 @@ function accountingStaffSession() {
   }
 }
 
-function updateStewardshipBadges(isActive: boolean, options: ParishAppOptions | undefined = {}) {
-  (window.ParishFeatureRegistry?.get('stewardship') as ParishAppStewardshipFeature | null)?.renderMeetings(isActive);
+function updateStewardshipBadges(options: ParishAppOptions | undefined = {}) {
+  (window.ParishFeatureRegistry?.get('stewardship') as ParishAppStewardshipFeature | null)?.renderMeetings(
+    moduleIncluded('annualMeetingPackets')
+  );
   const stewardshipActive = moduleIncluded('stewardshipHealth');
   const bookstoreActive = moduleIncluded('bookstore');
   const sacramentsActive = moduleIncluded('sacraments');

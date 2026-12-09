@@ -43,7 +43,7 @@ async function loadGivingCouncilOverview() {
   const progress = document.getElementById('pdxCouncilProgress');
   const body = document.getElementById('pdxCouncilBody');
   const retry = document.getElementById('pdxCouncilRetry');
-  actions.hidden = !parishId || (!isParishTier() && !isParishPlusActive());
+  actions.hidden = !parishId || !moduleIncluded('stewardshipHealth');
   if (actions.hidden || !parishId) {
     if (dialog.open) dialog.close();
     return;

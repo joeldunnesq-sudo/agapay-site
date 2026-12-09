@@ -150,9 +150,9 @@ async function loadBookstoreCatalogTab(force = false) {
   const live = document.getElementById('bookstoreLiveContent');
   const status = document.getElementById('bookstoreStatusLabel');
   if (!currentParish) return;
-  const swActive = !isStarterTier() && moduleIncluded('bookstore');
-  syncDashboardPaywall(document.getElementById('tab-bookstore'), 'bookstore', 'Stewardship', !swActive);
-  updateStewardshipBadges(swActive, { renderPanel: false });
+  const swActive = moduleIncluded('bookstore');
+  syncDashboardPaywall(document.getElementById('tab-bookstore'), 'bookstore', 'Give +', !swActive);
+  updateStewardshipBadges({ renderPanel: false });
   if (!swActive) {
     if (upsell) upsell.hidden = true;
     if (live) live.hidden = true;

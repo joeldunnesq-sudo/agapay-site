@@ -11,6 +11,8 @@ import {
   handleStewardshipGivingFunds,
   handleStewardshipGivingHealthScore,
 } from '../src/handlers/stewardship-giving.js';
+import { handleParishStewardshipMeetings } from '../src/handlers/stewardship-meeting-api.js';
+import { handleParishStewardshipSummary } from '../src/handlers/stewardship.js';
 import { readStewardshipAccountingSnapshot } from '../src/handlers/stewardship-accounting-bridge.js';
 
 const period = (query) => councilReportPeriod(new URL('https://test/?' + query));
@@ -48,6 +50,12 @@ try {
   f.registration.subscriptionStatus = 'trialing';
   f.registration.subscriptionTrialEndsAt = new Date(Date.now() + 86400000).toISOString();
   f.updateRegistration();
+  f.db
+    .prepare("INSERT INTO stewardship_annual_meetings (id, parish_id, fiscal_year) VALUES ('parish-packet', ?, 2026)")
+    .run(pid);
+  const allowedPackets = await handleParishStewardshipMeetings(request(), f.env, pid);
+  assert.equal(allowedPackets.status, 200);
+  assert.equal((await allowedPackets.json()).meetings.length, 1);
   const summary = await handleStewardshipGivingSummary(request(), f.env, pid);
   assert.equal(summary.status, 200);
   assert.ok((await summary.json()).total_actual_cents > 0, 'real summary must resolve its manual income helper');
@@ -171,6 +179,14 @@ try {
   );
   assert.equal((await handleStewardshipGivingFunds(givingFundsRequest, f.env, pid)).status, 200);
 
+  const blockedPackets = await handleParishStewardshipMeetings(request(), f.env, pid);
+  assert.equal(blockedPackets.status, 402, 'Give + can use reports while meeting packets require Parish');
+  const generalStatus = await handleParishStewardshipSummary(request(), f.env, pid);
+  assert.deepEqual(
+    (await generalStatus.json()).meetings,
+    [],
+    'the general status API does not expose unavailable packets'
+  );
   f.db.prepare('INSERT INTO parish_stewardship_settings VALUES (?, 1)').run(pid);
   f.registration.subscriptionTier = 'starter';
   f.updateRegistration();
@@ -190,8 +206,8 @@ try {
   f.updateRegistration();
   assert.equal(
     (await handleStewardshipGivingSummary(request(), f.env, pid)).status,
-    200,
-    'valid legacy grants still work'
+    403,
+    'an old Stewardship comp does not activate the current plan'
   );
   delete f.registration.stewardshipComp;
   f.registration.subscriptionTier = 'parish';

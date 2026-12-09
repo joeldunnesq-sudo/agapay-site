@@ -89,6 +89,10 @@ async function authenticatedGivingParish(request: Request, env: ModuleEnv, paris
   return found && (await verifyParishDashboardBearer(found.registration, token)) ? found : null;
 }
 
+export async function verifyParishDashboard(request: Request, env: ModuleEnv, parishId: string) {
+  return Boolean(await authenticatedGivingParish(request, env, parishId));
+}
+
 export function requireStewardshipFeature(registration: ModuleRegistration) {
   return stewardshipToolAccess(registration)
     ? null
@@ -195,6 +199,8 @@ export async function handleStewardshipGivingActivate(request: Request, env: Mod
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, { status: 405 });
   const found = await authenticatedGivingParish(request, env, parishId);
   if (!found) return unauthorized();
+  const gate = requireStewardshipFeature(found.registration);
+  if (gate) return gate;
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const { stripeSubscriptionItemId } = body;

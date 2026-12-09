@@ -1,10 +1,4 @@
-import type {
-  ParishAppIdentity,
-  ParishAppFeatureRequest,
-  ParishAppPayload,
-  ParishAppError,
-  ParishAppStewardshipFeature,
-} from './app-contracts.js';
+import type { ParishAppIdentity, ParishAppFeatureRequest, ParishAppPayload, ParishAppError } from './app-contracts.js';
 import type { ParishAppBindings } from './app.js';
 declare const selectParishSettings: ParishAppBindings['selectParishSettings'];
 declare const loadParishBackup: ParishAppBindings['loadParishBackup'];
@@ -738,38 +732,12 @@ function isoDateLabel(value: unknown) {
   return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-// Both functions prefer the server-computed entitlements payload
-// (src/lib/entitlements.js, surfaced as currentParish.entitlements) over
-// re-deriving tier/add-on logic here -- the fallback expressions only
-// matter for a brief window before the dashboard's first load response
-// lands, or against stale cached parish objects.
-function isParishTier(parish: ParishAppIdentity | null = currentParish) {
-  if (parish?.entitlements) return Boolean(parish.entitlements.modules?.stewardshipHealth?.included);
-  if (typeof parish?.parishPlusIncludedInTier === 'boolean') return parish.parishPlusIncludedInTier;
-  return ['stewardship', 'parish', 'diocese'].includes(String(parish?.subscriptionTier || '').toLowerCase());
-}
-
-function isParishPlusActive() {
-  if (currentParish?.entitlements) return Boolean(currentParish.entitlements.parishPlusActive);
-  const sw =
-    (window.ParishFeatureRegistry?.get('stewardship') as ParishAppStewardshipFeature | null)?.getStatus() || {};
-  return Boolean(
-    currentParish?.stewardshipActive ||
-    sw.legacyAddOnActive ||
-    (!sw.includedInParishTier && ['active', 'trialing', 'comped'].includes(sw.status as string))
-  );
-}
-
 function parishReportingAvailable() {
-  return Boolean(currentParish) && !isStarterTier() && (isParishTier() || isParishPlusActive());
+  return moduleIncluded('stewardshipHealth');
 }
 
 function accountingReportsAvailable() {
   return moduleIncluded('accounting') && Boolean(currentParish?.accountingAvailable);
-}
-
-function isStarterTier(parish: ParishAppIdentity | null = currentParish) {
-  return String(parish?.subscriptionTier || '').toLowerCase() === 'starter';
 }
 
 function openParishPortability() {
@@ -783,8 +751,7 @@ function openParishPortability() {
 }
 
 function hasGivingPlusAccess() {
-  if (currentParish?.entitlements) return Boolean(currentParish.entitlements.givingFeatures?.branding);
-  return String(currentParish?.subscriptionTier || '').toLowerCase() !== 'starter';
+  return Boolean(currentParish?.entitlements?.givingFeatures?.branding);
 }
 
 async function acceptParishAccessInvitation(event: SubmitEvent) {
@@ -851,8 +818,7 @@ function initParishAccessInvitationPage() {
 }
 
 function hasStarterDesignatedFundAccess() {
-  if (currentParish?.entitlements) return Boolean(currentParish.entitlements.givingFeatures?.starterDesignatedFund);
-  return true;
+  return Boolean(currentParish?.entitlements?.givingFeatures?.starterDesignatedFund);
 }
 
 function hasFundManagementAccess() {
@@ -1002,9 +968,6 @@ export type ParishAppPart1 = {
   shortDate: typeof shortDate;
   fullDate: typeof fullDate;
   isoDateLabel: typeof isoDateLabel;
-  isParishTier: typeof isParishTier;
-  isParishPlusActive: typeof isParishPlusActive;
-  isStarterTier: typeof isStarterTier;
   openParishPortability: typeof openParishPortability;
   hasGivingPlusAccess: typeof hasGivingPlusAccess;
   acceptParishAccessInvitation: typeof acceptParishAccessInvitation;

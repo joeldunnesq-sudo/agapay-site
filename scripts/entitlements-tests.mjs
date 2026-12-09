@@ -120,6 +120,18 @@ await test("A cancelled no-card demo loses its tier modules", async () => {
   assert.equal(bookstoreEnabledFor(reg), false);
 });
 
+await test("Annual Meeting Packets require an active Parish or Cathedral / Diocese plan", async () => {
+  for (const subscriptionTier of ["parish", "diocese"]) {
+    assert.equal(entitlementsSummary({ subscriptionTier, subscriptionStatus: "active" }).modules.annualMeetingPackets.included, true);
+    assert.equal(entitlementsSummary({ subscriptionTier, subscriptionStatus: "canceled" }).modules.annualMeetingPackets.included, false);
+  }
+  for (const subscriptionTier of ["starter", "giving", "monastery_free"]) {
+    const reg = { subscriptionTier, subscriptionStatus: "active", stewardshipStatus: "active", stewardshipComp: { active: true } };
+    assert.equal(entitlementsSummary(reg).modules.annualMeetingPackets.included, false);
+  }
+  assert.equal(entitlementsSummary({ subscriptionTier: "starter", stewardshipComp: { active: true } }).modules.stewardshipHealth.included, false);
+});
+
 await test("The introductory parish demo is available only before the first activation", async () => {
   assert.equal(parishIntroDemoEligible({ subscriptionStatus: "not_started" }), true);
   assert.equal(parishIntroDemoEligible({ subscriptionStatus: "trial_checkout_created", subscriptionTrialDays: 30 }), true);
@@ -146,7 +158,7 @@ await test("An active legacy add-on preserves its original modules but not new P
   const reg = { subscriptionTier: "mission", stewardshipStatus: "active" };
   assert.equal(hasLegacyParishPlusAddOn(reg), true);
   assert.equal(hasParishPlusAccess(reg), true);
-  assert.equal(hasModuleAccess(reg, "stewardshipHealth"), true);
+  assert.equal(hasModuleAccess(reg, "stewardshipHealth"), false);
   assert.equal(hasModuleAccess(reg, "sacraments"), true);
   assert.equal(hasModuleAccess(reg, "bookstore"), true);
   assert.equal(hasModuleAccess(reg, "commerceSuite"), false);
@@ -258,7 +270,7 @@ await test("bookstoreEnabledFor defaults open (not explicitly false) once module
 
 await test("entitlementsSummary reports source as tier, legacy_addon, or none", async () => {
   assert.equal(entitlementsSummary({ subscriptionTier: "parish" }).modules.stewardshipHealth.source, "tier");
-  assert.equal(entitlementsSummary({ subscriptionTier: "mission", stewardshipStatus: "active" }).modules.stewardshipHealth.source, "legacy_addon");
+  assert.equal(entitlementsSummary({ subscriptionTier: "mission", stewardshipStatus: "active" }).modules.stewardshipHealth.source, "none");
   assert.equal(entitlementsSummary({ subscriptionTier: "mission" }).modules.stewardshipHealth.source, "none");
 });
 

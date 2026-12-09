@@ -3,10 +3,10 @@
 /* exported loadDashboard, bookstoreCatalogState, bookstoreLowStockOnly, parishFeatureRequests, syncBookstoreLowStockNavigation */
 /* global dashboardLoadPromise:writable, currentParish:writable,
   parishFeatureRequests:writable,
-  activeTab, setStatus, authHeaders, isStarterTier, moduleIncluded, refreshSubscriptionStatus,
+  activeTab, setStatus, authHeaders, moduleIncluded, refreshSubscriptionStatus,
   refreshStripeStatus, refreshParishLibraryNavigationStatus, saveSession, renderDashboard,
   switchTab, setSacramentsDashboardTab,
-  showParishFeatureRequestPopup, updateStewardshipBadges, isParishPlusActive, loadRegisteredParishFeature */
+  showParishFeatureRequestPopup, updateStewardshipBadges, loadRegisteredParishFeature */
 
 function emptyBookstoreCatalog(): ParishBookstoreCatalogState {
   return { loaded: false, products: [], lowStockProducts: [], countSessions: [], starterCatalog: [] };
@@ -25,7 +25,7 @@ function syncBookstoreLowStockNavigation() {
 
 async function loadBookstoreLowStockBadge() {
   const parish = currentParish;
-  if (!parish || isStarterTier() || !moduleIncluded('bookstore')) return;
+  if (!parish || !moduleIncluded('bookstore')) return;
   try {
     const res = await fetch(
       '/api/parish/dashboard/' + encodeURIComponent(parish.parishId) + '/bookstore/products/low-stock',
@@ -202,7 +202,7 @@ async function loadDashboardInner(btn: HTMLButtonElement | null | undefined) {
     }
     parishFeatureRequests = data.featureRequests || [];
     showParishFeatureRequestPopup(data.featureRequests || []);
-    updateStewardshipBadges(isParishPlusActive(), { renderPanel: false });
+    updateStewardshipBadges({ renderPanel: false });
     (
       window.ParishFeatureRegistry?.get('giving') as (ParishRegisteredFeature & { refresh(): unknown }) | null
     )?.refresh();

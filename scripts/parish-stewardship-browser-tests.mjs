@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { mkdir, readFile } from 'node:fs/promises';
 import { openParishFixture, parish, origin } from './lib/parish-browser-fixture.mjs';
+import { entitlementsSummary } from '../src/lib/entitlements.js';
 import { accountingCouncilReport, councilReportPeriod } from '../src/stewardship/council-reports.js';
 
 /* global loadDashboard, loadGivingMetricsPanel,
@@ -10,9 +11,11 @@ import { accountingCouncilReport, councilReportPeriod } from '../src/stewardship
 const year = new Date().getFullYear();
 const entitled = {
   ...parish,
-  subscriptionTier: 'stewardship',
-  stewardshipActive: true,
-  parishPlusIncludedInTier: true,
+  subscriptionTier: 'parish',
+  entitlements: {
+    ...entitlementsSummary({ ...parish, subscriptionTier: 'parish' }),
+    modules: { stewardshipHealth: { included: true }, annualMeetingPackets: { included: true } },
+  },
   jurisdiction: 'Synthetic jurisdiction',
   addressLine1: '123 Test Street',
   city: 'Test City',

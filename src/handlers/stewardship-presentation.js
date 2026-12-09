@@ -1,6 +1,10 @@
 // Generated from src/handlers/stewardship-presentation.ts by npm run build:server. Do not edit.
 import { stewardshipStatus } from '../lib/core.js';
-import { stewardshipToolAccess as hasStewardshipToolAccess } from '../lib/entitlements.js';
+import {
+  annualMeetingPacketAccess,
+  stewardshipToolAccess as hasStewardshipToolAccess,
+  tierIncludesModule,
+} from '../lib/entitlements.js';
 import { absoluteWebsiteUrl } from './parish.js';
 import {
   centsToDisplay,
@@ -16,9 +20,11 @@ function paywallHtml() {
 }
 function stewardshipHomeHtml(registration, meetings, env) {
   const base = absoluteWebsiteUrl(env.AGAPAY_PUBLIC_URL);
-  const status = stewardshipStatus(registration);
+  const packetsAvailable = annualMeetingPacketAccess(registration);
+  const status = tierIncludesModule(registration, 'stewardshipHealth') ? 'included' : stewardshipStatus(registration);
   const statusLabel =
     {
+      included: 'Included in your plan',
       active: 'Active',
       trialing: 'Trial',
       past_due: 'Past Due',
@@ -63,10 +69,12 @@ function stewardshipHomeHtml(registration, meetings, env) {
           <h1>Stewardship</h1>
           <p style="color:var(--text-muted);margin:0">Subscription: <span style="color:${statusColor};font-weight:600">${statusLabel}</span> · <a href="/parish/stewardship/billing">Manage billing →</a></p>
         </div>
-        <a href="/parish/stewardship/annual-meetings/new" class="btn btn-primary">+ New Annual Meeting Packet</a>
+        ${packetsAvailable ? '<a href="/parish/stewardship/annual-meetings/new" class="btn btn-primary">+ New Annual Meeting Packet</a>' : ''}
       </div>
 
-      <section class="module-card">
+      ${
+        packetsAvailable
+          ? `<section class="module-card">
         <div class="module-card-header">
           <h2>📋 Annual Meeting Packets</h2>
         </div>
@@ -78,7 +86,9 @@ function stewardshipHomeHtml(registration, meetings, env) {
           </thead>
           <tbody>${meetingRows}</tbody>
         </table>
-      </section>
+      </section>`
+          : ''
+      }
 
       <!-- ── Stewardship Reports ── -->
       <section class="module-card" id="giving-metrics-card">
@@ -113,7 +123,7 @@ function stewardshipHomeHtml(registration, meetings, env) {
 
         <!-- Upgrade prompt (shown when feature not activated) -->
         <div id="giving-upgrade" style="display:none;text-align:center;padding:2rem 1rem;border:1px dashed var(--border);border-radius:12px;margin-top:.5rem">
-          <p style="color:var(--text-muted);margin:0 0 1rem;font-size:.9rem">Stewardship Reports are included with the Parish tier.</p>
+          <p style="color:var(--text-muted);margin:0 0 1rem;font-size:.9rem">Stewardship reports are included with Give + and Parish.</p>
         </div>
       </section>
 

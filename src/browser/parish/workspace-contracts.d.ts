@@ -184,7 +184,7 @@ type ParishDashboardSection =
 declare function switchTab(tab: ParishDashboardSection, recordHistory?: boolean): void;
 declare function setSacramentsDashboardTab(tab: 'calendar'): void;
 declare const showParishFeatureRequestPopup: import('./app-session-and-navigation.js').ParishAppPart1['showParishFeatureRequestPopup'];
-declare function updateStewardshipBadges(included: boolean, options: { renderPanel: boolean }): void;
+declare function updateStewardshipBadges(options: { renderPanel: boolean }): void;
 declare function loadRegisteredParishFeature(id: string, force?: boolean): unknown;
 
 interface Window {
@@ -278,7 +278,6 @@ interface StewardshipSnapshotView {
   automaticCostsExcluded?: boolean;
   notes?: string;
 }
-declare function isParishTier(): boolean;
 interface StewardshipManualEntry {
   id: string;
   entryDate: string;

@@ -60,7 +60,7 @@ const login = createPage();
 for (const source of parishAppScriptPaths()) login.load(source);
 assert.equal(login.run('authHeaders().Authorization'), 'Bearer test-parish-token');
 assert.equal(login.run('accountingStaffSession()'), null);
-assert.equal(login.run('isParishPlusActive()'), false, 'login entitlement checks must work without the registry');
+assert.equal(login.run('parishReportingAvailable()'), false, 'login entitlement checks must work without the registry');
 login.run("currentParish = { parishId: 'test-parish' }");
 login.storage.set(
   'agapay.accountingStaff.test-parish',
@@ -97,13 +97,12 @@ for (const feature of dashboard.context.ParishFeatureRegistry.list()) {
 }
 assert.equal(dashboard.run('authHeaders().Authorization'), 'Bearer test-parish-token');
 
-// Shared navigation reads legacy add-on status through the registered feature,
-// while the server-computed entitlement remains authoritative when present.
+// Only the server-computed module entitlement enables Reports & Stats.
 dashboard.run("currentParish = { parishId: 'test-parish', subscriptionTier: 'giving' }");
 dashboard.run('stewardshipState.stewardship = { legacyAddOnActive: true }');
-assert.equal(dashboard.run('isParishPlusActive()'), true);
-dashboard.run('currentParish.entitlements = { parishPlusActive: false }');
-assert.equal(dashboard.run('isParishPlusActive()'), false);
+assert.equal(dashboard.run('parishReportingAvailable()'), false);
+dashboard.run('currentParish.entitlements = { modules: { stewardshipHealth: { included: true } } }');
+assert.equal(dashboard.run('parishReportingAvailable()'), true);
 dashboard.run('stewardshipState.loaded = true');
 dashboard.run("ParishFeatureRegistry.get('stewardship').invalidate()");
 assert.equal(dashboard.run('stewardshipState.loaded'), false);

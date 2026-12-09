@@ -22,7 +22,10 @@ async function loadStewardshipPanel(force = false) {
   }
   if (stewardshipState.loaded && !force) {
     renderStewardshipPanel();
-    renderParishPlusMeetingsPane(document.getElementById('parishPlusMeetingsPane'), isParishPlusActive());
+    renderParishPlusMeetingsPane(
+      document.getElementById('parishPlusMeetingsPane'),
+      moduleIncluded('annualMeetingPackets')
+    );
     loadStewardshipEssentialPanels();
     return;
   }
@@ -50,7 +53,7 @@ async function loadStewardshipPanel(force = false) {
       selectedMeeting: null,
     };
   }
-  updateStewardshipBadges(isParishPlusActive(), { renderPanel: false });
+  updateStewardshipBadges({ renderPanel: false });
   renderStewardshipPanel();
   loadStewardshipEssentialPanels();
 }
@@ -79,7 +82,7 @@ async function prefetchStewardshipBadge() {
       selectedMeeting: null,
     };
     const sw = stewardshipState.stewardship || {};
-    updateStewardshipBadges(isParishPlusActive(), { renderPanel: false });
+    updateStewardshipBadges({ renderPanel: false });
     maybeShowStewardshipCompExpiryNotice(sw);
   } catch {}
 }
@@ -137,10 +140,10 @@ function renderStewardshipUnavailableForTier() {
     statusEl.className = 'sw-suite-status-label sw-suite-status--upsell';
   }
   if (planPane) {
-    planPane.innerHTML = `<div class="sw-upsell-row-inner"><div class="sw-upsell-row-copy"><strong>Stewardship Health · Give +</strong><p>Upgrade to Stewardship or Parish to use pledge reports, donor insights, and Stewardship Health.</p></div><div class="sw-upsell-row-actions"><button class="sw-subscribe-btn" type="button" onclick="switchTab('settings')">Review tier settings</button></div></div>`;
+    planPane.innerHTML = `<div class="sw-upsell-row-inner"><div class="sw-upsell-row-copy"><strong>Stewardship Health · Give +</strong><p>Choose Give + or Parish to use pledge reports, donor insights, and Stewardship Health.</p></div><div class="sw-upsell-row-actions"><button class="sw-subscribe-btn" type="button" onclick="switchTab('settings')">Review tier settings</button></div></div>`;
   }
   const locked =
-    '<div class="sw-tool-locked"><div class="sw-tool-locked-items"><div><span>✓</span> Included with Stewardship and Parish</div></div><div class="sw-tool-locked-badge">Stewardship required</div></div>';
+    '<div class="sw-tool-locked"><div class="sw-tool-locked-items"><div><span>✓</span> Included with Give + and Parish</div></div><div class="sw-tool-locked-badge">Stewardship required</div></div>';
   if (metricPane) metricPane.innerHTML = locked;
   if (finPane) finPane.innerHTML = locked;
   if (healthPane) healthPane.innerHTML = locked;
@@ -157,7 +160,7 @@ function renderStewardshipPanel() {
   const planPane = document.getElementById('stewardshipPlanPane');
   if (!planPane) return;
   const sw = stewardshipState.stewardship || {};
-  const isActive = sw.active || ['active', 'trialing', 'comped'].includes(sw.status);
+  const isActive = moduleIncluded('stewardshipHealth');
   const isTrialing = sw.status === 'trialing';
   const isComped = sw.status === 'comped' && sw.comp;
   if (statusEl) {
@@ -172,7 +175,7 @@ function renderStewardshipPanel() {
       : 'Parish tier';
     statusEl.className = 'sw-suite-status-label ' + (isActive ? 'sw-suite-status--active' : 'sw-suite-status--upsell');
   }
-  updateStewardshipBadges(isParishPlusActive(), { renderPanel: false });
+  updateStewardshipBadges({ renderPanel: false });
   if (isActive) {
     renderStewardshipActiveState(planPane, sw, isTrialing);
   } else {
@@ -310,7 +313,10 @@ function selectParishReportingTool(button, focus = true) {
   if (panel.id === 'parish-report-giving') void loadGivingPledgesReport();
   if (panel.id === 'parish-report-planning') {
     if (!stewardshipState.loaded) void prefetchStewardshipBadge();
-    renderParishPlusMeetingsPane(document.getElementById('parishPlusMeetingsPane'), isParishPlusActive());
+    renderParishPlusMeetingsPane(
+      document.getElementById('parishPlusMeetingsPane'),
+      moduleIncluded('annualMeetingPackets')
+    );
   }
   if (focus) {
     panel.focus({ preventScroll: true });

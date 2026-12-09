@@ -14,7 +14,7 @@ function syncBookstoreLowStockNavigation() {
 }
 async function loadBookstoreLowStockBadge() {
   const parish = currentParish;
-  if (!parish || isStarterTier() || !moduleIncluded('bookstore')) return;
+  if (!parish || !moduleIncluded('bookstore')) return;
   try {
     const res = await fetch(
       '/api/parish/dashboard/' + encodeURIComponent(parish.parishId) + '/bookstore/products/low-stock',
@@ -178,7 +178,7 @@ async function loadDashboardInner(btn) {
     }
     parishFeatureRequests = data.featureRequests || [];
     showParishFeatureRequestPopup(data.featureRequests || []);
-    updateStewardshipBadges(isParishPlusActive(), { renderPanel: false });
+    updateStewardshipBadges({ renderPanel: false });
     window.ParishFeatureRegistry?.get('giving')?.refresh();
     window.ParishFeatureRegistry?.get('stewardship')?.invalidate();
     if (activeTab === 'stewardship') loadRegisteredParishFeature('stewardship', true);

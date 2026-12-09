@@ -39,7 +39,7 @@ try {
       await page.goto('https://insights.test/');
       await page.addScriptTag({
         content: `let currentParish={parishId:'p'};let allowed=false;
-function isParishTier(){return allowed;}function isParishPlusActive(){return false;}
+function moduleIncluded(key){return key==='stewardshipHealth'&&allowed;}
 function authHeaders(){return {'x-parish-session':'synthetic'};}
 function renderStewardshipFees(fees){return '<p>'+fees.label+'</p>';}`,
       });

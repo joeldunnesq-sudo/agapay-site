@@ -656,28 +656,11 @@ function isoDateLabel(value) {
   if (Number.isNaN(date.getTime())) return String(value);
   return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
-function isParishTier(parish = currentParish) {
-  if (parish?.entitlements) return Boolean(parish.entitlements.modules?.stewardshipHealth?.included);
-  if (typeof parish?.parishPlusIncludedInTier === 'boolean') return parish.parishPlusIncludedInTier;
-  return ['stewardship', 'parish', 'diocese'].includes(String(parish?.subscriptionTier || '').toLowerCase());
-}
-function isParishPlusActive() {
-  if (currentParish?.entitlements) return Boolean(currentParish.entitlements.parishPlusActive);
-  const sw = window.ParishFeatureRegistry?.get('stewardship')?.getStatus() || {};
-  return Boolean(
-    currentParish?.stewardshipActive ||
-    sw.legacyAddOnActive ||
-    (!sw.includedInParishTier && ['active', 'trialing', 'comped'].includes(sw.status))
-  );
-}
 function parishReportingAvailable() {
-  return Boolean(currentParish) && !isStarterTier() && (isParishTier() || isParishPlusActive());
+  return moduleIncluded('stewardshipHealth');
 }
 function accountingReportsAvailable() {
   return moduleIncluded('accounting') && Boolean(currentParish?.accountingAvailable);
-}
-function isStarterTier(parish = currentParish) {
-  return String(parish?.subscriptionTier || '').toLowerCase() === 'starter';
 }
 function openParishPortability() {
   if (sessionStorage.getItem(identitySessionStorageKey))
@@ -689,8 +672,7 @@ function openParishPortability() {
     window.ParishPortability.open({ parishId: currentParish.parishId, headers: authHeaders });
 }
 function hasGivingPlusAccess() {
-  if (currentParish?.entitlements) return Boolean(currentParish.entitlements.givingFeatures?.branding);
-  return String(currentParish?.subscriptionTier || '').toLowerCase() !== 'starter';
+  return Boolean(currentParish?.entitlements?.givingFeatures?.branding);
 }
 async function acceptParishAccessInvitation(event) {
   event.preventDefault();
@@ -754,8 +736,7 @@ function initParishAccessInvitationPage() {
   return true;
 }
 function hasStarterDesignatedFundAccess() {
-  if (currentParish?.entitlements) return Boolean(currentParish.entitlements.givingFeatures?.starterDesignatedFund);
-  return true;
+  return Boolean(currentParish?.entitlements?.givingFeatures?.starterDesignatedFund);
 }
 function hasFundManagementAccess() {
   return hasGivingPlusAccess() || hasStarterDesignatedFundAccess();

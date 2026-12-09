@@ -18,7 +18,6 @@ const TIER_MODULES = Object.fromEntries(
   ])
 );
 const LEGACY_MODULES = /* @__PURE__ */ new Set([
-  'stewardshipHealth',
   'sacraments',
   'bookstore',
   'library',
@@ -71,7 +70,9 @@ function subscriptionAddOnIncludesModule(registration, moduleId) {
   return subscriptionAddOns.some((addOn) => selected.has(addOn.id) && addOn.modules.includes(moduleId));
 }
 function structuralModuleId(moduleId) {
-  return moduleId === 'accountingAdvancedOperations' ? 'accounting' : moduleId;
+  if (moduleId === 'accountingAdvancedOperations') return 'accounting';
+  if (moduleId === 'annualMeetingPackets') return 'stewardshipHealth';
+  return moduleId;
 }
 function organizationEligibleForEntitlementModule(registration, moduleId) {
   const classification = organizationClassificationForRegistration(registration);
@@ -96,6 +97,9 @@ function hasParishPlusAccess(registration) {
 }
 function stewardshipToolAccess(registration) {
   return hasModuleAccess(registration, 'stewardshipHealth');
+}
+function annualMeetingPacketAccess(registration) {
+  return hasModuleAccess(registration, 'annualMeetingPackets');
 }
 function sacramentsEnabledFor(registration) {
   return Boolean(registration?.sacramentsEnabled) && hasModuleAccess(registration, 'sacraments');
@@ -177,6 +181,10 @@ function entitlementsSummary(registration) {
         included: hasModuleAccess(registration, 'stewardshipHealth'),
         source: moduleSource(registration, 'stewardshipHealth'),
       },
+      annualMeetingPackets: {
+        included: annualMeetingPacketAccess(registration),
+        source: moduleSource(registration, 'annualMeetingPackets'),
+      },
       sacraments: {
         // Tier access and the parish's donor-facing on/off choice are
         // separate concerns. The dashboard workspace must remain available
@@ -232,6 +240,7 @@ export {
   GIVING_FEATURES,
   accountingEnabledFor,
   accountingTierFor,
+  annualMeetingPacketAccess,
   bookstoreEnabledFor,
   commerceSuiteEnabledFor,
   communicationsEnabledFor,

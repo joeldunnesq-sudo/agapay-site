@@ -8,7 +8,7 @@ import type { StewardshipEnvironment, StewardshipRegistration } from './stewards
 
 import { hasActiveStewardshipComp, json, stewardshipStatus, unauthorized } from '../lib/core.js';
 
-import { hasLegacyParishPlusAddOn, stewardshipToolAccess, tierIncludesModule } from '../lib/entitlements.js';
+import { hasLegacyParishPlusAddOn, stewardshipToolAccess } from '../lib/entitlements.js';
 
 import { absoluteWebsiteUrl, findRegistrationByParishId, verifyParishDashboardBearer } from './parish.js';
 
@@ -88,11 +88,11 @@ export async function requireParishApiContext(request: Request, env: Stewardship
 }
 export function stewardshipPublicStatus(registration: StewardshipRegistration | null) {
   const comp = registration?.stewardshipComp || null;
-  const parishTierAccess = tierIncludesModule(registration, 'stewardshipHealth');
+  const parishTierAccess = stewardshipToolAccess(registration);
   const legacyAddOnAccess = hasLegacyParishPlusAddOn(registration);
   return {
     status: parishTierAccess ? 'included' : stewardshipStatus(registration),
-    active: parishTierAccess || legacyAddOnAccess,
+    active: parishTierAccess,
     includedInParishTier: parishTierAccess,
     legacyAddOnActive: legacyAddOnAccess,
     cancelAtPeriodEnd: Boolean(registration?.stewardshipCancelAtPeriodEnd),

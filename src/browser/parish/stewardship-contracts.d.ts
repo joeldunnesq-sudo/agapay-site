@@ -168,7 +168,6 @@ interface StewardshipAccountingSummary {
   }[];
   expenseLines?: { accountNumber: string; accountName: string; amount: number }[];
 }
-declare function isParishPlusActive(): boolean;
 declare function checkNudgeEligibility(): unknown;
 declare function renderGivingMetrics(
   summary: StewardshipSummaryView,

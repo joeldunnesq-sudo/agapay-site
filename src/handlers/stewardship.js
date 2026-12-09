@@ -1,7 +1,7 @@
 // Generated from src/handlers/stewardship.ts by npm run build:server. Do not edit.
 import { hasActiveStewardshipComp, stewardshipStatus, hasStewardshipAccess } from '../lib/core.js';
 import { d1All, hasProductionStore, json, missingProductionStoreResponse } from '../lib/core.js';
-import '../lib/entitlements.js';
+import { annualMeetingPacketAccess } from '../lib/entitlements.js';
 import './parish.js';
 import './admin.js';
 import '../lib/core.js';
@@ -49,6 +49,14 @@ async function handleParishStewardshipSummary(request, env, parishId) {
   if (!ctx.ok) return ctx.response;
   const { registration } = ctx;
   if (STEWARDSHIP_COMING_SOON) return json(stewardshipComingSoonPayload(registration));
+  if (!annualMeetingPacketAccess(registration))
+    return json({
+      ok: true,
+      stewardship: stewardshipPublicStatus(registration),
+      meetings: [],
+      subscribePlans: [],
+      setupRequired: false,
+    });
   let meetings = [];
   let setupRequired = false;
   try {
@@ -90,17 +98,19 @@ async function handleStewardshipHome(request, env) {
       headers: { 'Content-Type': 'text/html;charset=utf-8' },
     });
   }
-  const meetings = await d1All(
-    env,
-    `
+  const meetings = annualMeetingPacketAccess(registration)
+    ? await d1All(
+        env,
+        `
     SELECT id, title, fiscal_year, meeting_date, status
     FROM stewardship_annual_meetings
     WHERE parish_id = ?
     ORDER BY fiscal_year DESC, created_at DESC
     LIMIT 50
   `,
-    registration.parishId
-  );
+        registration.parishId
+      )
+    : [];
   return new Response(stewardshipHomeHtml(registration, meetings || [], env), {
     headers: { 'Content-Type': 'text/html;charset=utf-8' },
   });

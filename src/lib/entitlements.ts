@@ -40,14 +40,7 @@ const TIER_MODULES: Record<string, Record<string, boolean | string> | undefined>
     },
   ])
 );
-const LEGACY_MODULES = new Set([
-  'stewardshipHealth',
-  'sacraments',
-  'bookstore',
-  'library',
-  'accounting',
-  'accountingAdvancedOperations',
-]);
+const LEGACY_MODULES = new Set(['sacraments', 'bookstore', 'library', 'accounting', 'accountingAdvancedOperations']);
 const MODULE_IDS = ['stewardshipHealth', 'sacraments', 'directory', 'bookstore', 'commerceSuite', 'textToGive'];
 export const GIVING_FEATURES = Object.freeze({
   basicGiving: null,
@@ -108,7 +101,9 @@ export function subscriptionAddOnIncludesModule(registration: RegistrationInput,
 function structuralModuleId(moduleId: string) {
   // Advanced Accounting is a subscription tier inside the structurally
   // eligible Accounting module, not a separately activatable organization module.
-  return moduleId === 'accountingAdvancedOperations' ? 'accounting' : moduleId;
+  if (moduleId === 'accountingAdvancedOperations') return 'accounting';
+  if (moduleId === 'annualMeetingPackets') return 'stewardshipHealth';
+  return moduleId;
 }
 
 export function organizationEligibleForEntitlementModule(registration: RegistrationInput, moduleId: string) {
@@ -140,6 +135,10 @@ export function hasParishPlusAccess(registration: RegistrationInput) {
 
 export function stewardshipToolAccess(registration: RegistrationInput) {
   return hasModuleAccess(registration, 'stewardshipHealth');
+}
+
+export function annualMeetingPacketAccess(registration: RegistrationInput) {
+  return hasModuleAccess(registration, 'annualMeetingPackets');
 }
 
 export function sacramentsEnabledFor(registration: RegistrationInput) {
@@ -239,6 +238,10 @@ export function entitlementsSummary(registration: RegistrationInput) {
       stewardshipHealth: {
         included: hasModuleAccess(registration, 'stewardshipHealth'),
         source: moduleSource(registration, 'stewardshipHealth'),
+      },
+      annualMeetingPackets: {
+        included: annualMeetingPacketAccess(registration),
+        source: moduleSource(registration, 'annualMeetingPackets'),
       },
       sacraments: {
         // Tier access and the parish's donor-facing on/off choice are

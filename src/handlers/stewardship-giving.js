@@ -34,6 +34,9 @@ async function authenticatedGivingParish(request, env, parishId) {
   const found = await findRegistrationByParishId(env, parishId);
   return found && (await verifyParishDashboardBearer(found.registration, token)) ? found : null;
 }
+async function verifyParishDashboard(request, env, parishId) {
+  return Boolean(await authenticatedGivingParish(request, env, parishId));
+}
 function requireStewardshipFeature(registration) {
   return stewardshipToolAccess(registration)
     ? null
@@ -122,6 +125,8 @@ async function handleStewardshipGivingActivate(request, env, parishId) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, { status: 405 });
   const found = await authenticatedGivingParish(request, env, parishId);
   if (!found) return unauthorized();
+  const gate = requireStewardshipFeature(found.registration);
+  if (gate) return gate;
   const body = await request.json().catch(() => ({}));
   const { stripeSubscriptionItemId } = body;
   const merged = mergeStewardshipFundsIntoRegistration(found.registration);
@@ -663,4 +668,5 @@ export {
   handleStewardshipManualIncomeDelete,
   handleStewardshipManualIncomeList,
   requireStewardshipFeature,
+  verifyParishDashboard,
 };

@@ -9,7 +9,7 @@ import type { StewardshipEnvironment, StewardshipMeetingRow } from './stewardshi
 
 import { d1All, hasProductionStore, json, missingProductionStoreResponse } from '../lib/core.js';
 
-import '../lib/entitlements.js';
+import { annualMeetingPacketAccess } from '../lib/entitlements.js';
 
 import './parish.js';
 
@@ -78,6 +78,14 @@ export async function handleParishStewardshipSummary(request: Request, env: Stew
   if (!ctx.ok) return ctx.response;
   const { registration } = ctx;
   if (STEWARDSHIP_COMING_SOON) return json(stewardshipComingSoonPayload(registration));
+  if (!annualMeetingPacketAccess(registration))
+    return json({
+      ok: true,
+      stewardship: stewardshipPublicStatus(registration),
+      meetings: [],
+      subscribePlans: [],
+      setupRequired: false,
+    });
   let meetings: StewardshipMeetingRow[] = [];
   let setupRequired = false;
   try {
@@ -124,17 +132,19 @@ export async function handleStewardshipHome(request: Request, env: StewardshipEn
     });
   }
 
-  const meetings = await d1All<StewardshipMeetingRow>(
-    env,
-    `
+  const meetings = annualMeetingPacketAccess(registration)
+    ? await d1All<StewardshipMeetingRow>(
+        env,
+        `
     SELECT id, title, fiscal_year, meeting_date, status
     FROM stewardship_annual_meetings
     WHERE parish_id = ?
     ORDER BY fiscal_year DESC, created_at DESC
     LIMIT 50
   `,
-    registration.parishId
-  );
+        registration.parishId
+      )
+    : [];
 
   return new Response(stewardshipHomeHtml(registration, meetings || [], env), {
     headers: { 'Content-Type': 'text/html;charset=utf-8' },

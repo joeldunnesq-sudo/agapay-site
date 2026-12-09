@@ -223,7 +223,7 @@ try {
   assert.equal((await handleStewardshipAttendance(attendanceRequest(), env, 'parish-a')).status, 403);
   registration.stewardshipComp = { active: true };
   saveRegistration();
-  assert.equal((await handleStewardshipAttendance(attendanceRequest(), env, 'parish-a')).status, 200);
+  assert.equal((await handleStewardshipAttendance(attendanceRequest(), env, 'parish-a')).status, 403);
 
   const workspace = readFileSync(new URL('../public/parish/features/stewardship.js', import.meta.url), 'utf8');
   const metrics = readFileSync(new URL('../public/parish/features/stewardship/metrics.js', import.meta.url), 'utf8');

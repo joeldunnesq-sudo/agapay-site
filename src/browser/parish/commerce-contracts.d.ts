@@ -132,5 +132,4 @@ interface ParishBookstoreSalesState {
   nextCursor: string | null;
   query?: string;
 }
-declare function isStarterTier(): boolean;
 declare function syncDashboardPaywall(pane: HTMLElement | null, module: string, title: string, locked: boolean): void;

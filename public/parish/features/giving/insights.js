@@ -9,7 +9,7 @@ async function loadGivingOverviewInsights() {
     section.innerHTML = `<div class="gi-toolbar"><div><span class="gi-eyebrow">A clearer picture of generosity</span><h2>Giving at a glance</h2></div><label>Reporting year<input id="givingOverviewInsightYear" type="number" min="2000" step="1" required onchange="loadGivingOverviewInsights()" /></label></div><div class="gi-grid"><div id="givingOverviewComparison" aria-live="polite"></div><div id="givingOverviewFees" aria-live="polite"></div></div>`;
   const request = ++givingOverviewInsightRequest;
   const parishId = currentParish?.parishId;
-  section.hidden = !parishId || (!isParishTier() && !isParishPlusActive());
+  section.hidden = !parishId || !moduleIncluded('stewardshipHealth');
   if (section.hidden) return;
   const selector = document.getElementById('givingOverviewInsightYear');
   if (givingOverviewInsightParish !== parishId) {
