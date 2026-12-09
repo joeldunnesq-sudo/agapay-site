@@ -474,10 +474,10 @@ try {
       const accountingNav = page.locator('#nav-accounting');
       const reportsNav = page.locator('#nav-tier-giving-plus #nav-accounting-reports');
       await reportsNav.click();
-      await pane.getByRole('heading', { name: 'Reports & Budgets', exact: true }).waitFor();
+      await pane.getByRole('heading', { name: 'Accounting reports', exact: true }).waitFor();
       assert.equal(await reportsNav.getAttribute('aria-current'), 'page');
       assert.equal(await pane.getByRole('button', { name: /Report library/ }).count(), 1);
-      assert.equal(await pane.getByRole('button', { name: /^Budgets/ }).count(), parishTier ? 1 : 0);
+      assert.equal(await pane.getByRole('button', { name: /^Budgets/ }).count(), 0);
       await accountingNav.click();
       assert.equal(await accountingNav.getAttribute('aria-current'), 'page');
       const assertSingleActionRow = async (selector) => {
@@ -500,37 +500,31 @@ try {
       assert.ok(!assetRequests.includes('/parish/features/accounting/migration.js'));
       await assertSingleActionRow('.acct-treasurer-start .acct-command-actions > button');
       assert.equal(await pane.getByRole('heading', { name: 'Posting periods', exact: true }).count(), 0);
-      assert.equal(await page.locator('[data-accounting-view]:visible').count(), 1);
+      assert.equal(await page.locator('[data-accounting-view]:visible').count(), parishTier ? 2 : 1);
       const workspaceNav = page.getByRole('navigation', { name: 'Accounting workspaces' });
-      assert.equal(await workspaceNav.getByRole('button').count(), parishTier ? 9 : 8);
+      assert.equal(await workspaceNav.getByRole('button').count(), parishTier ? 9 : 7);
       assert.equal(await workspaceNav.getByRole('button', { name: 'Commerce', exact: true }).count(), parishTier ? 1 : 0);
       assert.equal(await workspaceNav.getByRole('button', { name: 'More tools' }).count(), 0);
       await pane.getByText('1 in progress', { exact: true }).waitFor();
       await pane.getByText(parishTier ? 'No close in progress' : 'Status unavailable', { exact: true }).waitFor();
       await pane.getByText('$1,560.00', { exact: true }).waitFor();
       assert.equal(await pane.getByRole('button', { name: 'Enter a bill' }).count(), parishTier ? 1 : 0);
-      assert.equal(await pane.getByRole('button', { name: 'Budget vs. actual' }).count(), parishTier ? 1 : 0);
+      const budgetTab = workspaceNav.getByRole('button', { name: 'Budgets', exact: true });
+      assert.equal(await budgetTab.count(), parishTier ? 1 : 0);
+      assert.equal(await workspaceNav.getByRole('button', { name: /Reports/ }).count(), 0);
       assert.equal(await page.locator('[data-accounting-view="funds"]').count(), 0);
       await pane.getByRole('heading', { name: 'Fund balances' }).waitFor();
       await pane.locator('.acct-fund-bars').getByText('$940.00', { exact: true }).waitFor();
       const jumpNav = page.getByRole('navigation', { name: 'On this page' });
       const checklist = pane.getByRole('region', { name: 'Month-end checklist' });
-      const reports = pane.getByRole('region', { name: 'Reports', exact: true });
-      const left = await checklist.boundingBox();
-      const right = await reports.boundingBox();
-      assert.ok(left && right && right.x >= left.x + left.width && Math.abs(right.y - left.y) < 1);
-      if (!parishTier) {
-        await page.setViewportSize({ width: 390, height: 900 });
-        const top = await checklist.boundingBox();
-        const bottom = await reports.boundingBox();
-        assert.ok(top && bottom && bottom.y >= top.y + top.height && Math.abs(bottom.x - top.x) < 1);
-      }
+      assert.equal(await pane.getByRole('region', { name: 'Reports', exact: true }).count(), 0);
+      await checklist.waitFor();
+      if (!parishTier) await page.setViewportSize({ width: 390, height: 900 });
       for (const [label, section] of [
         ['Record activity', 'activity'],
         ['Financial summary', 'summary'],
         ['Fund balances', 'funds'],
         ['Month-end checklist', 'month-end'],
-        ['Reports', 'reports'],
         ['Fund directory', 'directory'],
         ['Chart of accounts', 'accounts'],
       ]) {
@@ -549,14 +543,17 @@ try {
       assert.equal(await pane.getByText('Retired building fund', { exact: true }).count(), 0);
       await pane.getByRole('button', { name: 'Show archived & unused' }).click();
       await pane.getByText('Retired building fund', { exact: true }).waitFor();
-      await pane.getByRole('button', { name: 'Open fund report', exact: true }).click();
-      await pane.getByRole('heading', { name: 'Balance Sheet by Fund', exact: true }).waitFor();
-      assert.equal(await jumpNav.isVisible(), false);
-      await page.getByRole('button', { name: 'Back to overview', exact: true }).click();
+      assert.equal(await pane.getByRole('button', { name: 'Open fund report', exact: true }).count(), 0);
+      await reportsNav.click();
+      await pane.getByRole('button', { name: /Report library/ }).click();
       await pane.getByRole('searchbox', { name: 'Find a report' }).fill('cash flows');
       await pane.getByRole('button', { name: /Statement of Cash Flows/ }).waitFor();
-      assert.equal(await pane.getByRole('heading', { name: 'Record activity' }).isVisible(), true);
-      await pane.getByRole('searchbox', { name: 'Find a report' }).fill('');
+      await pane.getByRole('searchbox', { name: 'Find a report' }).fill('Balance Sheet by Fund');
+      await pane.getByRole('button', { name: /Balance Sheet by Fund/ }).click();
+      await pane.getByRole('heading', { name: 'Balance Sheet by Fund', exact: true }).waitFor();
+      assert.equal(await jumpNav.isVisible(), false);
+      assert.equal(await reportsNav.getAttribute('aria-current'), 'page');
+      await accountingNav.click();
       await pane.getByRole('button', { name: 'Record a non-cash gift' }).click();
       await pane.getByRole('heading', { name: 'Put a donated item on the books' }).waitFor();
       await page.getByRole('button', { name: 'Back to overview', exact: true }).click();
@@ -634,12 +631,17 @@ try {
         await pane.getByText('Another approver is needed').waitFor();
         assert.equal(await pane.getByRole('button', { name: 'Approve bill', exact: true }).count(), 1);
         await page.locator('[data-accounting-view="overview"]').click();
-        await pane.getByRole('button', { name: 'Budget vs. actual' }).click();
-        await pane.getByRole('heading', { name: 'Budget to Actual', exact: true }).waitFor();
+        await budgetTab.click();
+        await pane.getByRole('heading', { name: 'Budget versions', exact: true }).waitFor();
+        assert.equal(await budgetTab.getAttribute('aria-current'), 'page');
+        await pane.getByRole('button', { name: 'New budget', exact: true }).waitFor();
+        await pane.getByRole('button', { name: 'Variance', exact: true }).click();
+        await pane.getByRole('heading', { name: 'Parish plan', exact: true }).waitFor();
         await page.getByRole('button', { name: 'Overview', exact: true }).click();
       }
 
-      await pane.getByRole('button', { name: 'Prepare a council packet' }).click();
+      await reportsNav.click();
+      await pane.getByRole('button', { name: /^Council packet/ }).click();
       await pane.getByLabel('From', { exact: true }).fill('2026-01-01');
       await pane.getByLabel('Through', { exact: true }).fill('2026-10-31');
       await pane.getByRole('button', { name: 'Prepare packet', exact: true }).click();
@@ -650,7 +652,7 @@ try {
       const printWindow = await printed;
       await printWindow.getByRole('heading', { name: 'Fund balances' }).waitFor();
       await printWindow.close();
-      await page.getByRole('button', { name: 'Back to overview', exact: true }).click();
+      await accountingNav.click();
       if (parishTier) {
         await pane.getByRole('button', { name: 'Close the books' }).click();
         await pane.getByRole('button', { name: 'Start month-end checklist' }).click();
@@ -746,7 +748,9 @@ try {
         .getByText('Locked', { exact: true })
         .waitFor();
       await page.getByRole('button', { name: 'Overview', exact: true }).click();
-      await pane.getByRole('button', { name: 'Income and expenses' }).click();
+      await reportsNav.click();
+      await pane.getByRole('button', { name: /Report library/ }).click();
+      await pane.getByRole('button', { name: /Income and expenses/ }).click();
       await pane.locator('input[name="start"]').waitFor();
 
       await workspaceNav.getByRole('button', { name: 'Funds & assets' }).click();

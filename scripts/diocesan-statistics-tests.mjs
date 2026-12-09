@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { PDFDocument } from 'pdf-lib';
 import { DatabaseSync } from 'node:sqlite';
 import { aggregateDiocesanStatistics, buildDiocesanStatisticsPdf } from '../src/reports/diocesan-statistics.js';
 import { readWorkerCompositionSource } from './lib/worker-composition-source.mjs';
@@ -143,12 +144,14 @@ try {
   assert.equal(full.membership.households, 2);
   assert.equal(full.membership.catechumensMade, 2);
   assert.deepEqual(full.membership.statuses, { catechumen: 1, clergy: 1, member: 1 });
-  assert.deepEqual(full.sacraments, { baptism: 1, chrismation: 1, wedding: 1, funeral: 1, total: 4 });
+  assert.deepEqual(full.sacraments, { baptism: 1, chrismation: 1, wedding: 1, funeral: 1, total: 4, baptismChrismation: 2 });
   assert.equal(full.giving.totalActualCents, 2500000);
 
   await saveStatisticalTotals(env, 'full', 2025, { baptism: 12, funeral: 0, catechumensMade: 8, households: 20 });
   const manual = await aggregateDiocesanStatistics(env, { parishId: 'full', year: 2025, givingSummaryLoader: giving });
   assert.equal(manual.sacraments.baptism, 13);
+  assert.equal(manual.sacraments.baptismChrismation, 14);
+  assert.equal(manual.automaticTotals.baptismChrismation, 2);
   assert.equal(manual.sacraments.funeral, 1, 'manual zero must preserve automatic counts');
   assert.equal(manual.sacraments.total, 16, 'manual counts supplement recorded events');
   assert.equal(manual.membership.catechumensMade, 10);
@@ -163,7 +166,13 @@ try {
   assert.deepEqual(otherYear.manualAdditions, {});
   const manualPdf = await buildDiocesanStatisticsPdf({ report: manual });
   assert.equal(Buffer.from(manualPdf).subarray(0, 5).toString(), '%PDF-');
-  await saveStatisticalTotals(env, 'full', 2025, { baptism: null });
+  assert.equal((await PDFDocument.load(manualPdf)).getTitle(), 'Parish - 2025 Parish statistics');
+  await saveStatisticalTotals(env, 'full', 2025, { baptismChrismation: 12 });
+  const combined = await aggregateDiocesanStatistics(env, { parishId: 'full', year: 2025, givingSummaryLoader: giving });
+  assert.equal(combined.sacraments.baptismChrismation, 14);
+  assert.equal(combined.sacraments.total, 16);
+  assert.deepEqual(combined.manualAdditions, { baptismChrismation: 12 });
+  await saveStatisticalTotals(env, 'full', 2025, { baptismChrismation: null });
   const restored = await aggregateDiocesanStatistics(env, {
     parishId: 'full',
     year: 2025,
@@ -179,6 +188,8 @@ try {
     { funeral: '3' },
     { people: 1000001 },
     { unknown: 1 },
+    { baptismChrismation: 2_000_001 },
+    { baptismChrismation: 4, baptism: 2 },
   ]) {
     assert.throws(() => validateStatisticalTotals(input));
   }
@@ -208,7 +219,7 @@ try {
   assert.match(route, /\/reports\/diocesan-statistics/);
   assert.match(worker, /handleDiocesanStatisticsReport/);
   assert.match(workspace, /id="diocesanStatisticsMount"/);
-  assert.match(reports, /Annual Statistical Report/);
+  assert.match(reports, /Parish statistics/);
   assert.match(reports, /No attendance reported/);
   assert.match(reports, /method: 'POST'/);
 

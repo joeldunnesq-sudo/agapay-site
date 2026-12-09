@@ -214,13 +214,15 @@ assert.match(dashboard, /id="nav-accounting"/);
 assert.match(dashboard, /id="tab-accounting"/);
 assert.match(dashboard, /data-nav-tab="accounting"/, 'Accounting must be reachable from the mobile parish navigation');
 assert.match(dashboard, /data-accounting-view="overview"/);
-for (const workspace of ['activity', 'bills', 'bank', 'funds', 'reports', 'close', 'settings'])
+for (const workspace of ['activity', 'bills', 'bank', 'funds', 'close', 'settings'])
   assert.ok(dashboard.includes(`data-accounting-workspace="${workspace}"`), `missing Accounting workspace ${workspace}`);
 for (const view of ['ledger', 'payables', 'assets', 'budgets', 'close', 'setup', 'settings', 'governance'])
   assert.ok(app.includes(`setAccountingView('${view}')`), `missing Accounting destination ${view}`);
 assert.doesNotMatch(dashboard, /data-accounting-view="funds"/, 'Funds should be part of Overview');
 assert.match(app, /renderAccountingOverviewDirectory\(pane,/);
-assert.match(app, /filterAccountingOverviewReports\(this\)/);
+assert.match(dashboard, /data-accounting-view="budgets"[^>]*hidden/);
+assert.doesNotMatch(dashboard, /data-accounting-workspace="reports"/);
+assert.doesNotMatch(app, /renderAccountingOverviewReports/);
 for (const nestedView of ['journals', 'integrations'])
   assert.ok(app.includes(`'${nestedView}'`), `missing nested Accounting UI view ${nestedView}`);
 for (const canonicalFeature of [

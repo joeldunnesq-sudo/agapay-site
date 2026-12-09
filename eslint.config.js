@@ -1411,6 +1411,7 @@ export default [
         loadRecurringGivingPanel: 'readonly',
         loadGivingIntelligencePanels: 'readonly',
         loadStewardshipAttendancePanel: 'readonly',
+        loadStewardshipMonthlyFinancialPreview: 'readonly',
         loadDiocesanStatisticsPreview: 'readonly',
         ensureDiocesanStatisticsCard: 'readonly',
         escapeHtml: 'readonly',
@@ -1494,7 +1495,8 @@ export default [
       'no-unused-vars': [
         'error',
         {
-          varsIgnorePattern: '^(importAccountingFinancialSnapshot|openStewardshipMonthlyFinancialReport)$',
+          varsIgnorePattern:
+            '^(importAccountingFinancialSnapshot|openStewardshipMonthlyFinancialReport|loadStewardshipMonthlyFinancialPreview)$',
         },
       ],
     },
@@ -1505,7 +1507,8 @@ export default [
       '@typescript-eslint/no-unused-vars': [
         'error',
         {
-          varsIgnorePattern: '^(importAccountingFinancialSnapshot|openStewardshipMonthlyFinancialReport)$',
+          varsIgnorePattern:
+            '^(importAccountingFinancialSnapshot|openStewardshipMonthlyFinancialReport|loadStewardshipMonthlyFinancialPreview)$',
         },
       ],
       'prefer-const': 'off',
@@ -1728,7 +1731,7 @@ export default [
         'error',
         {
           varsIgnorePattern:
-            '^(accountingSimpleRevenueOptions|accountingSimpleFundOptions|accountingSimpleIncomeForm|accountingIncomeSplitRow|enableAccountingIncomeSplits|disableAccountingIncomeSplits|addAccountingIncomeSplit|removeAccountingIncomeSplit|collectAccountingIncomeSplits|updateAccountingSplitDepositBalance|accountingSimpleActivityFeed|accountingInKindDebitOptions|accountingInKindGiftForm|accountingOverviewHero|accountingOverviewFundSummary|accountingOverviewFundRank|renderAccountingOverview|accountingRegisterModel|accountingRegisterEntryForm|accountingRecurringPanel|accountingPledgeAccountSetting|submitAccountingSimpleIncome|submitAccountingInKindGift|renderAccountingTreasurerHome|openAccountingHomeReport|openAccountingHomeReportLibrary|openAccountingMonthEndChecks|accountingMonthEndChecklist|accountingOverviewEntryActions|openAccountingHomeTransfer|openAccountingHomeBank|openAccountingGivingReconciliation|accountingPaidExpenseForm|renderAccountingCouncilDesk|prepareAccountingCouncilDesk|printAccountingCouncilDesk|updateAccountingDepositPeriod|showAccountingPostingPeriods|renderAccountingPostingPeriods|accountingOverviewRecentActivity|refreshAccountingJournalBankMatches|openAccountingMonthEndStep)$',
+            '^(accountingSimpleRevenueOptions|accountingSimpleFundOptions|accountingSimpleIncomeForm|accountingIncomeSplitRow|enableAccountingIncomeSplits|disableAccountingIncomeSplits|addAccountingIncomeSplit|removeAccountingIncomeSplit|collectAccountingIncomeSplits|updateAccountingSplitDepositBalance|accountingSimpleActivityFeed|accountingInKindDebitOptions|accountingInKindGiftForm|accountingOverviewHero|accountingOverviewFundSummary|accountingOverviewFundRank|renderAccountingOverview|accountingRegisterModel|accountingRegisterEntryForm|accountingRecurringPanel|accountingPledgeAccountSetting|submitAccountingSimpleIncome|submitAccountingInKindGift|renderAccountingTreasurerHome|openAccountingHomeReportLibrary|openAccountingMonthEndChecks|accountingMonthEndChecklist|accountingOverviewEntryActions|openAccountingHomeTransfer|openAccountingHomeBank|openAccountingGivingReconciliation|accountingPaidExpenseForm|renderAccountingCouncilDesk|prepareAccountingCouncilDesk|printAccountingCouncilDesk|updateAccountingDepositPeriod|showAccountingPostingPeriods|renderAccountingPostingPeriods|accountingOverviewRecentActivity|refreshAccountingJournalBankMatches|openAccountingMonthEndStep)$',
           argsIgnorePattern: '^(err|claim|registration|sync)$',
           caughtErrorsIgnorePattern: '^err$',
         },
@@ -1772,7 +1775,7 @@ export default [
         'error',
         {
           varsIgnorePattern:
-            '^(accountingTransactionPage|accountingTransactionSearch|accountingTransactionJournal|accountingAvailableBudgets|ACCOUNTING_REPORT_LIBRARY|accountingReportDateRange|accountingReportPeriod|accountingReportLedgerRows|accountingTabularReport|renderAccountingOverviewReports|filterAccountingOverviewReports|renderAccountingReportLibrary|filterAccountingReportLibrary|openParishAccountingReadiness|openAccountingReport|loadAccountingDepthReport|toggleAccountingDepthComparative|loadAccountingBudgetLibraryReport|renderAccountingReports|openAccountingIncomeReport|accountingIncomeSummary|setAccountingReportView|downloadAccountingReport|printAccountingReport|downloadAccountingFile|downloadAccountingLedger|printAccountingLedger|accountingReportDateForm|applyAccountingReportDates|renderAccountingExpenses)$',
+            '^(accountingTransactionPage|accountingTransactionSearch|accountingTransactionJournal|accountingAvailableBudgets|ACCOUNTING_REPORT_LIBRARY|accountingReportDateRange|accountingReportPeriod|accountingReportLedgerRows|accountingTabularReport|renderAccountingReportLibrary|filterAccountingReportLibrary|openParishAccountingReadiness|openAccountingReport|loadAccountingDepthReport|toggleAccountingDepthComparative|loadAccountingBudgetLibraryReport|renderAccountingReports|openAccountingIncomeReport|accountingIncomeSummary|setAccountingReportView|downloadAccountingReport|printAccountingReport|downloadAccountingFile|downloadAccountingLedger|printAccountingLedger|accountingReportDateForm|applyAccountingReportDates|renderAccountingExpenses)$',
           argsIgnorePattern: '^(err|claim|registration|sync)$',
           caughtErrorsIgnorePattern: '^err$',
         },

@@ -326,7 +326,7 @@ function accountingOverviewHero() {
       <section class="acct-home-actions" data-accounting-overview-section="activity" aria-labelledby="accountingEverydayActions"><h3 id="accountingEverydayActions">Everyday bookkeeping</h3><div class="acct-command-actions acct-command-actions-treasurer acct-home-action-grid">
         ${accountingOverviewEntryActions()}
       </div></section>
-      ${treasurer ? '' : `<div class="acct-command-actions"><button type="button" onclick="accountingView='journals';newAccountingJournal()"><b>＋</b><span>New journal<small>Record an entry</small></span></button><button type="button" onclick="switchTab('options')"><b>◫</b><span>Manage funds<small>Open Funds &amp; Alms</small></span></button><button type="button" onclick="setAccountingView('banking')"><b>⇄</b><span>Reconcile<small>Match the bank</small></span></button><button type="button" onclick="setAccountingView('reports')"><b>▤</b><span>Run reports<small>Review results</small></span></button></div>`}
+      ${treasurer ? '' : `<div class="acct-command-actions"><button type="button" onclick="accountingView='journals';newAccountingJournal()"><b>＋</b><span>New journal<small>Record an entry</small></span></button><button type="button" onclick="switchTab('options')"><b>◫</b><span>Manage funds<small>Open Funds &amp; Alms</small></span></button><button type="button" onclick="setAccountingView('banking')"><b>⇄</b><span>Reconcile<small>Match the bank</small></span></button></div>`}
     </section>`;
 }
 
@@ -412,17 +412,11 @@ async function loadAccountingHomeSummary<T>(
   }
 }
 
-function openAccountingHomeReport(report: string, trigger?: string) {
-  if (accountingReportLoading) return;
-  openAccountingHomeTask('reports', trigger);
-  if (accountingView === 'reports') openAccountingReport(report);
-}
-
-function openAccountingHomeReportLibrary(trigger?: string) {
+function openAccountingHomeReportLibrary() {
   if (accountingReportLoading) return;
   accountingReportView = 'library';
   accountingCustomReport = null;
-  return openAccountingHomeTask('reports', trigger);
+  return setAccountingView('reports');
 }
 
 async function accountingDeskRead<T>(path: string) {
@@ -761,10 +755,9 @@ function renderAccountingOverview(pane: HTMLElement) {
       <button class="acct-suite-module" onclick="setAccountingView('payables')"><span>Payables</span><strong>${accountingData.tier !== 'advanced_operations' ? 'Parish plan' : payablesLoaded ? accountingMoney(payables.openPayables) : accountingOverviewSummaryLabel('payables')}</strong><small>${accountingData.tier !== 'advanced_operations' ? 'Payables are available with Advanced Operations' : payablesLoaded ? `${payables.awaitingApproval || 0} awaiting approval` : accountingOverviewSummaries.errors.payables || 'Loading payable balances automatically'}</small></button>
       <button class="acct-suite-module" onclick="setAccountingView('banking')"><span>Banking</span><strong>${bankingLoaded ? `${accountingOverviewSummaries.openReconciliations ?? (banking.sessions || []).filter((item) => !['completed', 'voided'].includes(item.status)).length} open` : accountingOverviewSummaryLabel('banking')}</strong><small>${bankingLoaded ? 'Manage accounts and review statements' : accountingOverviewSummaries.errors.banking || 'Loading statement sessions automatically'}</small></button>
       <button class="acct-suite-module" onclick="setAccountingView('close')"><span>Period Close</span><strong>${closeLoaded ? `${accountingOverviewSummaries.activeCloses ?? (close.sessions || []).filter((item) => !['completed', 'voided'].includes(item.status)).length} active` : accountingOverviewSummaryLabel('close')}</strong><small>${closeLoaded ? `${accountingOverviewSummaries.completedCloses ?? (close.sessions || []).filter((item) => item.status === 'completed').length} completed closes` : accountingOverviewSummaries.errors.close || 'Loading period-close status automatically'}</small></button>
-      <button class="acct-suite-module" onclick="setAccountingView('budgets')"><span>Budget vs actual</span><strong>${accountingData.tier !== 'advanced_operations' ? 'Parish plan' : budgetsLoaded ? `${accountingOverviewSummaries.budgetCount ?? accountingData.budgets?.items.length} plans` : accountingOverviewSummaryLabel('budgets')}</strong><small>${accountingData.tier !== 'advanced_operations' ? 'Budgets are available with Advanced Operations' : budgetsLoaded ? 'Open budget versions and variance' : accountingOverviewSummaries.errors.budgets || 'Loading budget versions automatically'}</small></button>
+      <button class="acct-suite-module" onclick="setAccountingView('budgets')"><span>Budgets</span><strong>${accountingData.tier !== 'advanced_operations' ? 'Parish plan' : budgetsLoaded ? `${accountingOverviewSummaries.budgetCount ?? accountingData.budgets?.items.length} plans` : accountingOverviewSummaryLabel('budgets')}</strong><small>${accountingData.tier !== 'advanced_operations' ? 'Budgets are available with Advanced Operations' : budgetsLoaded ? 'Open budget versions and variance' : accountingOverviewSummaries.errors.budgets || 'Loading budget versions automatically'}</small></button>
       <button class="acct-suite-module" onclick="setAccountingView('integrations')"><span>Giving → Ledger</span><strong>Review postings</strong><small>Inspect source events and posting exceptions</small></button>
-      <button class="acct-suite-module" onclick="openAccountingHomeReportLibrary()"><span>Financial reports</span><strong>Browse all reports</strong><small>Search statements, fund reports, and accounting detail</small></button>
-    </div><div class="acct-report-quick"><span>Month-end and council reports</span><button type="button" onclick="openAccountingIncomeReport()">Income and expenses</button><button type="button" onclick="openAccountingTreasurerReport('budgetActual')">Budget vs actual YTD</button><button type="button" onclick="openAccountingTreasurerReport('position')">Balance Sheet</button></div><div class="acct-suite-activity"><div class="acct-suite-section-head"><h2>Recent posted activity</h2><button class="acct-link" onclick="setAccountingView('ledger')">View ledger →</button></div><div class="acct-table-wrap acct-overview-activity-table"><table class="acct-table"><colgroup><col class="date"><col class="entry"><col class="memo"><col class="amount"></colgroup><thead><tr><th>Date</th><th>Entry</th><th>Memo</th><th>Amount</th></tr></thead><tbody>${
+    </div><div class="acct-suite-activity"><div class="acct-suite-section-head"><h2>Recent posted activity</h2><button class="acct-link" onclick="setAccountingView('ledger')">View ledger →</button></div><div class="acct-table-wrap acct-overview-activity-table"><table class="acct-table"><colgroup><col class="date"><col class="entry"><col class="memo"><col class="amount"></colgroup><thead><tr><th>Date</th><th>Entry</th><th>Memo</th><th>Amount</th></tr></thead><tbody>${
       posted
         .slice(0, 5)
         .map(

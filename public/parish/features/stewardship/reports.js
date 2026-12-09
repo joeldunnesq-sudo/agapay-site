@@ -81,7 +81,7 @@ function ensureDiocesanStatisticsCard() {
   if (!mount) return null;
   mount.innerHTML = `<div class="sw-suite-tool-card sw-tool-financials-featured" id="diocesanStatisticsCard">
     <div class="sw-tool-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V7l8-4 8 4v14"/><path d="M2 21h20M8 10h2M14 10h2M8 14h2M14 14h2M10 21v-3h4v3"/></svg></div>
-    <div class="sw-tool-card-header-row sw-report-card-header"><div><span class="sw-meeting-packets-kicker">Diocesan reporting</span><strong class="sw-tool-card-title">Annual Statistical Report</strong></div>
+    <div class="sw-tool-card-header-row sw-report-card-header"><div><span class="sw-meeting-packets-kicker">Diocesan reporting</span><strong class="sw-tool-card-title">Parish statistics</strong></div>
       <div class="sw-tool-card-actions"><select class="sw-year-select" id="diocesanStatisticsYear" aria-label="Diocesan statistical report year" onchange="loadDiocesanStatisticsPreview(+this.value)"></select>
         <button class="sw-report-generate-btn" id="diocesanStatisticsDownload" type="button" onclick="downloadDiocesanStatisticsReport(this)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.5h6l3 3v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1z"/><path d="M10 1.5V4.5h3M8 7v5M5.8 9.8 8 12l2.2-2.2"/></svg>Download annual PDF</button></div></div>
     <p class="sw-tool-card-desc">A parish-owned calendar-year summary of Directory membership, completed sacraments, Sunday attendance, and giving. Missing attendance remains explicit and is never reported as zero.</p>
@@ -99,7 +99,16 @@ function diocesanStatisticsSelectedYear() {
   }
   return Number(select?.value || currentYear);
 }
+function diocesanBaptismChrismationCount(counts = {}) {
+  return counts.baptismChrismation ?? (counts.baptism ?? 0) + (counts.chrismation ?? 0);
+}
 function renderDiocesanStatisticsPreview(report) {
+  const additions = report.manualAdditions || {};
+  const oldCounts = Object.entries(additions).filter(([field]) => field === 'baptism' || field === 'chrismation');
+  const manualBaptismChrismation =
+    additions.baptismChrismation != null || oldCounts.length ? diocesanBaptismChrismationCount(additions) : '';
+  const totals = { ...report.sacraments, ...report.membership };
+  const automatic = report.automaticTotals || totals;
   const attendance = report.attendance || {};
   const attendanceValue =
     attendance.status === 'reported' && typeof attendance.averageWeeklyAttendance === 'number'
@@ -110,25 +119,28 @@ function renderDiocesanStatisticsPreview(report) {
       ? `${swNumber(attendance.weeksReported)} Sundays reported`
       : 'No attendance reported';
   return `<div class="sw-report-overview"><div class="sw-report-collected"><span class="sw-report-eyebrow">${escapeHtml(String(report.year))} diocesan snapshot</span><strong>${escapeHtml(attendanceValue)}</strong><span>average weekly attendance · ${escapeHtml(attendanceDetail)}</span></div>
-    <div class="sw-kpi-grid sw-report-kpis">${gmKpi('Directory membership', swNumber(report.membership?.people), swNumber(report.membership?.households) + ' active households · ' + swNumber(report.membership?.catechumensMade) + ' catechumens made')}${gmKpi('Completed sacraments', swNumber(report.sacraments?.total), 'baptisms, chrismations, weddings, funerals')}${gmKpi('Recorded giving', fmtDollars(report.giving?.totalActualCents || 0), swNumber(report.giving?.activeDonors) + ' active donors')}</div></div>
+    <div class="sw-kpi-grid sw-report-kpis">${gmKpi('Directory membership', swNumber(report.membership?.people), swNumber(report.membership?.households) + ' active households · ' + swNumber(report.membership?.catechumensMade) + ' catechumens made')}${gmKpi('Completed sacraments', swNumber(report.sacraments?.total), 'Baptisms/Chrismations, weddings, funerals')}${gmKpi('Recorded giving', fmtDollars(report.giving?.totalActualCents || 0), swNumber(report.giving?.activeDonors) + ' active donors')}</div></div>
     <p class="sw-chart-note">Membership uses the current active Directory snapshot. Sacraments, attendance, and giving use the selected calendar year. Report totals combine AGAPAY records with your additional manual counts.</p>
     <form onsubmit="saveDiocesanStatisticsTotals(event, ${Number(report.year)})" oninput="this.dataset.dirty = 'true'; this.querySelector('[data-statistics-save-status]').textContent = 'Unsaved changes. Save additional counts before downloading the PDF.';">
       <h4>Additional counts for ${escapeHtml(String(report.year))}</h4>
       <p class="sw-chart-note">Enter only events and people not already recorded in AGAPAY. These counts are added to the records from Sacraments &amp; Services and the Directory. Leave blank or enter 0 when there is nothing to add. If you later record an event in AGAPAY, reduce its manual count here to avoid counting it twice.</p>
       <div class="acct-form-grid">${[
-        ['baptism', 'Baptisms'],
-        ['chrismation', 'Chrismations'],
+        ['baptismChrismation', 'Baptisms/Chrismations'],
         ['wedding', 'Weddings'],
         ['funeral', 'Funerals'],
         ['catechumensMade', 'Catechumens made'],
         ['people', 'Active people'],
         ['households', 'Active households'],
       ]
-        .map(
-          ([field, label]) =>
-            `<div><label>${label}<input type="number" name="${field}" min="0" max="1000000" step="1" value="${escapeAttr(String(report.manualAdditions?.[field] ?? ''))}" placeholder="Additional count"></label><small>AGAPAY: ${swNumber(report.automaticTotals?.[field] ?? report.sacraments?.[field] ?? report.membership?.[field] ?? 0)} · Report total: ${swNumber(report.sacraments?.[field] ?? report.membership?.[field] ?? 0)}</small></div>`
-        )
+        .map(([field, label]) => {
+          const combined = field === 'baptismChrismation';
+          const manual = combined ? manualBaptismChrismation : (additions[field] ?? '');
+          const recorded = combined ? diocesanBaptismChrismationCount(automatic) : automatic[field];
+          const total = combined ? diocesanBaptismChrismationCount(totals) : totals[field];
+          return `<div><label>${label}<input type="number" name="${field}" min="0" max="${combined ? 2e6 : 1e6}" step="1" value="${escapeAttr(String(manual))}" placeholder="Additional count"></label><small>AGAPAY: ${swNumber(recorded)} · Report total: ${swNumber(total)}</small></div>`;
+        })
         .join('')}</div>
+      ${oldCounts.map(([field, value]) => `<input type="hidden" name="${field}" value="${escapeAttr(String(value ?? ''))}">`).join('')}
       <button class="sw-action-btn" type="submit">Save additional counts</button>
       <span data-statistics-save-status role="status"></span>
     </form>`;
@@ -141,6 +153,13 @@ async function saveDiocesanStatisticsTotals(event, year) {
   const totals = Object.fromEntries(
     Array.from(new FormData(form), ([key, value]) => [key, value === '' ? null : Number(value)])
   );
+  const { baptism, chrismation, baptismChrismation } = totals;
+  if ((baptism !== void 0 || chrismation !== void 0) && baptismChrismation === (baptism ?? 0) + (chrismation ?? 0)) {
+    delete totals.baptismChrismation;
+  } else {
+    delete totals.baptism;
+    delete totals.chrismation;
+  }
   button.disabled = true;
   status.textContent = 'Saving…';
   try {

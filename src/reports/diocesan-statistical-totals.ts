@@ -13,7 +13,8 @@ export interface StatisticalReport {
   };
   membership: { people: number; households: number; catechumensMade: number; [field: string]: unknown };
 }
-const FIELDS = ['baptism', 'chrismation', 'wedding', 'funeral', 'catechumensMade', 'people', 'households'];
+const SACRAMENTS = ['baptism', 'chrismation', 'wedding', 'funeral'];
+const FIELDS = [...SACRAMENTS, 'catechumensMade', 'people', 'households'];
 
 export function validateStatisticalTotals(input: unknown) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
@@ -21,12 +22,16 @@ export function validateStatisticalTotals(input: unknown) {
   }
   const totals: Record<string, number> = {};
   for (const [field, value] of Object.entries(input)) {
-    if (!FIELDS.includes(field)) throw new Error('Unknown annual count.');
+    if (field !== 'baptismChrismation' && !FIELDS.includes(field)) throw new Error('Unknown annual count.');
     if (value === null || value === '') continue;
-    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value > 1000000) {
-      throw new Error('Additional counts must be whole numbers between 0 and 1,000,000.');
+    const maximum = field === 'baptismChrismation' ? 2_000_000 : 1_000_000;
+    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value > maximum) {
+      throw new Error(`Additional counts must be whole numbers between 0 and ${maximum.toLocaleString('en-US')}.`);
     }
     totals[field] = value;
+  }
+  if (totals.baptismChrismation !== undefined && (totals.baptism !== undefined || totals.chrismation !== undefined)) {
+    throw new Error('Enter one combined Baptisms/Chrismations count.');
   }
   return totals;
 }
@@ -67,15 +72,18 @@ export async function applyStatisticalTotals<TReport extends StatisticalReport>(
   const manualAdditions = row ? validateStatisticalTotals(JSON.parse(row.totals_json)) : {};
   const automaticTotals: Record<string, number> = {};
   for (const field of FIELDS) {
-    const section = (
-      ['baptism', 'chrismation', 'wedding', 'funeral'].includes(field) ? report.sacraments : report.membership
-    ) as Record<string, number>;
+    const section = (SACRAMENTS.includes(field) ? report.sacraments : report.membership) as Record<string, number>;
     automaticTotals[field] = section[field];
     if (Object.hasOwn(manualAdditions, field)) section[field] += manualAdditions[field];
   }
-  report.sacraments.total = ['baptism', 'chrismation', 'wedding', 'funeral'].reduce(
-    (total, field) => total + (report.sacraments[field] as number),
-    0
-  );
-  return { ...report, automaticTotals, manualAdditions };
+  automaticTotals.baptismChrismation = automaticTotals.baptism + automaticTotals.chrismation;
+  const baptismChrismation =
+    report.sacraments.baptism + report.sacraments.chrismation + (manualAdditions.baptismChrismation ?? 0);
+  const total = baptismChrismation + report.sacraments.wedding + report.sacraments.funeral;
+  return {
+    ...report,
+    sacraments: { ...report.sacraments, baptismChrismation, total },
+    automaticTotals,
+    manualAdditions,
+  };
 }

@@ -370,9 +370,7 @@ function swFinKpi(label, value, sub, type, yoyBadge) {
     '</div>'
   );
 }
-function stewardshipMonthlyFinancialReportUrl() {
-  const token =
-    document.getElementById('parishToken')?.value.trim() || sessionStorage.getItem(parishSessionStorageKey) || '';
+function stewardshipMonthlyFinancialReportUrl(includeToken = true) {
   const month = selectedStewardshipReportMonth();
   const url = new URL(
     '/api/parish/dashboard/' +
@@ -382,8 +380,84 @@ function stewardshipMonthlyFinancialReportUrl() {
   );
   url.searchParams.set('year', month.slice(0, 4));
   url.searchParams.set('month', month);
-  url.searchParams.set('t', token);
+  if (includeToken) {
+    const token =
+      document.getElementById('parishToken')?.value.trim() || sessionStorage.getItem(parishSessionStorageKey) || '';
+    url.searchParams.set('t', token);
+  }
   return url.pathname + url.search;
+}
+let monthlyFinancialPreviewRequest;
+let monthlyFinancialPreviewObserver;
+async function loadStewardshipMonthlyFinancialPreview() {
+  const preview = document.getElementById('monthlyFinancialReportPreview');
+  const status = document.getElementById('monthlyFinancialReportStatus');
+  const retry = document.getElementById('monthlyFinancialReportRetry');
+  const parish = currentParish;
+  if (!preview || !status || !retry || !parish) return;
+  monthlyFinancialPreviewRequest?.abort();
+  monthlyFinancialPreviewObserver?.disconnect();
+  const request = new AbortController();
+  monthlyFinancialPreviewRequest = request;
+  const isCurrent = () => !request.signal.aborted && currentParish?.parishId === parish.parishId;
+  const showError = (message = 'Unable to load the monthly financial report.') => {
+    status.textContent = message;
+    retry.hidden = false;
+  };
+  preview.replaceChildren();
+  status.textContent = 'Loading monthly financial report…';
+  status.hidden = false;
+  retry.hidden = true;
+  try {
+    const response = await fetch(stewardshipMonthlyFinancialReportUrl(false), {
+      headers: authHeaders(),
+      cache: 'no-store',
+      signal: request.signal,
+    });
+    if (!isCurrent()) return;
+    if (!response.ok) {
+      const details = await response.json().catch(() => ({}));
+      if (isCurrent())
+        showError(response.status === 401 ? 'Sign in again to load the monthly financial report.' : details.error);
+      return;
+    }
+    const html = await response.text();
+    if (!isCurrent()) return;
+    const frame = document.createElement('iframe');
+    frame.className = 'parish-monthly-report-preview';
+    frame.title = 'Monthly Financial Report';
+    frame.setAttribute('sandbox', 'allow-same-origin');
+    frame.hidden = true;
+    frame.addEventListener(
+      'load',
+      () => {
+        if (!isCurrent()) return;
+        const report = frame.contentDocument;
+        if (!report?.body || !report.querySelector('main')) {
+          frame.remove();
+          showError();
+          return;
+        }
+        report.querySelector('.toolbar')?.remove();
+        frame.hidden = false;
+        status.hidden = true;
+        const body = report.body;
+        const resize = () => {
+          if (!isCurrent()) return;
+          const height = Math.ceil(body.getBoundingClientRect().height);
+          if (height) frame.style.height = height + 'px';
+        };
+        resize();
+        monthlyFinancialPreviewObserver = new ResizeObserver(resize);
+        monthlyFinancialPreviewObserver.observe(body);
+      },
+      { once: true }
+    );
+    frame.srcdoc = html;
+    preview.append(frame);
+  } catch {
+    if (isCurrent()) showError();
+  }
 }
 function openStewardshipMonthlyFinancialReport() {
   if (!currentParish) return;

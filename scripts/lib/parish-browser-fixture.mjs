@@ -106,6 +106,8 @@ export async function openParishFixture(browser, dashboardResponse = () => ({ pa
         const override = apiResponses[responseKey];
         const response = typeof override === 'function' ? await override(route.request()) : override;
         if (response?.abort) return route.abort('failed');
+        if (response?.raw !== undefined)
+          return route.fulfill({ status: response.status || 200, body: response.raw, contentType: 'text/html' });
         return route.fulfill({
           status: response?.status || 200,
           json: response?.body || background[suffix],

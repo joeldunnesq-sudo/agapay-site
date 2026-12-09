@@ -96,7 +96,7 @@ function switchTab(tab, recordHistory = true) {
     text: 'Text-to-Give',
     stewardship: 'Stewardship Health',
     accounting: 'Accounting',
-    'accounting-reports': 'Reports & Budgets',
+    'accounting-reports': 'Reports & Stats',
     sacraments: 'Sacraments & Services',
     directory: 'Parish Directory',
     library: 'Parish Library',
