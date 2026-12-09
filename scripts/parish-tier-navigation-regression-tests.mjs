@@ -38,7 +38,7 @@ assert.deepEqual(
 assert.ok(
   includesJavaScriptFragment(
     app,
-    "tabs: ['campaigns', 'stewardship', 'directory', 'library', 'communications', 'bookstore']"
+    "tabs: ['campaigns', 'stewardship', 'accounting-reports', 'directory', 'library', 'communications', 'bookstore']"
   ),
   'Give + groups community tools with Commerce last'
 );

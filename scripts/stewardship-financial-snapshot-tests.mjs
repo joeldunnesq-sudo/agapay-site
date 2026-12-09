@@ -18,6 +18,7 @@ const handler = readStewardshipHandlerSource();
 const financialHandler = read('src/handlers/stewardship-financials.js');
 const app = readParishDashboardSource();
 const dashboard = read('public/parish/dashboard.html');
+const reportWorkspace = read('public/parish/features/stewardship.js');
 const css = read('public/parish/style.css');
 const stewardshipCss = read('public/styles/stewardship.css');
 
@@ -136,7 +137,7 @@ assert.match(worker, /Ending balance = opening balance \+ contributions received
 assert.match(dashboard, /stewardshipOutsideGivingMount/);
 assert.match(app, /Record a collection total/);
 assert.match(dashboard, /One authoritative fiscal-year view/);
-assert.match(dashboard, /Generate Monthly Financial Report/);
+assert.match(reportWorkspace, /Generate Monthly Financial Report/);
 assert.doesNotMatch(dashboard, />Other Income</);
 assert.match(app, /Fund \/ designation/);
 assert.match(app, /Deposit or batch reference/);
@@ -158,10 +159,8 @@ assert.match(css, /\.sw-fin-derived-grid/);
 assert.match(stewardshipCss, /\.sw-fin-asset-row-edit/);
 assert.match(stewardshipCss, /\.sw-fin-restricted-adjustment-row/);
 assert.match(stewardshipCss, /\.sw-report-card-header/);
-assert.match(
-  dashboard,
-  /sw-report-card-header[\s\S]*openStewardshipMonthlyFinancialReport\(\)[\s\S]*sw-financials-secondary-actions/
-);
+assert.match(reportWorkspace, /id="parish-report-monthly"[\s\S]*openStewardshipMonthlyFinancialReport\(\)/);
+assert.doesNotMatch(dashboard, /openStewardshipMonthlyFinancialReport\(\)/);
 assert.ok(
   dashboard.indexOf('openFinancialsEditor()') < dashboard.indexOf('id="financialsYearSelect"'),
   'Financial snapshot secondary controls should retain edit and year order'

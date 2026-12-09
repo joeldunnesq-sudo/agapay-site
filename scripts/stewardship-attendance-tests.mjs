@@ -174,13 +174,13 @@ try {
     'removing delegation preserves parish history'
   );
 
-  const dashboard = readFileSync(new URL('../public/parish/dashboard.html', import.meta.url), 'utf8');
+  const workspace = readFileSync(new URL('../public/parish/features/stewardship.js', import.meta.url), 'utf8');
   const metrics = readFileSync(new URL('../public/parish/features/stewardship/metrics.js', import.meta.url), 'utf8');
   const groups = readBrowserContractSourceSync('public/myagapay/groups.js');
-  assert.match(dashboard, /id="stewardshipAttendanceMount"/);
+  assert.match(workspace, /id="stewardshipAttendanceMount"/);
   assert.ok(
-    dashboard.indexOf('stewardshipAttendanceMount') < dashboard.indexOf('Stewardship Reports'),
-    'attendance mount appears before reports'
+    /aria-controls="parish-report-attendance"[\s\S]*aria-controls="parish-report-monthly"[\s\S]*id="stewardshipAttendanceMount"/.test(workspace),
+    'Reports & Budgets puts Attendance tracking before the monthly financial report'
   );
   assert.match(metrics, /id="stewardshipAttendancePane"/);
   assert.match(metrics, /function swTrendChart\(points\)/);

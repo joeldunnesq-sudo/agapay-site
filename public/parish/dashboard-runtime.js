@@ -173,7 +173,7 @@ async function loadDashboardInner(btn) {
         window.history.replaceState(null, '', returnUrl);
       }
       const tab = new URLSearchParams(window.location.search).get('tab');
-      const nav = tab ? document.getElementById('nav-' + tab) : null;
+      const nav = tab ? parishDashboardNavigationItem(tab) : null;
       if (tab && nav) await switchTab(tab, false);
     }
     parishFeatureRequests = data.featureRequests || [];
@@ -182,6 +182,8 @@ async function loadDashboardInner(btn) {
     window.ParishFeatureRegistry?.get('giving')?.refresh();
     window.ParishFeatureRegistry?.get('stewardship')?.invalidate();
     if (activeTab === 'stewardship') loadRegisteredParishFeature('stewardship', true);
+    if (activeTab === 'accounting-reports' && !parishReportingAvailable())
+      await switchTab(accountingReportsAvailable() ? 'accounting-reports' : 'giving');
     if (activeTab === 'communications') loadRegisteredParishFeature('koinonia');
     if (initialLoad) finishDashboardBoot();
     void refreshParishLibraryNavigationStatus();
@@ -212,10 +214,13 @@ async function loadDashboardInner(btn) {
   }
 }
 document.getElementById('openParishSections')?.addEventListener('click', openParishSections);
+function parishDashboardNavigationItem(tab) {
+  return document.getElementById('nav-' + (tab === 'accounting-reports-books' ? 'accounting-reports' : tab));
+}
 window.addEventListener('popstate', () => {
   if (!currentParish) return;
   const tab = new URLSearchParams(window.location.search).get('tab') || 'giving';
-  const available = document.getElementById('nav-' + tab);
+  const available = parishDashboardNavigationItem(tab);
   if (available && !available.hidden) switchTab(tab, false);
   else if (activeTab !== 'giving') switchTab('giving', false);
 });

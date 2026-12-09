@@ -203,11 +203,11 @@ try {
 
   const route = readFileSync(new URL('../src/routes/stewardship.js', import.meta.url), 'utf8');
   const worker = readWorkerCompositionSource();
-  const dashboard = readFileSync(new URL('../public/parish/dashboard.html', import.meta.url), 'utf8');
+  const workspace = readFileSync(new URL('../public/parish/features/stewardship.js', import.meta.url), 'utf8');
   const reports = readFileSync(new URL('../public/parish/features/stewardship/reports.js', import.meta.url), 'utf8');
   assert.match(route, /\/reports\/diocesan-statistics/);
   assert.match(worker, /handleDiocesanStatisticsReport/);
-  assert.match(dashboard, /id="diocesanStatisticsMount"/);
+  assert.match(workspace, /id="diocesanStatisticsMount"/);
   assert.match(reports, /Annual Statistical Report/);
   assert.match(reports, /No attendance reported/);
   assert.match(reports, /method: 'POST'/);

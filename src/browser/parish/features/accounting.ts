@@ -261,6 +261,16 @@ function restrictionLabel(value: string) {
 
 let accountingWorkspaceReady: Promise<void> | undefined;
 let accountingWorkspaceLoadRequest = 0;
+let requestedAccountingEntry: 'overview' | 'reports' | undefined;
+
+function openRequestedAccountingEntry() {
+  if (!requestedAccountingEntry || activeTab !== 'accounting') return false;
+  const entry = requestedAccountingEntry;
+  requestedAccountingEntry = undefined;
+  if (entry === 'reports') openAccountingWorkspace('reports');
+  else setAccountingView('overview');
+  return true;
+}
 
 async function loadParishAccounting(force = false) {
   const pane = document.getElementById('accountingPane');
@@ -294,7 +304,15 @@ async function loadParishAccounting(force = false) {
         '<button type="button" class="acct-primary" onclick="loadParishAccounting(true)">Try again</button>';
     return;
   }
-  if (isCurrent()) await loadAccountingTab(force);
+  if (!isCurrent()) return;
+  if (
+    !force &&
+    pane.dataset.loaded === 'true' &&
+    accountingWorkspaceParishId === parishId &&
+    openRequestedAccountingEntry()
+  )
+    return;
+  await loadAccountingTab(force);
 }
 
 function loadAccountingAssetTools() {
@@ -338,7 +356,15 @@ async function openAccountingRecovery(button: HTMLButtonElement) {
 Object.assign(window, { openAccountingRecovery });
 
 window.ParishFeatureRegistry.register('accounting', {
-  load: (force) => loadParishAccounting(force === true),
+  load: (entry) => {
+    if (entry === 'reports') requestedAccountingEntry = entry;
+    if (
+      entry === 'overview' &&
+      (requestedAccountingEntry === 'reports' || document.querySelector('[data-accounting-workspace="reports"].active'))
+    )
+      requestedAccountingEntry = entry;
+    return loadParishAccounting(entry === true);
+  },
   refresh: () => loadParishAccounting(true),
   activate: async () => {
     if (!currentParish?.accountingAvailable) return;

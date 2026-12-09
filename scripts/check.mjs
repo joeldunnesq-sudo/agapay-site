@@ -737,7 +737,7 @@ assert.ok(parishDashboardApp.includes("campaignPublicUrl") && parishDashboardApp
 assert.ok(
   parishDashboardApp.includes("function orderTierNavigation()")
     && parishDashboardApp.includes("tabs: ['giving', 'history', 'givers', 'reconcile', 'options', 'qr']")
-    && parishDashboardApp.includes("tabs: ['campaigns', 'stewardship', 'directory', 'library', 'communications', 'bookstore']")
+    && parishDashboardApp.includes("tabs: ['campaigns', 'stewardship', 'accounting-reports', 'directory', 'library', 'communications', 'bookstore']")
     && parishDashboardApp.includes("tabs: ['sacraments', 'accounting', 'text']")
     && parishDashboardApp.includes("group.appendChild(item)")
     && parishDashboardApp.includes("sidebar.appendChild(group)"),
@@ -980,8 +980,8 @@ assert.ok(
   "Giving intelligence should show distribution and retention in a two-column chart grid"
 );
 assert.ok(
-  parishDashboardHtml.includes("sw-tool-meeting-packets-featured")
-    && parishDashboardHtml.includes("Annual planning workspace")
+  parishAppJs.includes("sw-tool-meeting-packets-featured")
+    && parishAppJs.includes("Annual Meeting Workspace")
     && stewardshipCss.includes(".sw-tool-meeting-packets-featured"),
   "Annual Meeting Packets should have a prominent, labeled staff-workspace treatment"
 );

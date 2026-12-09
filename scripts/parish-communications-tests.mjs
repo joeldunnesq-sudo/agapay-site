@@ -364,6 +364,7 @@ assert.deepEqual(
   desktopOrder.slice(desktopOrder.indexOf('nav-stewardship'), desktopOrder.indexOf('nav-text') + 1),
   [
     'nav-stewardship',
+    'nav-accounting-reports',
     'nav-directory',
     'nav-library',
     'nav-communications',

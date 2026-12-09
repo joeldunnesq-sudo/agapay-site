@@ -244,7 +244,7 @@ const ACCOUNTING_WORKSPACES = {
     ],
   },
   reports: {
-    title: 'Reports & budgets',
+    title: 'Reports & Budgets',
     views: ['reports', 'budgets', 'council'],
     tools: [
       [
@@ -253,6 +253,7 @@ const ACCOUNTING_WORKSPACES = {
         'openAccountingHomeReportLibrary()',
         'reports',
       ],
+      ['Budgets', 'Review budget versions, approvals, and variances.', "setAccountingView('budgets')", 'budgets'],
       [
         'Council packet',
         'Prepare the statements and fund balances for a meeting.',
@@ -264,7 +265,6 @@ const ACCOUNTING_WORKSPACES = {
         'Review activity and prepare council report packages.',
         'openParishAccountingReadiness()',
       ],
-      ['Budgets', 'Review budget versions, approvals, and variances.', "setAccountingView('budgets')", 'budgets'],
     ],
   },
   close: {
@@ -433,6 +433,8 @@ function syncAccountingWorkspaceNavigation() {
     if (selected) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
+  if (activeTab === 'accounting' && !document.getElementById('nav-accounting-reports')?.hidden)
+    syncParishNavigationSelection(active === 'reports' ? 'accounting-reports' : 'accounting');
   const back = document.getElementById('accountingBackToWorkspace');
   if (!back) return;
   const workspace = active && accountingWorkspaceDefinition(active);
@@ -906,7 +908,7 @@ async function loadAccountingTab(force = false) {
     pane.dataset.loaded = 'true';
     const homeContext = document.getElementById('accountingHomeContext');
     if (accountingHomeTask && homeContext) homeContext.hidden = true;
-    renderAccountingPane();
+    if (!openRequestedAccountingEntry()) renderAccountingPane();
     if (accountingReviewingCloseJournals()) void loadAccountingCloseJournalQueue();
     void loadAccountingOverviewSummaries(force);
   } catch (error) {
