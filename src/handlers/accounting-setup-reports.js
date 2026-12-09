@@ -393,4 +393,4 @@ async function handleAccountingSetupReports(request, env, parishId) {
     );
   }
 }
-export { handleAccountingSetupReports };
+export { handleAccountingSetupReports, reportRequest };

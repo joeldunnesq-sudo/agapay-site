@@ -182,8 +182,8 @@ async function loadDashboardInner(btn) {
     window.ParishFeatureRegistry?.get('giving')?.refresh();
     window.ParishFeatureRegistry?.get('stewardship')?.invalidate();
     if (activeTab === 'stewardship') loadRegisteredParishFeature('stewardship', true);
-    if (activeTab === 'accounting-reports' && !parishReportingAvailable())
-      await switchTab(accountingReportsAvailable() ? 'accounting-reports' : 'giving');
+    if (activeTab === 'accounting-reports' && !parishReportingAvailable() && !accountingReportsAvailable())
+      await switchTab('giving');
     if (activeTab === 'communications') loadRegisteredParishFeature('koinonia');
     if (initialLoad) finishDashboardBoot();
     void refreshParishLibraryNavigationStatus();

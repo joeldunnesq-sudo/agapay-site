@@ -47,6 +47,9 @@ try {
       },
     };
     window.accountingView = 'overview';
+    window.accountingReportPage = undefined;
+    window.accountingReportPane = () => null;
+    window.accountingOutputPane = () => document.getElementById('accountingPane');
     window.accountingApi = (path) => '/api/accounting' + path;
     window.authHeaders = () => ({});
     window.fetch = async () =>

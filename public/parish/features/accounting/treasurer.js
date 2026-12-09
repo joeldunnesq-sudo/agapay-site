@@ -525,7 +525,7 @@ async function prepareAccountingCouncilDesk(form) {
   const { start, end } = Object.fromEntries(new FormData(form));
   const status = form.querySelector('[role="status"]');
   const button = form.querySelector('button');
-  const preview = document.getElementById('accountingCouncilPreview');
+  const preview = form.parentElement.querySelector('#accountingCouncilPreview');
   if (start > end) {
     status.textContent = 'Choose an end date on or after the start date.';
     return;
@@ -684,7 +684,7 @@ async function accountingCouncilBudget(start, end) {
   return { report };
 }
 function printAccountingCouncilDesk() {
-  const documentBody = document.getElementById('accountingCouncilDocument');
+  const documentBody = accountingOutputPane()?.querySelector('#accountingCouncilDocument');
   if (!documentBody) return;
   const win = window.open('about:blank', '_blank');
   if (!win) {

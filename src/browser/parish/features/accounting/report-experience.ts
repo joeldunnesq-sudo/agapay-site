@@ -39,7 +39,7 @@ async function setAccountingReportPreset(preset: string) {
     renderAccountingPane();
     return;
   }
-  const form = document.querySelector<HTMLFormElement>('#accountingPane [data-report-period]');
+  const form = accountingOutputPane()?.querySelector<HTMLFormElement>('[data-report-period]');
   if (!form) return;
   (form.elements.namedItem('start') as HTMLInputElement).value = period.start;
   (form.elements.namedItem('end') as HTMLInputElement).value = period.end;

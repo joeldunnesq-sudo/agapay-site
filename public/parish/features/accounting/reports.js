@@ -33,7 +33,7 @@ async function setAccountingReportPreset(preset) {
     renderAccountingPane();
     return;
   }
-  const form = document.querySelector('#accountingPane [data-report-period]');
+  const form = accountingOutputPane()?.querySelector('[data-report-period]');
   if (!form) return;
   form.elements.namedItem('start').value = period.start;
   form.elements.namedItem('end').value = period.end;
@@ -546,7 +546,7 @@ function accountingTabularReport(id) {
 }
 function renderAccountingReportLibrary(pane) {
   const groups = [...new Set(ACCOUNTING_REPORT_LIBRARY.map((report) => report.group))];
-  pane.innerHTML = `<section class="acct-report-library-head"><div><span class="acct-kicker">Parish financial reporting</span><h2>What would you like to understand?</h2><p>Start with a treasurer report, or explore the full library below.</p></div><label>Find a report<input type="search" placeholder="Try budget, tithes, cash or expenses" oninput="filterAccountingReportLibrary(this.value)"></label></section>${accountingReportDateForm()}${accountingReportShortcuts()}${accountingReadinessLink()}<p class="acct-library-result" role="status" id="accountingReportSearchStatus"></p><div class="acct-report-library">${groups
+  pane.innerHTML = `<section class="acct-report-library-head"><div><span class="acct-kicker">Parish financial reporting</span><h2>${accountingReportPage ? 'Accounting reports' : 'What would you like to understand?'}</h2><p>Start with a treasurer report, or explore the full library below.</p></div><label>Find a report<input type="search" placeholder="Try budget, tithes, cash or expenses" oninput="filterAccountingReportLibrary(this.value)"></label></section>${accountingReportDateForm()}${accountingReportShortcuts()}${accountingReadinessLink()}<p class="acct-library-result" role="status" id="accountingReportSearchStatus"></p><div class="acct-report-library">${groups
     .map(
       (group) =>
         `<section data-report-group><div class="acct-report-library-section"><div><strong>${escapeHtml(group)}</strong><small>${ACCOUNTING_REPORT_LIBRARY.filter((r) => r.group === group).length} reports</small></div></div><div class="acct-report-library-grid">${ACCOUNTING_REPORT_LIBRARY.filter(
@@ -562,12 +562,14 @@ function renderAccountingReportLibrary(pane) {
 }
 function filterAccountingReportLibrary(query) {
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const cards = [...document.querySelectorAll('[data-report-search]')];
+  const pane = accountingOutputPane();
+  if (!pane) return;
+  const cards = [...pane.querySelectorAll('[data-report-search]')];
   cards.forEach((card) => (card.hidden = !terms.every((term) => card.dataset.reportSearch.includes(term))));
-  document.querySelectorAll('[data-report-group]').forEach((group) => {
+  pane.querySelectorAll('[data-report-group]').forEach((group) => {
     group.hidden = ![...group.querySelectorAll('[data-report-search]')].some((card) => !card.hidden);
   });
-  const status = document.getElementById('accountingReportSearchStatus');
+  const status = pane.querySelector('#accountingReportSearchStatus');
   if (status)
     status.textContent =
       terms.length && cards.every((card) => card.hidden)
@@ -575,6 +577,7 @@ function filterAccountingReportLibrary(query) {
         : '';
 }
 function accountingReadinessLink() {
+  if (accountingReportPage) return '';
   return `<div class="acct-asset-toolbar"><button class="acct-primary" onclick="openParishAccountingReadiness()">Departments, projects & council packages</button><button class="acct-refresh" onclick="setAccountingView('close')">Month-end checklist</button></div>`;
 }
 async function openParishAccountingReadiness() {
@@ -590,6 +593,7 @@ async function openParishAccountingReadiness() {
 }
 async function openAccountingReport(id) {
   if (accountingReportLoading) return;
+  const reportPane = accountingReportPane();
   const definition = ACCOUNTING_REPORT_LIBRARY.find((report) => report.id === id);
   if (!definition) return;
   if (definition.parishOnly && accountingData.tier !== 'advanced_operations') {
@@ -607,7 +611,13 @@ async function openAccountingReport(id) {
         setStatus('The asset register report could not open. Try opening it again.', 'error');
         return;
       }
-      if (currentParish?.parishId !== parishId || activeTab !== 'accounting' || accountingView !== 'reports') return;
+      if (
+        currentParish?.parishId !== parishId ||
+        !accountingOutputPane()?.isConnected ||
+        (reportPane ? accountingReportPane() !== reportPane : activeTab !== 'accounting') ||
+        accountingView !== 'reports'
+      )
+        return;
     }
     accountingReportView = id;
     accountingCustomReport = null;
@@ -627,15 +637,28 @@ async function openAccountingReport(id) {
       await loadAccountingBudgetLibraryReport(id);
       return;
     }
+    if (reportPane) {
+      const [ledger, reference] = await Promise.all([
+        accountingDeskRead('/general-ledger'),
+        accountingDeskRead('/workspace-reference'),
+      ]);
+      if (accountingReportPane() !== reportPane) return;
+      accountingData.ledger = ledger.rows || [];
+      accountingData.accounts = reference.accounts || [];
+      accountingData.accountCatalog = reference.accountCatalog || [];
+      accountingData.funds = reference.funds || [];
+    }
     accountingCustomReport = accountingTabularReport(id);
     renderAccountingPane();
+  } catch (error) {
+    if (!reportPane || accountingReportPane() === reportPane) accountingCustomReport = { error: error.message };
   } finally {
     accountingReportLoading = false;
     if (typeof accountingView === 'undefined' || accountingView === 'reports') renderAccountingPane();
   }
 }
 async function loadAccountingDepthReport(id) {
-  const pane = document.getElementById('accountingPane');
+  const pane = accountingOutputPane();
   if (pane) pane.innerHTML = '<p class="sw-tool-loading">Preparing accountant report…</p>';
   const period = accountingReportPeriod(),
     priorStart = accountingPriorYear(period.start),
@@ -742,7 +765,7 @@ function toggleAccountingDepthComparative() {
   loadAccountingDepthReport(accountingReportView);
 }
 async function loadAccountingBudgetLibraryReport(id) {
-  const pane = document.getElementById('accountingPane');
+  const pane = accountingOutputPane();
   if (pane) pane.innerHTML = '<p class="sw-tool-loading">Creating budget report…</p>';
   try {
     const fiscalId = accountingData.setup?.currentFiscalYear?.id;
@@ -759,7 +782,12 @@ async function loadAccountingBudgetLibraryReport(id) {
         versionNumber: 'versionNumber' in budget ? Number(budget.versionNumber) : void 0,
       }));
     accountingAvailableBudgets = budgets;
-    if (!budgets.length) throw new Error('Create a budget before running this report.');
+    if (!budgets.length)
+      throw new Error(
+        accountingReportPage
+          ? 'There is no approved budget for this fiscal year.'
+          : 'Create a budget before running this report.'
+      );
     const period = accountingReportPeriod();
     const fiscalStart = accountingData.setup?.currentFiscalYear?.startDate || period.start;
     const fiscalEnd = accountingData.setup?.currentFiscalYear?.endDate || period.end;
@@ -900,6 +928,13 @@ async function loadAccountingBudgetLibraryReport(id) {
     renderAccountingPane();
   }
 }
+function renderParishAccountingReportPane() {
+  const pane = accountingReportPane();
+  if (!pane || accountingView !== accountingReportPage) return;
+  if (accountingReportPage === 'council') renderAccountingCouncilDesk(pane);
+  else if (accountingReportPage === 'congregation') renderCongregationFinance(pane);
+  else renderAccountingReports(pane);
+}
 function renderAccountingReports(pane) {
   if (accountingTransactionDetail) {
     renderAccountingReportTransactions(pane);
@@ -919,7 +954,7 @@ function renderAccountingReports(pane) {
   try {
     const report = accountingStatementDocument();
     let insights = '';
-    if (accountingReportView === 'expenses') {
+    if (!accountingReportPage && accountingReportView === 'expenses') {
       const holder = { innerHTML: '' };
       renderAccountingExpenses(holder, accountingData.reports.activities, []);
       insights =
@@ -939,12 +974,12 @@ function renderAccountingReports(pane) {
       '</div></div>' +
       accountingReportDateForm() +
       accountingReportBudgetPicker() +
-      (report.rows.some((row) => row.drilldown)
+      (!accountingReportPage && report.rows.some((row) => row.drilldown)
         ? '<p class="acct-report-hint">Select an underlined account or amount to see its posted transactions.</p>'
         : '') +
       '<p class="acct-report-mobile-hint">Swipe across the statement to see all columns.</p>' +
       (accountingReportView === 'activities' ? accountingIncomeSummary(accountingData.reports.activities) : '') +
-      accountingStatementHtml(report) +
+      accountingStatementHtml(report, !accountingReportPage) +
       insights;
   } catch (error) {
     pane.innerHTML = accountingEmpty('Report unavailable', error.message);
@@ -1103,7 +1138,7 @@ async function applyAccountingReportDates(event) {
     accountingData.reports = previousReports;
     accountingCustomReport = previousCustom;
     renderAccountingPane();
-    const status = document.querySelector('#accountingPane .acct-form-status');
+    const status = accountingOutputPane()?.querySelector('.acct-form-status');
     if (status) status.textContent = message;
   } else accountingSaveReportPreferences();
 }

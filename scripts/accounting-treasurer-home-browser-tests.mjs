@@ -459,6 +459,21 @@ try {
       }
       return typeof fundActivityRead === 'function' ? fundActivityRead(request) : fundActivityRead;
     };
+    const reportReads = [];
+    const reportRoutes = new Set([
+      '/setup', '/workspace-reference', '/general-ledger', '/assets', '/budgets', '/budgets/approved-budget/variance',
+      '/reports/statement-of-activities', '/reports/statement-of-financial-position', '/reports/fund-activity',
+    ]);
+    for (const [path, response] of Object.entries(api)) {
+      if (!path.startsWith('/accounting/') || !reportRoutes.has(path.slice('/accounting'.length))) continue;
+      api[path.replace('/accounting/', '/accounting-reports/')] = (request) => {
+        reportReads.push(path);
+        assert.equal(request.method(), 'GET');
+        assert.equal(request.headers().authorization, 'Bearer synthetic-session-token');
+        assert.equal(request.headers()['x-agapay-accounting-token'], undefined);
+        return typeof response === 'function' ? response(request) : response;
+      };
+    }
     const fixture = await openParishFixture(
       browser,
       () => ({
@@ -487,12 +502,16 @@ try {
       const reportsNav = page.locator('#nav-tier-giving-plus #nav-accounting-reports');
       await reportsNav.click();
       await page.locator('#parishReportsAccounting').click();
-      await pane.getByRole('heading', { name: 'Accounting reports', exact: true }).waitFor();
+      const books = page.locator('#tab-accounting-reports #parish-report-books');
+      await books.getByRole('heading', { name: 'Accounting reports', exact: true }).waitFor();
       assert.equal(await reportsNav.getAttribute('aria-current'), 'page');
-      assert.equal(await pane.getByRole('button', { name: /Report library/ }).count(), 1);
-      assert.equal(await pane.getByRole('button', { name: /^Budgets/ }).count(), 0);
+      assert.equal(await pane.isVisible(), false);
+      assert.ok(reportReads.includes('/accounting/setup'));
+      await books.getByRole('button', { name: /^Income Statement Income and expenses/ }).click();
+      await books.locator('.acct-statement').waitFor();
+      assert.ok(reportReads.includes('/accounting/reports/statement-of-activities'));
       await accountingNav.click();
-      assert.equal(await accountingNav.getAttribute('aria-current'), 'page');
+      await page.locator('#nav-accounting[aria-current=page]').waitFor();
       const assertSingleActionRow = async (selector) => {
         const buttons = pane.locator(selector);
         assert.equal(await buttons.count(), parishTier ? 6 : 5);
@@ -559,12 +578,11 @@ try {
       assert.equal(await pane.getByRole('button', { name: 'Open fund report', exact: true }).count(), 0);
       await reportsNav.click();
       await page.locator('#parishReportsAccounting').click();
-      await pane.getByRole('button', { name: /Report library/ }).click();
-      await pane.getByRole('searchbox', { name: 'Find a report' }).fill('cash flows');
-      await pane.getByRole('button', { name: /Statement of Cash Flows/ }).waitFor();
-      await pane.getByRole('searchbox', { name: 'Find a report' }).fill('Balance Sheet by Fund');
-      await pane.getByRole('button', { name: /Balance Sheet by Fund/ }).click();
-      await pane.getByRole('heading', { name: 'Balance Sheet by Fund', exact: true }).waitFor();
+      await books.getByRole('searchbox', { name: 'Find a report' }).fill('cash flows');
+      await books.getByRole('button', { name: /Statement of Cash Flows/ }).waitFor();
+      await books.getByRole('searchbox', { name: 'Find a report' }).fill('Balance Sheet by Fund');
+      await books.getByRole('button', { name: /Balance Sheet by Fund/ }).click();
+      await books.getByRole('heading', { name: 'Balance Sheet by Fund', exact: true }).waitFor();
       assert.equal(await jumpNav.isVisible(), false);
       assert.equal(await reportsNav.getAttribute('aria-current'), 'page');
       await accountingNav.click();
@@ -657,19 +675,22 @@ try {
       await reportsNav.click();
       assert.equal(await page.getByRole('button', { name: /^Monthly Financial Summary/ }).count(), 0);
       await page.getByRole('button', { name: /^Council Financial Packet/ }).click();
-      await pane.getByRole('heading', { name: 'Parish council financial packet' }).waitFor();
-      assert.equal(await pane.getByText('Parish plan · Version 2').count(), parishTier ? 1 : 0);
+      const council = page.locator('#tab-accounting-reports #parish-report-council');
+      await council.getByRole('heading', { name: 'Parish council financial packet' }).waitFor();
+      assert.equal(await reportsNav.getAttribute('aria-current'), 'page');
+      assert.equal(await pane.isVisible(), false);
+      assert.equal(await council.getByText('Parish plan · Version 2').count(), parishTier ? 1 : 0);
       if (parishTier) {
-        await pane.getByRole('heading', { name: 'Budget vs. Actual' }).waitFor();
-        await pane.getByText('$240.00 below plan', { exact: true }).waitFor();
-        await pane.getByText('$80.00 under budget', { exact: true }).waitFor();
+        await council.getByRole('heading', { name: 'Budget vs. Actual' }).waitFor();
+        await council.getByText('$240.00 below plan', { exact: true }).waitFor();
+        await council.getByText('$80.00 under budget', { exact: true }).waitFor();
       }
-      await pane.locator('#accountingCouncilDocument table').first().getByText('Closing month', { exact: true }).waitFor();
-      await pane.getByRole('heading', { name: 'Processing and platform expenses', exact: true }).waitFor();
-      await pane.getByRole('columnheader', { name: 'Opening', exact: true }).waitFor();
-      await pane.getByRole('heading', { name: 'Balance sheet', exact: true }).waitFor();
+      await council.locator('#accountingCouncilDocument table').first().getByText('Closing month', { exact: true }).waitFor();
+      await council.getByRole('heading', { name: 'Processing and platform expenses', exact: true }).waitFor();
+      await council.getByRole('columnheader', { name: 'Opening', exact: true }).waitFor();
+      await council.getByRole('heading', { name: 'Balance sheet', exact: true }).waitFor();
       const printed = page.waitForEvent('popup');
-      await pane.getByRole('button', { name: 'Print packet', exact: true }).click();
+      await council.getByRole('button', { name: 'Print packet', exact: true }).click();
       const printWindow = await printed;
       await printWindow.getByRole('heading', { name: 'Fund balances' }).waitFor();
       if (parishTier) {
@@ -679,17 +700,35 @@ try {
       await printWindow.close();
       await reportsNav.click();
       await page.getByRole('button', { name: /^Congregation Finance Summary/ }).click();
-      const summary = pane.locator('.acct-congregation-sheet');
+      const congregation = page.locator('#tab-accounting-reports #parish-report-congregation');
+      const summary = congregation.locator('.acct-congregation-sheet');
       await summary.getByText('$1,400', { exact: true }).waitFor();
       await summary.getByText('$620', { exact: true }).waitFor();
       await summary.getByText('Building reserve', { exact: true }).waitFor();
       assert.equal(await summary.getByText('General Operating Fund', { exact: true }).count(), 0);
       assert.equal(await summary.getByText('Private expense details', { exact: true }).count(), 0);
       const download = page.waitForEvent('download');
-      await pane.getByRole('button', { name: 'Download PDF', exact: true }).click();
+      await congregation.getByRole('button', { name: 'Download PDF', exact: true }).click();
       const financePdf = await download;
       assert.equal(financePdf.suggestedFilename(), 'congregation-finance-2026-10.pdf');
       assert.equal((await PDFDocument.load(await readFile(await financePdf.path()))).getPageCount(), 1);
+
+      assert.equal(await pane.isVisible(), false);
+      const accountingSession = await page.evaluate(() => {
+        const key = 'agapay.accountingStaff.synthetic-parish';
+        const session = sessionStorage.getItem(key);
+        sessionStorage.removeItem(key);
+        return session;
+      });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByRole('button', { name: /^Council Financial Packet/ }).click();
+      await council.getByRole('heading', { name: 'Parish council financial packet' }).waitFor();
+      assert.ok(await council.evaluate((element) => element.scrollWidth <= element.clientWidth + 1));
+      await page.reload();
+      await council.getByRole('heading', { name: 'Parish council financial packet' }).waitFor();
+      assert.equal(await pane.isVisible(), false);
+      await page.evaluate((session) => sessionStorage.setItem('agapay.accountingStaff.synthetic-parish', session), accountingSession);
+      await page.setViewportSize({ width: 1280, height: 720 });
 
       await accountingNav.click();
       if (parishTier) {
@@ -789,9 +828,10 @@ try {
       await page.getByRole('button', { name: 'Overview', exact: true }).click();
       await reportsNav.click();
       await page.locator('#parishReportsAccounting').click();
-      await pane.getByRole('button', { name: /Report library/ }).click();
-      await pane.getByRole('button', { name: /Income and expenses/ }).click();
-      await pane.locator('input[name="start"]').waitFor();
+      await books.getByRole('button', { name: /Income and expenses/ }).click();
+      await books.locator('input[name="start"]').waitFor();
+      await accountingNav.click();
+      await pane.getByRole('heading', { name: 'Record activity' }).waitFor();
 
       await workspaceNav.getByRole('button', { name: 'Funds & assets' }).click();
       await pane.getByRole('button', { name: 'Fixed assets & depreciation' }).click();

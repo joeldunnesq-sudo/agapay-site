@@ -214,23 +214,6 @@ async function handleStewardshipMeetingPdf(request, env, meetingId) {
     env,
     meetingId
   );
-  await d1Run(
-    env,
-    `
-    INSERT INTO stewardship_generated_packets (id, annual_meeting_id, generated_by, generated_at)
-    VALUES (?, ?, ?, ?)
-  `,
-    await newId(),
-    meetingId,
-    ctx.userEmail || null,
-    /* @__PURE__ */ new Date().toISOString()
-  );
-  await d1Run(
-    env,
-    "UPDATE stewardship_annual_meetings SET status = 'generated', updated_at = ? WHERE id = ?",
-    /* @__PURE__ */ new Date().toISOString(),
-    meetingId
-  );
   const html = packetPreviewHtml(
     registration,
     meeting,
