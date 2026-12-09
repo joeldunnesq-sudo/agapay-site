@@ -1,17 +1,22 @@
 // Generated from src/reports/diocesan-statistical-totals.ts by npm run build:server. Do not edit.
-const FIELDS = ['baptism', 'chrismation', 'wedding', 'funeral', 'catechumensMade', 'people', 'households'];
+const SACRAMENTS = ['baptism', 'chrismation', 'wedding', 'funeral'];
+const FIELDS = [...SACRAMENTS, 'catechumensMade', 'people', 'households'];
 function validateStatisticalTotals(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new Error('Provide additional annual counts as an object.');
   }
   const totals = {};
   for (const [field, value] of Object.entries(input)) {
-    if (!FIELDS.includes(field)) throw new Error('Unknown annual count.');
+    if (field !== 'baptismChrismation' && !FIELDS.includes(field)) throw new Error('Unknown annual count.');
     if (value === null || value === '') continue;
-    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value > 1e6) {
-      throw new Error('Additional counts must be whole numbers between 0 and 1,000,000.');
+    const maximum = field === 'baptismChrismation' ? 2e6 : 1e6;
+    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value > maximum) {
+      throw new Error(`Additional counts must be whole numbers between 0 and ${maximum.toLocaleString('en-US')}.`);
     }
     totals[field] = value;
+  }
+  if (totals.baptismChrismation !== void 0 && (totals.baptism !== void 0 || totals.chrismation !== void 0)) {
+    throw new Error('Enter one combined Baptisms/Chrismations count.');
   }
   return totals;
 }
@@ -41,16 +46,19 @@ async function applyStatisticalTotals(env, parishId, report) {
   const manualAdditions = row ? validateStatisticalTotals(JSON.parse(row.totals_json)) : {};
   const automaticTotals = {};
   for (const field of FIELDS) {
-    const section = ['baptism', 'chrismation', 'wedding', 'funeral'].includes(field)
-      ? report.sacraments
-      : report.membership;
+    const section = SACRAMENTS.includes(field) ? report.sacraments : report.membership;
     automaticTotals[field] = section[field];
     if (Object.hasOwn(manualAdditions, field)) section[field] += manualAdditions[field];
   }
-  report.sacraments.total = ['baptism', 'chrismation', 'wedding', 'funeral'].reduce(
-    (total, field) => total + report.sacraments[field],
-    0
-  );
-  return { ...report, automaticTotals, manualAdditions };
+  automaticTotals.baptismChrismation = automaticTotals.baptism + automaticTotals.chrismation;
+  const baptismChrismation =
+    report.sacraments.baptism + report.sacraments.chrismation + (manualAdditions.baptismChrismation ?? 0);
+  const total = baptismChrismation + report.sacraments.wedding + report.sacraments.funeral;
+  return {
+    ...report,
+    sacraments: { ...report.sacraments, baptismChrismation, total },
+    automaticTotals,
+    manualAdditions,
+  };
 }
 export { applyStatisticalTotals, saveStatisticalTotals, validateStatisticalTotals };

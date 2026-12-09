@@ -30,7 +30,7 @@ try {
   <link rel="stylesheet" href="/styles/fast-reminders.css?v=14067b5ad267047e" />
   <link rel="stylesheet" href="/parish/feature-guide.css?v=35924a4aebed9171" />
 <template data-parish-tab-styles="communications"><link rel="stylesheet" href="/parish/koinonia.css?v=12acbee43de500d0" /></template>
-  <link rel="stylesheet" href="/parish/redesign.css?v=37a3c44dc791af7c" />
+  <link rel="stylesheet" href="/parish/redesign.css?v=2dc42dc94cadc89d" />
 <template data-parish-tab-styles="directory"><link rel="stylesheet" href="/parish/directory.css?v=d8c1c0c5a53aa9ad" /></template>
   <template data-parish-tab-styles="communications"><link rel="stylesheet" href="/parish/this-week.css?v=a5400aa924a342e0" /></template>
   <template data-parish-tab-styles="library"><link rel="stylesheet" href="/parish/library.css?v=ce5ede486631d64c" />
@@ -129,7 +129,7 @@ try {
         </button>
         <button type="button" class="sidebar-nav-item" onclick="switchTab('accounting-reports')" id="nav-accounting-reports" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v5h5M9 16v-3m3 3v-5m3 5v-2"/></svg>
-          <span class="nav-label">Reports &amp; Budgets</span>
+          <span class="nav-label">Reports &amp; Stats</span>
         </button>
         <button type="button" class="sidebar-nav-item" onclick="switchTab('directory')" id="nav-directory">
           <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8"/><path d="M8 13h5"/><circle cx="17" cy="13" r="1"/></svg>
@@ -932,7 +932,7 @@ Annual Giving Statements
 <div class="sw-tool-card-body" id="stewardshipHealthScorePane">
 <p class="sw-tool-loading">Loading…</p>
 </div>
-</div></div><div class="sw-section-shortcuts"><button type="button" class="btn btn-gold" onclick="switchTab('accounting-reports')">Reports &amp; Budgets</button><button type="button" class="btn btn-ghost" data-sw-view="reports">View reports</button></div>
+</div></div><div class="sw-section-shortcuts"><button type="button" class="btn btn-gold" onclick="switchTab('accounting-reports')">Reports &amp; Stats</button><button type="button" class="btn btn-ghost" data-sw-view="reports">View reports</button></div>
 </section>
 <section data-sw-panel="giving" aria-label="Giving intelligence" tabindex="-1">
 <div class="sw-suite-tool-grid sw-suite-tool-grid--health">          <div class="sw-suite-tool-card sw-tool-distribution">
@@ -1417,7 +1417,7 @@ Generate Monthly Stewardship Report
 <button type="button" data-accounting-workspace="commerce" onclick="openAccountingWorkspace('commerce')" hidden>Commerce</button>
 <span class="acct-workspace-menu-label">Books &amp; oversight</span>
 <button type="button" data-accounting-workspace="funds" onclick="openAccountingWorkspace('funds')">Funds &amp; assets</button>
-<button type="button" data-accounting-workspace="reports" onclick="openAccountingWorkspace('reports')">Reports &amp; Budgets</button>
+<button type="button" data-accounting-view="budgets" onclick="setAccountingView('budgets')" hidden>Budgets</button>
 <button type="button" data-accounting-workspace="close" onclick="openAccountingWorkspace('close')">Close the books</button>
 <button type="button" data-accounting-workspace="settings" onclick="openAccountingWorkspace('settings')">Setup &amp; controls</button>
 </nav>
@@ -1440,7 +1440,6 @@ Generate Monthly Stewardship Report
                 <button type="button" onclick="jumpToAccountingOverviewSection('summary')">Financial summary</button>
                 <button type="button" onclick="jumpToAccountingOverviewSection('funds')">Fund balances</button>
                 <button type="button" onclick="jumpToAccountingOverviewSection('month-end')">Month-end checklist</button>
-                <button type="button" onclick="jumpToAccountingOverviewSection('reports')">Reports</button>
                 <button type="button" onclick="jumpToAccountingOverviewSection('directory')">Fund directory</button>
                 <button type="button" onclick="jumpToAccountingOverviewSection('accounts')">Chart of accounts</button>
               </nav>
@@ -1797,7 +1796,7 @@ Generate Monthly Stewardship Report
     <em class="mobile-module-status" hidden>Off</em>
   </button>
   <button class="mobile-tab-link" type="button" data-nav-tab="accounting-reports" onclick="switchTab('accounting-reports')" hidden>
-    <span>Reports &amp; Budgets</span>
+    <span>Reports &amp; Stats</span>
   </button>
   <button class="mobile-tab-link" type="button" data-nav-tab="directory" onclick="switchTab('directory')">
     <span>Directory</span>
@@ -1890,15 +1889,15 @@ Generate Monthly Stewardship Report
 </template>
 <script src="/parish/accounting-journey.js?v=8aea4d32b6874f07"></script>
   <template id="parish-accounting-workspace-assets">
-    <script src="/parish/features/accounting/workspace.js?v=655425ac6847c85a"></script>
-    <script src="/parish/features/accounting/treasurer.js?v=f9a876fe5c19157a"></script>
+    <script src="/parish/features/accounting/workspace.js?v=bec272033a5da363"></script>
+    <script src="/parish/features/accounting/treasurer.js?v=df676fb727916b3b"></script>
     <script src="/parish/features/accounting/ledger.js?v=dbf7ba5ff7be6463"></script>
     <script src="/parish/features/accounting/payables.js?v=68cdfc50849620b3"></script>
     <link rel="stylesheet" href="/parish/accounting-reports.css?v=74bd4d7c80375184">
     <script src="/parish/features/accounting/report-documents.js?v=fd8112a2f8862524"></script>
     <script src="/parish/features/accounting/report-loaders.js?v=b12de6791b015bf8"></script>
-    <script src="/parish/features/accounting/reports.js?v=97a1ad1d4e494763"></script>
-    <script src="/parish/features/accounting/funds.js?v=3e6a3117acd35c59"></script>
+    <script src="/parish/features/accounting/reports.js?v=0dec3c6c14be7237"></script>
+    <script src="/parish/features/accounting/funds.js?v=cb328c3eb8ea91a4"></script>
     <script src="/parish/features/accounting/banking.js?v=6d8a720f111a954f"></script>
     <script src="/parish/features/accounting/close.js?v=e44a05281e8309c3"></script>
   </template>
@@ -1909,7 +1908,7 @@ Generate Monthly Stewardship Report
     <script src="/parish/features/accounting/migration.js?v=965e6d66dfef545f"></script>
   </template>
 <script src="/parish/features/accounting/activation.js?v=61659da60df4f72d"></script>
-<script src="/parish/features/accounting.js?v=16eaaa1cb5e1708a"></script>
+<script src="/parish/features/accounting.js?v=9ac6f1990f3fca28"></script>
 <template data-parish-tab-styles="bookstore">
 <script src="/parish/features/commerce/bookstore-catalog.js?v=b5e4c0d4baeb1364"></script>
 <script src="/parish/features/commerce/bookstore-checkout.js?v=87735aef0d5c55f3"></script>
@@ -1938,13 +1937,13 @@ Generate Monthly Stewardship Report
 <script src="/parish/features/stewardship/fees.js?v=058dac8424764f45"></script>
 <script src="/parish/features/stewardship/nudges.js?v=9ec3fd68bbca5eef"></script>
 <template data-parish-tab-styles="stewardship accounting-reports">
-<script src="/parish/features/stewardship/reports.js?v=4b361c1bf0175d0f"></script>
+<script src="/parish/features/stewardship/reports.js?v=628d0af3f8bc338d"></script>
 <script src="/parish/features/stewardship/metrics.js?v=6ba5eab144ae549f"></script>
-<script src="/parish/features/stewardship/financials.js?v=1d2b40fd0db377c8"></script>
+<script src="/parish/features/stewardship/financials.js?v=6a5cfdf125134b95"></script>
 <script src="/parish/features/stewardship/financials-editor.js?v=2c8491be913cca6c"></script>
 <script src="/parish/features/stewardship/outside-giving.js?v=f9d15a8c5fd5c59e"></script>
 <script src="/parish/features/stewardship/meetings.js?v=f38e5104308532f0"></script>
-<script src="/parish/features/stewardship.js?v=316590fab5abe309"></script>
+<script src="/parish/features/stewardship.js?v=f3cc88a7314f0a4d"></script>
 <script src="/parish/stewardship-sections.js?v=7f77ce6d4d7f22d1"></script>
 </template>
 <script src="/parish/features/giving/commemorations.js?v=e3cd9e7d75da0d4e"></script>
@@ -1968,7 +1967,7 @@ Generate Monthly Stewardship Report
 <script src="/parish/app-subscriptions-and-settlement.js?v=5e5536d8f57ad3ef"></script>
 <script src="/parish/settings-autosave.js?v=d92237959d86033f"></script>
 <script src="/parish/overview-tasks.js?v=bb1aed18f6b5ab36"></script>
-<script src="/parish/app.js?v=6d9f2ad5bdd70a77"></script>
+<script src="/parish/app.js?v=7304373204c72b5c"></script>
 <script src="/parish/givers-sections.js?v=f95de08b78577ff5"></script>
 </body>
 </html>

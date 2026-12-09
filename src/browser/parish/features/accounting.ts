@@ -360,7 +360,10 @@ window.ParishFeatureRegistry.register('accounting', {
     if (entry === 'reports') requestedAccountingEntry = entry;
     if (
       entry === 'overview' &&
-      (requestedAccountingEntry === 'reports' || document.querySelector('[data-accounting-workspace="reports"].active'))
+      (requestedAccountingEntry === 'reports' ||
+        accountingView === 'reports' ||
+        accountingView === 'council' ||
+        (accountingView === 'workspace' && accountingSelectedWorkspace === 'reports'))
     )
       requestedAccountingEntry = entry;
     return loadParishAccounting(entry === true);

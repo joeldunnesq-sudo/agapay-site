@@ -208,7 +208,7 @@ export async function buildDiocesanStatisticsPdf({
 }) {
   const pdf = await PDFDocument.create();
   const parishName = parish.parishName || parish.name || 'Parish';
-  pdf.setTitle(`${parishName} - ${report.year} Diocesan Annual Statistical Report`);
+  pdf.setTitle(`${parishName} - ${report.year} Parish statistics`);
   pdf.setProducer('AGAPAY');
 
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
@@ -268,7 +268,7 @@ export async function buildDiocesanStatisticsPdf({
   page.drawRectangle({ x: 0, y: pageHeight - 118, width: pageWidth, height: 118, color: NAVY });
   page.drawText('AGAPAY', { x: MARGIN, y: pageHeight - 35, size: 9, font: bold, color: GOLD });
   page.drawText(plainText(parishName), { x: MARGIN, y: pageHeight - 59, size: 18, font: bold, color: WHITE });
-  page.drawText(`${report.year} Diocesan Annual Statistical Report`, {
+  page.drawText(`${report.year} Parish statistics`, {
     x: MARGIN,
     y: pageHeight - 82,
     size: 13,
@@ -322,8 +322,7 @@ export async function buildDiocesanStatisticsPdf({
 
   sectionTitle('Sacramental Life', `${report.year}: AGAPAY records plus additional manual counts`);
   const sacramentY = y;
-  row('Baptisms', report.sacraments.baptism, MARGIN, MARGIN + 105);
-  row('Chrismations', report.sacraments.chrismation, MARGIN, MARGIN + 105);
+  row('Baptisms/Chrismations', report.sacraments.baptismChrismation, MARGIN, MARGIN + 130);
   y = sacramentY;
   row('Weddings', report.sacraments.wedding, MARGIN + 275, MARGIN + 380);
   row('Funerals', report.sacraments.funeral, MARGIN + 275, MARGIN + 380);

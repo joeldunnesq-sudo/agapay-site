@@ -99,6 +99,7 @@ interface Window {
 declare const activeTab: string;
 declare function moduleIncluded(module: string): boolean;
 declare function parishReportingAvailable(): boolean;
+declare function loadStewardshipMonthlyFinancialPreview(): Promise<void>;
 declare function accountingReportsAvailable(): boolean;
 declare function syncParishNavigationSelection(tab: string): void;
 declare function syncTierRequirementNavigation(module: string, label: string, included: boolean): void;

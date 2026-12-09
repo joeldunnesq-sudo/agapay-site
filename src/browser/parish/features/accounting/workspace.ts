@@ -272,8 +272,8 @@ const ACCOUNTING_WORKSPACES = {
     ],
   },
   reports: {
-    title: 'Reports & Budgets',
-    views: ['reports', 'budgets', 'council'],
+    title: 'Accounting reports',
+    views: ['reports', 'council'],
     tools: [
       [
         'Report library',
@@ -281,7 +281,6 @@ const ACCOUNTING_WORKSPACES = {
         'openAccountingHomeReportLibrary()',
         'reports',
       ],
-      ['Budgets', 'Review budget versions, approvals, and variances.', "setAccountingView('budgets')", 'budgets'],
       [
         'Council packet',
         'Prepare the statements and fund balances for a meeting.',
@@ -349,14 +348,13 @@ function renderAccountingWorkspaceDirectory(pane: HTMLElement) {
   const section = accountingWorkspaceDefinition(accountingSelectedWorkspace);
   if (!section) return;
   const parishTier = accountingData.tier === 'advanced_operations';
-  const tools = section.tools.filter((tool) => tool[3] !== 'budgets' || parishTier);
   pane.innerHTML = `<section class="acct-workspace-directory"><h2 id="accountingWorkspaceHeading" tabindex="-1">${escapeHtml(section.title)}</h2>
     ${accountingSelectedWorkspace === 'activity' ? `<div class="acct-command-actions acct-workspace-entry-actions">${accountingOverviewEntryActions()}</div>` : ''}
     ${accountingSelectedWorkspace === 'close' ? accountingMonthEndChecklist() : ''}
     ${
       accountingSelectedWorkspace === 'bills' && !parishTier
         ? '<p class="acct-workspace-plan">Vendor bills and approvals are available with Parish Accounting.</p>'
-        : `<ul class="acct-workspace-tool-list">${tools
+        : `<ul class="acct-workspace-tool-list">${section.tools
             .map(
               ([title, description, action, view]) =>
                 `<li><button type="button"${view ? ` data-accounting-view="${view}"` : ''} onclick="${action}"><span><strong>${escapeHtml(title)}</strong><small>${escapeHtml(description)}</small></span><b aria-hidden="true">→</b></button></li>`
@@ -455,17 +453,19 @@ function setAccountingExperienceMode(mode: string) {
 
 function syncAccountingWorkspaceNavigation() {
   const active =
-    accountingCloseTaskCode || accountingView === 'close'
-      ? 'close'
-      : accountingView === 'overview' || accountingHomeTask
-        ? 'overview'
-        : accountingView === 'workspace'
-          ? accountingSelectedWorkspace
-          : Object.entries(ACCOUNTING_WORKSPACES).find(([, workspace]) =>
-              workspace.views.includes(accountingView)
-            )?.[0];
+    accountingView === 'budgets'
+      ? 'budgets'
+      : accountingCloseTaskCode || accountingView === 'close'
+        ? 'close'
+        : accountingView === 'overview' || accountingHomeTask
+          ? 'overview'
+          : accountingView === 'workspace'
+            ? accountingSelectedWorkspace
+            : Object.entries(ACCOUNTING_WORKSPACES).find(([, workspace]) =>
+                workspace.views.includes(accountingView)
+              )?.[0];
   document.querySelectorAll<HTMLElement>('.acct-workspace-menu button').forEach((button) => {
-    if (button.dataset.accountingWorkspace === 'commerce')
+    if (button.dataset.accountingWorkspace === 'commerce' || button.dataset.accountingView === 'budgets')
       button.hidden = accountingData.tier !== 'advanced_operations';
     const selected = (button.dataset.accountingWorkspace || button.dataset.accountingView) === active;
     button.classList.toggle('active', selected);
@@ -507,12 +507,9 @@ function renderAccountingPane() {
         (details) => details.dataset.overviewDetails
       )
     );
-    const previousSearch = pane.querySelector<HTMLInputElement>('.acct-overview-report-search input');
-    const restoreSearchFocus = previousSearch != null && previousSearch === document.activeElement;
-    const searchValue = previousSearch?.value || '';
     if (accountingExperienceMode === 'treasurer') renderAccountingTreasurerHome(pane);
     else renderAccountingOverview(pane);
-    renderAccountingOverviewDirectory(pane, expanded, searchValue, restoreSearchFocus);
+    renderAccountingOverviewDirectory(pane, expanded);
     if (typeof accountingJourneyEntry === 'function') pane.insertAdjacentHTML('afterbegin', accountingJourneyEntry());
     return;
   }
@@ -655,18 +652,12 @@ function jumpToAccountingOverviewSection(section: string) {
   target.scrollIntoView({ block: 'start' });
 }
 
-function renderAccountingOverviewDirectory(
-  pane: HTMLElement,
-  expanded: Set<string | undefined>,
-  searchValue: string,
-  restoreSearchFocus: boolean
-) {
+function renderAccountingOverviewDirectory(pane: HTMLElement, expanded: Set<string | undefined>) {
   const overview = document.createElement('div');
   overview.className = 'acct-overview-directory';
   overview.innerHTML = `${accountingOverviewRecentActivity()}
     <section class="acct-overview-funds" data-accounting-overview-section="funds" aria-labelledby="accountingOverviewFundsTitle"></section>
     ${accountingMonthEndChecklist()}
-    <section class="acct-overview-reports" data-accounting-overview-section="reports" aria-labelledby="accountingOverviewReportsTitle"></section>
     <details class="acct-overview-disclosure acct-overview-fund-detail" data-accounting-overview-section="directory" data-overview-details="directory"><summary>Fund directory</summary></details>
     <details class="acct-overview-disclosure acct-overview-fund-detail" data-accounting-overview-section="accounts" data-overview-details="accounts"><summary>Chart of accounts</summary></details>`;
   const funds = overview.querySelector<HTMLElement>('.acct-overview-funds')!;
@@ -675,17 +666,12 @@ function renderAccountingOverviewDirectory(
   const fundDirectory = funds.querySelector('.acct-funds-directory');
   if (fundDirectory) overview.querySelector('[data-overview-details="directory"]')!.append(fundDirectory);
   if (accountGroups) overview.querySelector('[data-overview-details="accounts"]')!.append(accountGroups);
-  renderAccountingOverviewReports(overview.querySelector<HTMLElement>('.acct-overview-reports')!);
   for (const details of overview.querySelectorAll<HTMLDetailsElement>('[data-overview-details]')) {
     details.open = expanded.has(details.dataset.overviewDetails);
   }
   const followUp = pane.querySelector('.acct-treasurer-home-grid');
   if (followUp) followUp.before(overview);
   else pane.append(overview);
-  const search = overview.querySelector<HTMLInputElement>('.acct-overview-report-search input')!;
-  search.value = searchValue;
-  if (searchValue) filterAccountingOverviewReports(search, false);
-  if (restoreSearchFocus) search.focus({ preventScroll: true });
 }
 
 function openAccountingJournalAttachments(id: string) {

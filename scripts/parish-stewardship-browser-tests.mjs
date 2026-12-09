@@ -40,7 +40,14 @@ const financialData = {
   ],
   externalAssets: [],
 };
+async function monthlyFinancialFixture(request) {
+  const period = councilReportPeriod(new URL(request.url()));
+  const totals = { totalIncomeCents: 10000, totalExpenseCents: 2500, netCents: 7500, restrictedFunds: [] };
+  return { raw: await accountingCouncilReport('Synthetic Test Parish', period, totals, totals).text() };
+}
+
 const defaults = {
+  '/stewardship/report/monthly-financial': monthlyFinancialFixture,
   '/library/settings': { body: {} },
   '/api/tax-exemption/state-guidance': { body: {} },
   '/stewardship': { body: { stewardship: activeStatus, meetings: [] } },
@@ -187,35 +194,46 @@ function body(request, method = 'POST') {
 }
 
 try {
-  const savedAnnualTotals = new Map();
+  const savedAnnualTotals = new Map([[String(year), { baptism: 3, chrismation: 4 }]]);
   await scenario(
     'annual statistical totals save, reload, clear, and stay scoped to the year',
     async (page) => {
       await settled(page);
       await openParishReport(page, 'diocesan');
       const card = page.locator('#diocesanStatisticsCard');
-      await card.getByLabel('Baptisms', { exact: true }).fill('12');
+      const combined = card.getByLabel('Baptisms/Chrismations', { exact: true });
+      await card.getByText('Parish statistics', { exact: true }).waitFor();
+      assert.equal(await combined.inputValue(), '7');
+      assert.equal(await card.getByLabel('Baptisms', { exact: true }).count(), 0);
+      assert.equal(await card.getByLabel('Chrismations', { exact: true }).count(), 0);
+      await card.getByLabel('Weddings', { exact: true }).fill('1');
+      await card.getByRole('button', { name: 'Save additional counts', exact: true }).click();
+      await card
+        .getByText('Additional counts saved. The PDF will include the combined totals.', { exact: true })
+        .waitFor();
+      assert.deepEqual(savedAnnualTotals.get(String(year)), { baptism: 3, chrismation: 4, wedding: 1 });
+      await combined.fill('12');
       await card.getByLabel('Funerals', { exact: true }).fill('0');
       await card.getByLabel('Catechumens made', { exact: true }).fill('8');
       await card.getByRole('button', { name: 'Save additional counts', exact: true }).click();
       await card
         .getByText('Additional counts saved. The PDF will include the combined totals.', { exact: true })
         .waitFor();
-      assert.equal(savedAnnualTotals.get(String(year)).baptism, 12);
+      assert.equal(savedAnnualTotals.get(String(year)).baptismChrismation, 12);
       assert.equal(savedAnnualTotals.get(String(year)).funeral, 0);
       assert.ok((await card.textContent()).includes('14 catechumens made'));
       await card.locator('#diocesanStatisticsYear').selectOption(String(year - 1));
       await card.getByRole('heading', { name: `Additional counts for ${year - 1}`, exact: true }).waitFor();
-      assert.equal(await card.getByLabel('Baptisms', { exact: true }).inputValue(), '');
+      assert.equal(await card.getByLabel('Baptisms/Chrismations', { exact: true }).inputValue(), '');
       await card.locator('#diocesanStatisticsYear').selectOption(String(year));
       await card.getByRole('heading', { name: `Additional counts for ${year}`, exact: true }).waitFor();
-      assert.equal(await card.getByLabel('Baptisms', { exact: true }).inputValue(), '12');
-      await card.getByLabel('Baptisms', { exact: true }).fill('');
+      assert.equal(await card.getByLabel('Baptisms/Chrismations', { exact: true }).inputValue(), '12');
+      await card.getByLabel('Baptisms/Chrismations', { exact: true }).fill('');
       await card.getByRole('button', { name: 'Save additional counts', exact: true }).click();
       await card
         .getByText('Additional counts saved. The PDF will include the combined totals.', { exact: true })
         .waitFor();
-      assert.equal(savedAnnualTotals.get(String(year)).baptism, undefined);
+      assert.equal(savedAnnualTotals.get(String(year)).baptismChrismation, undefined);
       await page.setViewportSize({ width: 390, height: 844 });
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     },
@@ -233,33 +251,65 @@ try {
         const report = structuredClone(defaults['/reports/diocesan-statistics'].body.report);
         report.year = Number(selectedYear);
         report.manualAdditions = manualAdditions;
+        report.sacraments.baptismChrismation = report.sacraments.baptism + report.sacraments.chrismation;
+        report.automaticTotals = { ...report.sacraments, ...report.membership };
         for (const [field, value] of Object.entries(manualAdditions)) {
           (Object.hasOwn(report.sacraments, field) ? report.sacraments : report.membership)[field] += value;
         }
+        report.sacraments.baptismChrismation =
+          report.sacraments.baptism + report.sacraments.chrismation + (manualAdditions.baptismChrismation || 0);
+        report.sacraments.total =
+          report.sacraments.baptismChrismation + report.sacraments.wedding + report.sacraments.funeral;
         return { body: { report } };
       },
     }
   );
 
-  await scenario('financial report Back preserves the open Reports & Budgets tab', async (page) => {
+  await scenario('financial report Back preserves the open Reports & Stats tab', async (page) => {
     await settled(page);
     const month = `${year - 1}-07`;
+    let failNextPreview = false;
+    await page.context().route('**/stewardship/report/monthly-financial?**', async (route) => {
+      const request = route.request();
+      if (request.resourceType() === 'fetch') {
+        assert.equal(request.headers().authorization, 'Bearer synthetic-session-token');
+        assert.equal(new URL(request.url()).searchParams.has('t'), false);
+        if (failNextPreview) {
+          failNextPreview = false;
+          return route.fulfill({ status: 500, json: { error: 'Monthly report is temporarily unavailable.' } });
+        }
+      }
+      const { raw } = await monthlyFinancialFixture(request);
+      await route.fulfill({ contentType: 'text/html', body: raw });
+    });
     await openParishReport(page, 'monthly');
-    await page.locator('#financialReportMonth').fill(month);
-    await page.locator('#financialReportMonth').dispatchEvent('change');
+    const preview = page.frameLocator('iframe[title="Monthly Financial Report"]');
+    const reportHeading = preview.getByRole('heading', { name: 'Monthly Financial Report', exact: true });
+    await reportHeading.waitFor();
+    assert.equal(await preview.getByRole('link', { name: '← Back' }).count(), 0);
+    failNextPreview = true;
+    await page.locator('#financialReportMonth').evaluate((input, value) => {
+      input.value = value;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }, month);
+    await page.getByText('Monthly report is temporarily unavailable.', { exact: true }).waitFor();
+    await page.locator('#monthlyFinancialReportRetry').click();
+    await reportHeading.waitFor();
+    await preview
+      .getByText(new RegExp('July ' + (year - 1)))
+      .first()
+      .waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    assert.ok((await page.locator('iframe.parish-monthly-report-preview').boundingBox()).height > 400);
+    await page.setViewportSize({ width: 1280, height: 720 });
     const dashboardUrl = page.url();
     let dashboardNavigations = 0;
     page.on('framenavigated', (frame) => {
       if (frame === page.mainFrame()) dashboardNavigations++;
     });
-    await page.context().route('**/stewardship/report/monthly-financial?**', async (route) => {
-      const period = councilReportPeriod(new URL(route.request().url()));
-      const totals = { totalIncomeCents: 10000, totalExpenseCents: 2500, netCents: 7500, restrictedFunds: [] };
-      const response = accountingCouncilReport('Synthetic Test Parish', period, totals, totals);
-      await route.fulfill({ contentType: 'text/html', body: await response.text() });
-    });
     const opened = page.waitForEvent('popup');
-    await page.getByRole('button', { name: 'Generate Monthly Financial Report', exact: true }).click();
+    await page.getByRole('button', { name: 'Open printable report', exact: true }).click();
     const report = await opened;
     await report.getByRole('heading', { name: 'Monthly Financial Report', exact: true }).waitFor();
     const closed = report.waitForEvent('close', { timeout: 5000 });

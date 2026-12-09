@@ -306,6 +306,7 @@ function selectParishReportingTool(button, focus = true) {
     void loadDiocesanStatisticsPreview();
   if (panel.id === 'parish-report-attendance' && !document.getElementById('stewardshipAttendancePane'))
     void loadStewardshipAttendancePanel();
+  if (panel.id === 'parish-report-monthly') void loadStewardshipMonthlyFinancialPreview();
   if (panel.id === 'parish-report-planning') {
     if (!stewardshipState.loaded) void prefetchStewardshipBadge();
     renderParishPlusMeetingsPane(document.getElementById('parishPlusMeetingsPane'), isParishPlusActive());
@@ -321,10 +322,12 @@ function mountParishReportingWorkspace(workspace) {
         <div class="acct-reports-workspace parish-reports-workspace">
           <header class="acct-reports-workspace-header parish-reports-header">
             <div>
-              <h2>Reports &amp; Budgets</h2>
+              <h2>Reports &amp; Stats</h2>
               <p>Diocesan statistics, monthly financials, Sunday attendance, and annual meeting planning.</p>
             </div>
-            <button type="button" class="btn" id="parishReportsAccounting" onclick="switchTab('accounting-reports-books')" hidden>Accounting reports &amp; budgets <span aria-hidden="true">→</span></button>
+            <div class="parish-reports-header-actions">
+              <button type="button" class="btn" id="parishReportsAccounting" onclick="switchTab('accounting-reports-books')" hidden>Accounting reports <span aria-hidden="true">→</span></button>
+            </div>
           </header>
           <ul class="acct-workspace-tool-list parish-report-launchers" aria-label="Parish reporting tools">
               <li>
@@ -336,13 +339,13 @@ function mountParishReportingWorkspace(workspace) {
               <li>
                 <button type="button" aria-expanded="false" aria-controls="parish-report-monthly" onclick="selectParishReportingTool(this)">
                   <span class="parish-report-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9h16M10 9v11M7 13h.01m6-.01h4M7 17h.01m6-.01h4"/></svg></span>
-                  <span class="parish-report-launcher-copy"><strong>Monthly financial report</strong><small>Choose a month and generate a financial report for parish leadership.</small></span><b aria-hidden="true">→</b>
+                  <span class="parish-report-launcher-copy"><strong>Monthly Financial Summary</strong><small>Review the figures for a month and open a printable report.</small></span><b aria-hidden="true">→</b>
                 </button>
               </li>
               <li>
                 <button type="button" aria-expanded="false" aria-controls="parish-report-diocesan" onclick="selectParishReportingTool(this)">
                   <span class="parish-report-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM14 3v5h5M8 17v-3m4 3v-6m4 6v-4"/></svg></span>
-                  <span class="parish-report-launcher-copy"><strong>Annual Statistical Report</strong><small>Prepare diocesan statistics and download the annual PDF.</small></span><b aria-hidden="true">→</b>
+                  <span class="parish-report-launcher-copy"><strong>Parish statistics</strong><small>Prepare diocesan statistics and download the annual PDF.</small></span><b aria-hidden="true">→</b>
                 </button>
               </li>
               <li>
@@ -352,19 +355,22 @@ function mountParishReportingWorkspace(workspace) {
                 </button>
               </li>
           </ul>
-          <section id="parish-report-diocesan" class="parish-report-panel" aria-label="Annual Statistical Report" tabindex="-1" hidden>
+          <section id="parish-report-diocesan" class="parish-report-panel" aria-label="Parish statistics" tabindex="-1" hidden>
             <div id="diocesanStatisticsMount"></div>
           </section>
           <section id="parish-report-monthly" class="parish-report-panel" aria-labelledby="parishMonthlyReportHeading" tabindex="-1" hidden>
             <div class="sw-suite-tool-card sw-tool-financials-featured">
-              <h3 class="sw-tool-card-title" id="parishMonthlyReportHeading">Monthly financial report</h3>
+              <h3 class="sw-tool-card-title" id="parishMonthlyReportHeading">Monthly Financial Summary</h3>
               <div class="parish-monthly-report-actions">
-                <label>Report month <input type="month" id="financialReportMonth" min="2000-01" max="2100-12" onchange="setStewardshipReportMonth(this.value)"></label>
+                <label>Report month <input type="month" id="financialReportMonth" min="2000-01" max="2100-12" onchange="setStewardshipReportMonth(this.value);loadStewardshipMonthlyFinancialPreview()"></label>
                 <button class="sw-report-generate-btn" type="button" onclick="openStewardshipMonthlyFinancialReport()">
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.5h6l3 3v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1z"/><path d="M10 1.5V4.5h3"/><path d="M5 11.5l2-2 1.5 1.5L11.5 8"/></svg>
-                Generate Monthly Financial Report
+                Open printable report
                 </button>
               </div>
+              <p id="monthlyFinancialReportStatus" class="sw-tool-loading" role="status" hidden></p>
+              <button type="button" class="sw-action-btn" id="monthlyFinancialReportRetry" onclick="loadStewardshipMonthlyFinancialPreview()" hidden>Try again</button>
+              <div id="monthlyFinancialReportPreview"></div>
             </div>
           </section>
           <section id="parish-report-attendance" class="parish-report-panel" aria-label="Attendance tracking" tabindex="-1" hidden>

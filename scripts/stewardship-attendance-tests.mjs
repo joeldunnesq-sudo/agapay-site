@@ -180,7 +180,7 @@ try {
   assert.match(workspace, /id="stewardshipAttendanceMount"/);
   assert.ok(
     /aria-controls="parish-report-attendance"[\s\S]*aria-controls="parish-report-monthly"[\s\S]*id="stewardshipAttendanceMount"/.test(workspace),
-    'Reports & Budgets puts Attendance tracking before the monthly financial report'
+    'Reports & Stats puts Attendance tracking before the monthly financial report'
   );
   assert.match(metrics, /id="stewardshipAttendancePane"/);
   assert.match(metrics, /function swTrendChart\(points\)/);
