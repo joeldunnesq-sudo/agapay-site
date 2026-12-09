@@ -315,16 +315,104 @@ function selectParishReportingTool(button, focus = true) {
     panel.scrollIntoView({ block: 'start' });
   }
 }
-window.ParishFeatureRegistry.register('parish-reporting', {
-  load: () => {
-    if (!parishReportingAvailable()) return;
-    setStewardshipReportMonth();
-    const initial = document.querySelector('#tab-accounting-reports [aria-controls="parish-report-attendance"]');
-    if (initial) selectParishReportingTool(initial, false);
-  },
-});
+function mountParishReportingWorkspace(workspace) {
+  if (workspace.querySelector('.parish-report-launchers')) return;
+  workspace.innerHTML = `
+        <div class="acct-reports-workspace parish-reports-workspace">
+          <header class="acct-reports-workspace-header parish-reports-header">
+            <div>
+              <h2>Reports &amp; Budgets</h2>
+              <p>Diocesan statistics, monthly financials, Sunday attendance, and annual meeting planning.</p>
+            </div>
+            <button type="button" class="btn" id="parishReportsAccounting" onclick="switchTab('accounting-reports-books')" hidden>Accounting reports &amp; budgets <span aria-hidden="true">→</span></button>
+          </header>
+          <ul class="acct-workspace-tool-list parish-report-launchers" aria-label="Parish reporting tools">
+              <li>
+                <button type="button" aria-expanded="false" aria-controls="parish-report-attendance" onclick="selectParishReportingTool(this)">
+                  <span class="parish-report-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17h4l3-6 4 3 5-7h2M3 21h18M3 3v18"/></svg></span>
+                  <span class="parish-report-launcher-copy"><strong>Attendance tracking</strong><small>Record Sunday headcounts and review attendance trends.</small></span><b aria-hidden="true">→</b>
+                </button>
+              </li>
+              <li>
+                <button type="button" aria-expanded="false" aria-controls="parish-report-monthly" onclick="selectParishReportingTool(this)">
+                  <span class="parish-report-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9h16M10 9v11M7 13h.01m6-.01h4M7 17h.01m6-.01h4"/></svg></span>
+                  <span class="parish-report-launcher-copy"><strong>Monthly financial report</strong><small>Choose a month and generate a financial report for parish leadership.</small></span><b aria-hidden="true">→</b>
+                </button>
+              </li>
+              <li>
+                <button type="button" aria-expanded="false" aria-controls="parish-report-diocesan" onclick="selectParishReportingTool(this)">
+                  <span class="parish-report-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM14 3v5h5M8 17v-3m4 3v-6m4 6v-4"/></svg></span>
+                  <span class="parish-report-launcher-copy"><strong>Annual Statistical Report</strong><small>Prepare diocesan statistics and download the annual PDF.</small></span><b aria-hidden="true">→</b>
+                </button>
+              </li>
+              <li>
+                <button type="button" aria-expanded="false" aria-controls="parish-report-planning" onclick="selectParishReportingTool(this)">
+                  <span class="parish-report-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v12H3zM7 12h10m-10 4h7"/></svg></span>
+                  <span class="parish-report-launcher-copy"><strong>Annual Meeting Workspace</strong><small>Create and export annual meeting packets.</small></span><b aria-hidden="true">→</b>
+                </button>
+              </li>
+          </ul>
+          <section id="parish-report-diocesan" class="parish-report-panel" aria-label="Annual Statistical Report" tabindex="-1" hidden>
+            <div id="diocesanStatisticsMount"></div>
+          </section>
+          <section id="parish-report-monthly" class="parish-report-panel" aria-labelledby="parishMonthlyReportHeading" tabindex="-1" hidden>
+            <div class="sw-suite-tool-card sw-tool-financials-featured">
+              <h3 class="sw-tool-card-title" id="parishMonthlyReportHeading">Monthly financial report</h3>
+              <div class="parish-monthly-report-actions">
+                <label>Report month <input type="month" id="financialReportMonth" min="2000-01" max="2100-12" onchange="setStewardshipReportMonth(this.value)"></label>
+                <button class="sw-report-generate-btn" type="button" onclick="openStewardshipMonthlyFinancialReport()">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.5h6l3 3v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1z"/><path d="M10 1.5V4.5h3"/><path d="M5 11.5l2-2 1.5 1.5L11.5 8"/></svg>
+                Generate Monthly Financial Report
+                </button>
+              </div>
+            </div>
+          </section>
+          <section id="parish-report-attendance" class="parish-report-panel" aria-label="Attendance tracking" tabindex="-1" hidden>
+            <div id="stewardshipAttendanceMount"></div>
+          </section>
+          <section id="parish-report-planning" class="parish-report-panel" aria-label="Annual Meeting Workspace" tabindex="-1" hidden>
+            <div class="sw-suite-tool-card sw-tool-financials-featured sw-tool-meeting-packets-featured">
+            <div class="sw-tool-card-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </div>
+            <div class="sw-tool-card-header-row sw-meeting-packets-header">
+            <div class="sw-meeting-packets-title-group">
+            <span class="sw-meeting-packets-kicker">Annual planning workspace</span>
+            <strong class="sw-tool-card-title">Annual Meeting Packets</strong>
+            </div>
+            <span class="pdx-pp-card-state soon" id="parishPlusPacketsState">—</span>
+            </div>
+            <p class="sw-tool-card-desc">Agenda, clergy reports, treasurer notes, nominees, resolutions, and a print-ready PDF packet.</p>
+            <div class="sw-tool-card-body" id="parishPlusMeetingsPane"><p class="sw-tool-loading">Loading…</p></div>
+            </div>
+            <section class="section-card sw-suite-editor-card" id="stewardshipEditorCard" hidden>
+            <div class="section-header">
+            <div class="section-title">
+            <div class="section-title-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            </div>
+            <span id="stewardshipEditorTitle">Annual Meeting Packet</span>
+            </div>
+            <button class="btn btn-ghost btn-sm" type="button" onclick="closeStewardshipEditor()">Close</button>
+            </div>
+            <div class="section-body stewardship-editor-body" id="stewardshipEditorPane"></div>
+            </section>
+          </section>
+        </div>
+  `;
+  const accounting = document.getElementById('parishReportsAccounting');
+  if (accounting) accounting.hidden = !accountingReportsAvailable();
+}
+function loadParishReporting() {
+  const workspace = document.getElementById('tab-accounting-reports');
+  if (!workspace || !parishReportingAvailable()) return;
+  mountParishReportingWorkspace(workspace);
+  setStewardshipReportMonth();
+  const initial = workspace.querySelector('[aria-controls="parish-report-attendance"]');
+  if (initial) selectParishReportingTool(initial, false);
+}
 window.ParishFeatureRegistry.register('stewardship', {
-  load: loadStewardshipPanel,
+  load: (entry) => (entry === 'reports' ? loadParishReporting() : loadStewardshipPanel(entry === true)),
   refresh: () => loadStewardshipPanel(true),
   getStatus: () => stewardshipState.stewardship,
   invalidate: () => {

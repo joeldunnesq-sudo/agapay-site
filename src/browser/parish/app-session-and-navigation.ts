@@ -169,7 +169,7 @@ function switchTab(tab: string, recordHistory = true): unknown {
   if (['history', 'givers', 'options', 'reconcile'].includes(tab)) loadRegisteredParishFeature('giving', tab);
   if (tab === 'campaigns' && currentParish) loadRegisteredParishFeature('campaigns');
   if (tab === 'stewardship') loadRegisteredParishFeature('stewardship');
-  if (tab === 'accounting-reports') loadRegisteredParishFeature('parish-reporting');
+  if (tab === 'accounting-reports') loadRegisteredParishFeature('stewardship', 'reports');
   const sacramentsLoad = tab === 'sacraments' ? loadRegisteredParishFeature('sacraments') : null;
   if (tab === 'directory' && moduleIncluded('directory')) loadRegisteredParishFeature('directory');
   if (tab === 'library') loadRegisteredParishFeature('library');

@@ -136,7 +136,7 @@ assert.match(worker, /Ending balance = opening balance \+ contributions received
 assert.match(dashboard, /stewardshipOutsideGivingMount/);
 assert.match(app, /Record a collection total/);
 assert.match(dashboard, /One authoritative fiscal-year view/);
-assert.match(dashboard, /Generate Monthly Financial Report/);
+assert.match(read('public/parish/features/stewardship.js'), /Generate Monthly Financial Report/);
 assert.doesNotMatch(dashboard, />Other Income</);
 assert.match(app, /Fund \/ designation/);
 assert.match(app, /Deposit or batch reference/);

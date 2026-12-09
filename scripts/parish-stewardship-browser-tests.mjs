@@ -284,13 +284,13 @@ try {
       await settled(page);
       await openParishReport(page, 'diocesan');
       const diocesanCard = page.locator('#diocesanStatisticsCard');
-      await diocesanCard.getByText('Annual Statistical Report', { exact: true }).waitFor();
+      await diocesanCard.locator('.sw-report-overview').waitFor();
       assert.ok((await diocesanCard.textContent()).includes('No attendance reported'));
       assert.ok((await diocesanCard.textContent()).includes('6 catechumens made'));
       assert.ok((await diocesanCard.textContent()).includes('7'));
       await openParishReport(page, 'attendance');
       const card = page.locator('.sw-attendance-card');
-      await card.getByRole('heading', { name: 'Weekly attendance', exact: true }).waitFor();
+      await card.locator('.sw-attendance-chart').waitFor();
       assert.ok(
         (await card.locator('[role="img"]').getAttribute('aria-label')).includes('Gaps indicate weeks with no report')
       );
@@ -862,6 +862,7 @@ try {
       await page.locator('.sw-section-nav [data-sw-view="reports"]').click();
       await page.locator('#stewardshipReportMonth').fill(`${year - 1}-07`);
       await page.locator('#stewardshipReportMonth').dispatchEvent('change');
+      await openParishReport(page, 'monthly');
       assert.equal(await page.locator('#financialReportMonth').inputValue(), `${year - 1}-07`);
       const report = new URL(await page.evaluate(() => stewardshipMonthlyReportUrl()), origin);
       assert.equal(report.searchParams.get('year'), String(year - 1));

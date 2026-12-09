@@ -980,8 +980,8 @@ assert.ok(
   "Giving intelligence should show distribution and retention in a two-column chart grid"
 );
 assert.ok(
-  parishDashboardHtml.includes("sw-tool-meeting-packets-featured")
-    && parishDashboardHtml.includes("Annual planning workspace")
+  parishAppJs.includes("sw-tool-meeting-packets-featured")
+    && parishAppJs.includes("Annual Meeting Workspace")
     && stewardshipCss.includes(".sw-tool-meeting-packets-featured"),
   "Annual Meeting Packets should have a prominent, labeled staff-workspace treatment"
 );

@@ -1397,6 +1397,7 @@ export default [
       globals: {
         currentParish: 'readonly',
         stewardshipApi: 'readonly',
+        accountingReportsAvailable: 'readonly',
         parishReportingAvailable: 'readonly',
         isParishPlusActive: 'readonly',
         syncDashboardPaywall: 'readonly',
