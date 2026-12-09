@@ -772,7 +772,7 @@ async function openAccountingSimpleBill(trigger) {
   await openAccountingBills(trigger);
   if (accountingView === 'payables' && accountingPayablesView === 'bills') showAccountingBillForm();
 }
-async function loadAccountingTab(force = false, isCurrent = () => activeTab === 'accounting') {
+async function loadAccountingTab(force = false, isCurrent = () => true) {
   const pane = document.getElementById('accountingPane');
   if (!pane || !currentParish?.parishId) return;
   if (accountingPreviewOnly()) {
