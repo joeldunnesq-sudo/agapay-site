@@ -58,7 +58,10 @@ export async function stewardshipGivingSummary(
 
   const today = new Date();
   // Explicit conversion retains the numeric coercion used by Date subtraction.
-  const dayOfYear = Math.max(1, Math.ceil((Number(cutoff ? new Date(cutoff.nextDate) : today) - Number(new Date(yearStart))) / 86400000));
+  const dayOfYear = Math.max(
+    1,
+    Math.ceil((Number(cutoff ? new Date(cutoff.nextDate) : today) - Number(new Date(yearStart))) / 86400000)
+  );
   const daysInYear = year % 4 === 0 ? 366 : 365;
 
   const [pledgeRow, actualRow, priorRow, manualCurrentCents, manualPriorCents] = await Promise.all([

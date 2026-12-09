@@ -109,7 +109,11 @@ try {
     nextDate: '2026-07-01',
   });
   assert.equal(june.total_actual_cents, 220);
-  assert.equal(june.pledge_actual_cents, 100, 'Later online and outside pledge receipts do not appear in a closed month');
+  assert.equal(
+    june.pledge_actual_cents,
+    100,
+    'Later online and outside pledge receipts do not appear in a closed month'
+  );
   assert.equal(june.day_of_year, 181);
   assert.equal((await readStewardshipMonthGifts(env, 'a', '2026-06-01', '2026-07-01')).total_cents, 120);
   const july = await stewardshipGivingSummary(env, 'a', 2026, manualIncomeTotalCents, {

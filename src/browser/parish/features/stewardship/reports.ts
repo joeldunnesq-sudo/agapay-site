@@ -79,7 +79,10 @@ function renderGivingMetrics(s: StewardshipSummaryView, f: StewardshipFundsView,
 
 async function readStewardshipGivingReport(year: number, signal?: AbortSignal, month = '') {
   const query = new URLSearchParams({ year: String(year) });
-  if (month) query.set('month', month);
+  if (month) {
+    query.set('view', 'giving-pledges-month');
+    query.set('month', month);
+  }
   const options = { headers: authHeaders(), signal };
   const [summaryResponse, fundsResponse] = await Promise.all([
     fetch(stewardshipApi('/giving/summary?' + query), options),

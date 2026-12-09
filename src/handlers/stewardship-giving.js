@@ -193,8 +193,9 @@ async function handleStewardshipGivingSummary(request, env, parishId) {
     });
   }
   const db = env;
-  const period = url.searchParams.has('month') ? givingReportMonth(url) : null;
-  if (url.searchParams.has('month') && !period) return invalidGivingReportMonth();
+  const monthlyGivingPledges = url.searchParams.get('view') === 'giving-pledges-month';
+  const period = monthlyGivingPledges ? givingReportMonth(url) : null;
+  if (monthlyGivingPledges && !period) return invalidGivingReportMonth();
   const year =
     period?.year ?? parseInt(url.searchParams.get('year') || String(/* @__PURE__ */ new Date().getFullYear()), 10);
   if (!period) return json(await stewardshipGivingSummary(env, parishId, year, manualIncomeTotalCents));
@@ -216,8 +217,9 @@ async function handleStewardshipGivingFunds(request, env, parishId) {
   const gate = await requireStewardshipFeature(env, parishId);
   if (gate) return gate;
   const url = new URL(request.url);
-  const period = url.searchParams.has('month') ? givingReportMonth(url) : null;
-  if (url.searchParams.has('month') && !period) return invalidGivingReportMonth();
+  const monthlyGivingPledges = url.searchParams.get('view') === 'giving-pledges-month';
+  const period = monthlyGivingPledges ? givingReportMonth(url) : null;
+  if (monthlyGivingPledges && !period) return invalidGivingReportMonth();
   const year =
     period?.year ?? parseInt(url.searchParams.get('year') || String(/* @__PURE__ */ new Date().getFullYear()), 10);
   const rows = await env.AGAPAY_DB.prepare(

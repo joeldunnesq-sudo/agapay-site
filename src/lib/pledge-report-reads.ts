@@ -74,7 +74,10 @@ export async function parishPledgeReceivedCents(
     .first<{ cents: unknown }>();
   return (
     Number(online!.cents) +
-    (await outsidePledgeGiving(env, parishId, year, cutoff?.throughDate)).reduce((sum, row) => sum + Number(row.given_cents), 0)
+    (await outsidePledgeGiving(env, parishId, year, cutoff?.throughDate)).reduce(
+      (sum, row) => sum + Number(row.given_cents),
+      0
+    )
   );
 }
 
