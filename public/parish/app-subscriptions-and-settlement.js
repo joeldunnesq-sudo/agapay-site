@@ -770,6 +770,13 @@ function updateTierScopedNavigation() {
   syncTierRequirementNavigation('library', 'Give +', moduleIncluded('library'));
   syncTierRequirementNavigation('accounting', 'Accounting add-on', accountingIncluded);
   syncModuleStatusNavigation('accounting', accountingIncluded, accountingIncluded);
+  document
+    .querySelectorAll('#nav-accounting-reports, .mobile-tab-link[data-nav-tab="accounting-reports"]')
+    .forEach((item) => {
+      item.hidden = !accountingReportsAvailable() && !parishReportingAvailable();
+    });
+  const reportingAccountingLink = document.getElementById('parishReportsAccounting');
+  if (reportingAccountingLink) reportingAccountingLink.hidden = !accountingReportsAvailable();
   if (accountingNav)
     accountingNav.title = accountingIncluded ? 'Accounting workspace' : 'Requires Accounting add-on or Parish';
   document.querySelectorAll('.mobile-tab-link[data-nav-tab="stewardship"]').forEach((el) => {
@@ -784,7 +791,7 @@ function orderTierNavigation() {
     {
       id: 'giving-plus',
       label: 'Give +',
-      tabs: ['campaigns', 'stewardship', 'directory', 'library', 'communications', 'bookstore'],
+      tabs: ['campaigns', 'stewardship', 'accounting-reports', 'directory', 'library', 'communications', 'bookstore'],
     },
     { id: 'parish', label: 'Parish', tabs: ['sacraments', 'accounting', 'text'] },
   ];

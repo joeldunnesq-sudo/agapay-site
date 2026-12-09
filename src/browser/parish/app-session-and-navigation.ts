@@ -90,6 +90,13 @@ function switchTab(tab: string, recordHistory = true): unknown {
   if (tab === 'parishplus') tab = 'bookstore';
   if (tab === 'commerce') tab = 'bookstore';
   if (tab === 'funds') tab = 'options';
+  if (tab === 'accounting-reports' && !parishReportingAvailable()) tab = 'accounting-reports-books';
+  if (tab === 'accounting-reports-books' && !accountingReportsAvailable()) {
+    tab = parishReportingAvailable() ? 'accounting-reports' : 'accounting';
+  }
+  const routeTab = tab;
+  const navigationTab = tab === 'accounting-reports-books' ? 'accounting-reports' : tab;
+  if (tab === 'accounting-reports-books') tab = 'accounting';
   const panel = document.getElementById('tab-' + tab);
   if (!panel) {
     setStatus('That dashboard section is unavailable. Your current page was left open.', 'error');
@@ -98,21 +105,15 @@ function switchTab(tab: string, recordHistory = true): unknown {
   const styles = window.ParishFeatureRegistry?.prepareTab(tab);
   if (styles)
     return styles.then(
-      (selected) => selected && switchTab(tab, recordHistory),
+      (selected) => selected && switchTab(routeTab, recordHistory),
       () => setStatus('This section could not load. Select it again to retry.', 'error')
     );
   document.querySelectorAll<HTMLElement>('.tab-panel').forEach((p) => p.classList.remove('active'));
-  document
-    .querySelectorAll<HTMLElement>('.sidebar-nav-item, .mobile-tab-link')
-    .forEach((n) => n.classList.remove('active'));
-  const nav = document.getElementById('nav-' + tab);
-  const mobileNav = document.querySelector<HTMLElement>(`.mobile-tab-link[data-nav-tab="${tab}"]`);
+  const nav = document.getElementById('nav-' + navigationTab);
   const content = document.querySelector<HTMLElement>('.content');
   if (panel) panel.classList.add('active');
-  if (nav) nav.classList.add('active');
   if (nav?.classList.contains('sidebar-nav-item--gated'))
     document.getElementById('sidebarPlanTools')?.setAttribute('aria-expanded', 'true');
-  if (mobileNav) mobileNav.classList.add('active');
   content?.classList.toggle('standalone-tab-active', panel?.parentElement === content);
   document.querySelector<HTMLElement>('.app')?.classList.toggle('directory-tab-active', tab === 'directory');
   content?.classList.toggle('directory-tab-active', tab === 'directory');
@@ -136,6 +137,7 @@ function switchTab(tab: string, recordHistory = true): unknown {
     text: 'Text-to-Give',
     stewardship: 'Stewardship Health',
     accounting: 'Accounting',
+    'accounting-reports': 'Reports & Budgets',
     sacraments: 'Sacraments & Services',
     directory: 'Parish Directory',
     library: 'Parish Library',
@@ -143,22 +145,16 @@ function switchTab(tab: string, recordHistory = true): unknown {
     bookstore: 'Commerce',
   };
   const title = document.getElementById('topbarTitle')!;
-  title.textContent = titles[tab] || 'Parish Dashboard';
-  document
-    .querySelectorAll<HTMLElement>('.sidebar-nav-item, .mobile-tab-link, [data-section-shortcut]')
-    .forEach((item) => {
-      const current = item.id === 'nav-' + tab || item.dataset.navTab === tab || item.dataset.sectionShortcut === tab;
-      if (current) item.setAttribute('aria-current', 'page');
-      else item.removeAttribute('aria-current');
-    });
+  title.textContent = titles[navigationTab] || 'Parish Dashboard';
+  syncParishNavigationSelection(navigationTab);
   if (recordHistory && window.history?.pushState && document.body.classList.contains('dashboard-ready')) {
     const dialog = document.getElementById('parishSectionsDialog') as HTMLDialogElement | null;
     if (dialog?.open) dialog.close();
     const url = new URL(window.location.href);
     const previousTab = url.searchParams.get('tab') || 'giving';
-    if (previousTab !== tab) {
-      if (tab === 'giving') url.searchParams.delete('tab');
-      else url.searchParams.set('tab', tab);
+    if (previousTab !== routeTab) {
+      if (routeTab === 'giving') url.searchParams.delete('tab');
+      else url.searchParams.set('tab', routeTab);
       if (previousTab === 'communications') {
         for (const parameter of ['view', 'ministry', 'week', 'day']) url.searchParams.delete(parameter);
       }
@@ -168,20 +164,38 @@ function switchTab(tab: string, recordHistory = true): unknown {
     target.tabIndex = -1;
     target.focus({ preventScroll: true });
   }
-  syncTopbarTabIcon(tab);
+  syncTopbarTabIcon(navigationTab);
   if (tab === 'giving') refreshParishAttention();
   if (['history', 'givers', 'options', 'reconcile'].includes(tab)) loadRegisteredParishFeature('giving', tab);
   if (tab === 'campaigns' && currentParish) loadRegisteredParishFeature('campaigns');
   if (tab === 'stewardship') loadRegisteredParishFeature('stewardship');
+  if (tab === 'accounting-reports') loadRegisteredParishFeature('parish-reporting');
   const sacramentsLoad = tab === 'sacraments' ? loadRegisteredParishFeature('sacraments') : null;
   if (tab === 'directory' && moduleIncluded('directory')) loadRegisteredParishFeature('directory');
   if (tab === 'library') loadRegisteredParishFeature('library');
   if (tab === 'communications') loadRegisteredParishFeature('koinonia');
-  const accountingLoad = tab === 'accounting' ? loadRegisteredParishFeature('accounting') : null;
+  const accountingLoad =
+    tab === 'accounting'
+      ? loadRegisteredParishFeature('accounting', routeTab === 'accounting-reports-books' ? 'reports' : 'overview')
+      : null;
   if (tab === 'bookstore') loadRegisteredParishFeature('commerce');
   content?.scrollTo({ top: 0, behavior: 'smooth' });
   if (window.matchMedia('(max-width: 760px)').matches) window.scrollTo({ top: 0, behavior: 'smooth' });
   return accountingLoad || sacramentsLoad;
+}
+
+function syncParishNavigationSelection(navigationTab: string) {
+  document
+    .querySelectorAll<HTMLElement>('.sidebar-nav-item, .mobile-tab-link, [data-section-shortcut]')
+    .forEach((item) => {
+      const current =
+        item.id === 'nav-' + navigationTab ||
+        item.dataset.navTab === navigationTab ||
+        item.dataset.sectionShortcut === navigationTab;
+      if (!item.dataset.sectionShortcut) item.classList.toggle('active', current);
+      if (current) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
+    });
 }
 
 function syncTopbarTabIcon(tab: string) {
@@ -731,6 +745,14 @@ function isParishPlusActive() {
     sw.legacyAddOnActive ||
     (!sw.includedInParishTier && ['active', 'trialing', 'comped'].includes(sw.status as string))
   );
+}
+
+function parishReportingAvailable() {
+  return Boolean(currentParish) && !isStarterTier() && (isParishTier() || isParishPlusActive());
+}
+
+function accountingReportsAvailable() {
+  return moduleIncluded('accounting') && Boolean(currentParish?.accountingAvailable);
 }
 
 function isStarterTier(parish: ParishAppIdentity | null = currentParish) {

@@ -98,6 +98,9 @@ interface Window {
 }
 declare const activeTab: string;
 declare function moduleIncluded(module: string): boolean;
+declare function parishReportingAvailable(): boolean;
+declare function accountingReportsAvailable(): boolean;
+declare function syncParishNavigationSelection(tab: string): void;
 declare function syncTierRequirementNavigation(module: string, label: string, included: boolean): void;
 declare function syncModuleStatusNavigation(module: string, included: boolean, enabled: boolean): void;
 declare function loadSettlementProfilesPanel(): unknown;
@@ -171,6 +174,8 @@ type ParishDashboardSection =
   | 'bookstore'
   | 'sacraments'
   | 'accounting'
+  | 'accounting-reports'
+  | 'accounting-reports-books'
   | 'text'
   | 'settings';
 declare function switchTab(tab: ParishDashboardSection, recordHistory?: boolean): void;

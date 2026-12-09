@@ -30,7 +30,7 @@ try {
   <link rel="stylesheet" href="/styles/fast-reminders.css?v=14067b5ad267047e" />
   <link rel="stylesheet" href="/parish/feature-guide.css?v=35924a4aebed9171" />
 <template data-parish-tab-styles="communications"><link rel="stylesheet" href="/parish/koinonia.css?v=12acbee43de500d0" /></template>
-  <link rel="stylesheet" href="/parish/redesign.css?v=8d103615549a147c" />
+  <link rel="stylesheet" href="/parish/redesign.css?v=37a3c44dc791af7c" />
 <template data-parish-tab-styles="directory"><link rel="stylesheet" href="/parish/directory.css?v=d8c1c0c5a53aa9ad" /></template>
   <template data-parish-tab-styles="communications"><link rel="stylesheet" href="/parish/this-week.css?v=a5400aa924a342e0" /></template>
   <template data-parish-tab-styles="library"><link rel="stylesheet" href="/parish/library.css?v=ce5ede486631d64c" />
@@ -126,6 +126,10 @@ try {
         <button type="button" class="sidebar-nav-item" onclick="switchTab('stewardship')" id="nav-stewardship">
           <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
           <span class="nav-label">Stewardship Health</span>
+        </button>
+        <button type="button" class="sidebar-nav-item" onclick="switchTab('accounting-reports')" id="nav-accounting-reports" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v5h5M9 16v-3m3 3v-5m3 5v-2"/></svg>
+          <span class="nav-label">Reports &amp; Budgets</span>
         </button>
         <button type="button" class="sidebar-nav-item" onclick="switchTab('directory')" id="nav-directory">
           <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8"/><path d="M8 13h5"/><circle cx="17" cy="13" r="1"/></svg>
@@ -902,7 +906,7 @@ Annual Giving Statements
 <div class="sw-suite-hero-copy">
 <span class="sw-suite-eyebrow">Parish stewardship</span>
 <h1 class="sw-suite-heading">Stewardship Health</h1>
-<p class="sw-suite-subhead">Review giving, record attendance, and prepare reports for parish leadership.</p>
+<p class="sw-suite-subhead">Review giving trends, recurring gifts, and financial snapshots.</p>
 </div>
 <div class="sw-suite-hero-status" id="stewardshipHeroStatus">
 <span class="sw-suite-status-label" id="stewardshipStatusLabel">Loading…</span>
@@ -915,9 +919,7 @@ Annual Giving Statements
 <button type="button" data-sw-view="giving">Giving intelligence</button>
 <button type="button" data-sw-view="recurring">Recurring giving</button>
 <button type="button" data-sw-view="outside">Outside giving</button>
-<button type="button" data-sw-view="attendance">Attendance</button>
 <button type="button" data-sw-view="reports">Reports &amp; financials</button>
-<button type="button" data-sw-view="meetings">Meeting packets</button>
 <button type="button" data-sw-view="plan">Plan</button>
 </nav>
 <div class="sw-section-content">
@@ -930,7 +932,7 @@ Annual Giving Statements
 <div class="sw-tool-card-body" id="stewardshipHealthScorePane">
 <p class="sw-tool-loading">Loading…</p>
 </div>
-</div></div><div class="sw-section-shortcuts"><button type="button" class="btn btn-gold" data-sw-view="attendance">Record attendance</button><button type="button" class="btn btn-ghost" data-sw-view="reports">View reports</button></div>
+</div></div><div class="sw-section-shortcuts"><button type="button" class="btn btn-gold" onclick="switchTab('accounting-reports')">Reports &amp; Budgets</button><button type="button" class="btn btn-ghost" data-sw-view="reports">View reports</button></div>
 </section>
 <section data-sw-panel="giving" aria-label="Giving intelligence" tabindex="-1">
 <div class="sw-suite-tool-grid sw-suite-tool-grid--health">          <div class="sw-suite-tool-card sw-tool-distribution">
@@ -983,9 +985,6 @@ Annual Giving Statements
 <section data-sw-panel="outside" aria-label="Outside giving" tabindex="-1">
 <div id="stewardshipOutsideGivingMount"></div>
 </section>
-<section data-sw-panel="attendance" aria-label="Attendance" tabindex="-1">
-<div id="stewardshipAttendanceMount"></div>
-</section>
 <section data-sw-panel="reports" aria-label="Reports &amp; financials" tabindex="-1">
 
 <div class="sw-suite-tool-card sw-tool-giving sw-tool-financials-featured sw-reports-intelligence">
@@ -1007,7 +1006,6 @@ Generate Monthly Stewardship Report
 <p class="sw-tool-loading">Loading…</p>
 </div>
 </div>
-<div id="diocesanStatisticsMount"></div>
 <div class="sw-suite-tool-card sw-tool-financials sw-tool-financials-featured">
 <div class="sw-tool-card-icon">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -1016,11 +1014,6 @@ Generate Monthly Stewardship Report
 </div>
 <div class="sw-tool-card-header-row sw-report-card-header">
 <strong class="sw-tool-card-title">Financial Snapshots</strong>
-<label>Report month <input type="month" id="financialReportMonth" min="2000-01" max="2100-12" onchange="setStewardshipReportMonth(this.value)"></label>
-<button class="sw-report-generate-btn" type="button" onclick="openStewardshipMonthlyFinancialReport()">
-<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.5h6l3 3v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1z"/><path d="M10 1.5V4.5h3"/><path d="M5 11.5l2-2 1.5 1.5L11.5 8"/></svg>
-Generate Monthly Financial Report
-</button>
 </div>
 <div class="sw-tool-card-actions sw-financials-secondary-actions" id="financialsHeaderActions" hidden>
 <button class="sw-action-btn" type="button" onclick="openFinancialsEditor()">Edit snapshot</button>
@@ -1044,34 +1037,6 @@ Generate Monthly Financial Report
 <div class="section-body" id="stewardshipFinancialsEditorPane"></div>
 </section>
 </section>
-<section data-sw-panel="meetings" aria-label="Meeting packets" tabindex="-1">
-<div class="sw-suite-tool-card sw-tool-financials-featured sw-tool-meeting-packets-featured">
-<div class="sw-tool-card-icon">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-</div>
-<div class="sw-tool-card-header-row sw-meeting-packets-header">
-<div class="sw-meeting-packets-title-group">
-<span class="sw-meeting-packets-kicker">Annual planning workspace</span>
-<strong class="sw-tool-card-title">Annual Meeting Packets</strong>
-</div>
-<span class="pdx-pp-card-state soon" id="parishPlusPacketsState">—</span>
-</div>
-<p class="sw-tool-card-desc">Agenda, clergy reports, treasurer notes, nominees, resolutions, and a print-ready PDF packet.</p>
-<div class="sw-tool-card-body" id="parishPlusMeetingsPane"><p class="sw-tool-loading">Loading…</p></div>
-</div>
-<section class="section-card sw-suite-editor-card" id="stewardshipEditorCard" hidden>
-<div class="section-header">
-<div class="section-title">
-<div class="section-title-icon">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-</div>
-<span id="stewardshipEditorTitle">Annual Meeting Packet</span>
-</div>
-<button class="btn btn-ghost btn-sm" type="button" onclick="closeStewardshipEditor()">Close</button>
-</div>
-<div class="section-body stewardship-editor-body" id="stewardshipEditorPane"></div>
-</section>
-</section>
 <section data-sw-panel="plan" aria-label="Plan" tabindex="-1">
 <div class="sw-suite-plan-row" id="stewardshipPlanPane"></div>
 </section>
@@ -1079,6 +1044,90 @@ Generate Monthly Financial Report
 </div>
 </div>
 </div>
+
+      <div class="tab-panel" id="tab-accounting-reports">
+        <div class="acct-reports-workspace parish-reports-workspace">
+          <header class="acct-reports-workspace-header parish-reports-header">
+            <div>
+              <h2>Reports &amp; Budgets</h2>
+              <p>Diocesan statistics, monthly financials, Sunday attendance, and annual meeting planning.</p>
+            </div>
+            <button type="button" class="btn" id="parishReportsAccounting" onclick="switchTab('accounting-reports-books')" hidden>Accounting reports &amp; budgets <span aria-hidden="true">→</span></button>
+          </header>
+          <ul class="acct-workspace-tool-list parish-report-launchers" aria-label="Parish reporting tools">
+              <li>
+                <button type="button" aria-expanded="false" aria-controls="parish-report-attendance" onclick="selectParishReportingTool(this)">
+                  <span class="parish-report-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17h4l3-6 4 3 5-7h2M3 21h18M3 3v18"/></svg></span>
+                  <span class="parish-report-launcher-copy"><strong>Attendance tracking</strong><small>Record Sunday headcounts and review attendance trends.</small></span><b aria-hidden="true">→</b>
+                </button>
+              </li>
+              <li>
+                <button type="button" aria-expanded="false" aria-controls="parish-report-monthly" onclick="selectParishReportingTool(this)">
+                  <span class="parish-report-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9h16M10 9v11M7 13h.01m6-.01h4M7 17h.01m6-.01h4"/></svg></span>
+                  <span class="parish-report-launcher-copy"><strong>Monthly financial report</strong><small>Choose a month and generate a financial report for parish leadership.</small></span><b aria-hidden="true">→</b>
+                </button>
+              </li>
+              <li>
+                <button type="button" aria-expanded="false" aria-controls="parish-report-diocesan" onclick="selectParishReportingTool(this)">
+                  <span class="parish-report-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM14 3v5h5M8 17v-3m4 3v-6m4 6v-4"/></svg></span>
+                  <span class="parish-report-launcher-copy"><strong>Annual Statistical Report</strong><small>Prepare diocesan statistics and download the annual PDF.</small></span><b aria-hidden="true">→</b>
+                </button>
+              </li>
+              <li>
+                <button type="button" aria-expanded="false" aria-controls="parish-report-planning" onclick="selectParishReportingTool(this)">
+                  <span class="parish-report-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v12H3zM7 12h10m-10 4h7"/></svg></span>
+                  <span class="parish-report-launcher-copy"><strong>Annual Meeting Workspace</strong><small>Create and export annual meeting packets.</small></span><b aria-hidden="true">→</b>
+                </button>
+              </li>
+          </ul>
+          <section id="parish-report-diocesan" class="parish-report-panel" aria-label="Annual Statistical Report" tabindex="-1" hidden>
+            <div id="diocesanStatisticsMount"></div>
+          </section>
+          <section id="parish-report-monthly" class="parish-report-panel" aria-labelledby="parishMonthlyReportHeading" tabindex="-1" hidden>
+            <div class="sw-suite-tool-card sw-tool-financials-featured">
+              <h3 class="sw-tool-card-title" id="parishMonthlyReportHeading">Monthly financial report</h3>
+              <div class="parish-monthly-report-actions">
+                <label>Report month <input type="month" id="financialReportMonth" min="2000-01" max="2100-12" onchange="setStewardshipReportMonth(this.value)"></label>
+                <button class="sw-report-generate-btn" type="button" onclick="openStewardshipMonthlyFinancialReport()">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.5h6l3 3v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1z"/><path d="M10 1.5V4.5h3"/><path d="M5 11.5l2-2 1.5 1.5L11.5 8"/></svg>
+                Generate Monthly Financial Report
+                </button>
+              </div>
+            </div>
+          </section>
+          <section id="parish-report-attendance" class="parish-report-panel" aria-label="Attendance tracking" tabindex="-1" hidden>
+            <div id="stewardshipAttendanceMount"></div>
+          </section>
+          <section id="parish-report-planning" class="parish-report-panel" aria-label="Annual Meeting Workspace" tabindex="-1" hidden>
+            <div class="sw-suite-tool-card sw-tool-financials-featured sw-tool-meeting-packets-featured">
+            <div class="sw-tool-card-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </div>
+            <div class="sw-tool-card-header-row sw-meeting-packets-header">
+            <div class="sw-meeting-packets-title-group">
+            <span class="sw-meeting-packets-kicker">Annual planning workspace</span>
+            <strong class="sw-tool-card-title">Annual Meeting Packets</strong>
+            </div>
+            <span class="pdx-pp-card-state soon" id="parishPlusPacketsState">—</span>
+            </div>
+            <p class="sw-tool-card-desc">Agenda, clergy reports, treasurer notes, nominees, resolutions, and a print-ready PDF packet.</p>
+            <div class="sw-tool-card-body" id="parishPlusMeetingsPane"><p class="sw-tool-loading">Loading…</p></div>
+            </div>
+            <section class="section-card sw-suite-editor-card" id="stewardshipEditorCard" hidden>
+            <div class="section-header">
+            <div class="section-title">
+            <div class="section-title-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            </div>
+            <span id="stewardshipEditorTitle">Annual Meeting Packet</span>
+            </div>
+            <button class="btn btn-ghost btn-sm" type="button" onclick="closeStewardshipEditor()">Close</button>
+            </div>
+            <div class="section-body stewardship-editor-body" id="stewardshipEditorPane"></div>
+            </section>
+          </section>
+        </div>
+      </div>
 
       <div class="tab-panel parish-tier-panel" id="tab-sacraments">
         <div class="sac-paywall" id="sacramentsComingSoonBanner">
@@ -1448,7 +1497,7 @@ Generate Monthly Financial Report
 <button type="button" data-accounting-workspace="commerce" onclick="openAccountingWorkspace('commerce')" hidden>Commerce</button>
 <span class="acct-workspace-menu-label">Books &amp; oversight</span>
 <button type="button" data-accounting-workspace="funds" onclick="openAccountingWorkspace('funds')">Funds &amp; assets</button>
-<button type="button" data-accounting-workspace="reports" onclick="openAccountingWorkspace('reports')">Reports &amp; budgets</button>
+<button type="button" data-accounting-workspace="reports" onclick="openAccountingWorkspace('reports')">Reports &amp; Budgets</button>
 <button type="button" data-accounting-workspace="close" onclick="openAccountingWorkspace('close')">Close the books</button>
 <button type="button" data-accounting-workspace="settings" onclick="openAccountingWorkspace('settings')">Setup &amp; controls</button>
 </nav>
@@ -1827,6 +1876,9 @@ Generate Monthly Financial Report
     <span>Sacraments</span>
     <em class="mobile-module-status" hidden>Off</em>
   </button>
+  <button class="mobile-tab-link" type="button" data-nav-tab="accounting-reports" onclick="switchTab('accounting-reports')" hidden>
+    <span>Reports &amp; Budgets</span>
+  </button>
   <button class="mobile-tab-link" type="button" data-nav-tab="directory" onclick="switchTab('directory')">
     <span>Directory</span>
     <em class="mobile-module-status" hidden>Off</em>
@@ -1918,7 +1970,7 @@ Generate Monthly Financial Report
 </template>
 <script src="/parish/accounting-journey.js?v=8aea4d32b6874f07"></script>
   <template id="parish-accounting-workspace-assets">
-    <script src="/parish/features/accounting/workspace.js?v=e4fbea77b8dd2a6e"></script>
+    <script src="/parish/features/accounting/workspace.js?v=655425ac6847c85a"></script>
     <script src="/parish/features/accounting/treasurer.js?v=f9a876fe5c19157a"></script>
     <script src="/parish/features/accounting/ledger.js?v=dbf7ba5ff7be6463"></script>
     <script src="/parish/features/accounting/payables.js?v=68cdfc50849620b3"></script>
@@ -1937,7 +1989,7 @@ Generate Monthly Financial Report
     <script src="/parish/features/accounting/migration.js?v=965e6d66dfef545f"></script>
   </template>
 <script src="/parish/features/accounting/activation.js?v=61659da60df4f72d"></script>
-<script src="/parish/features/accounting.js?v=e2016577cb3e32a3"></script>
+<script src="/parish/features/accounting.js?v=16eaaa1cb5e1708a"></script>
 <template data-parish-tab-styles="bookstore">
 <script src="/parish/features/commerce/bookstore-catalog.js?v=b5e4c0d4baeb1364"></script>
 <script src="/parish/features/commerce/bookstore-checkout.js?v=87735aef0d5c55f3"></script>
@@ -1965,15 +2017,15 @@ Generate Monthly Financial Report
 </template>
 <script src="/parish/features/stewardship/fees.js?v=058dac8424764f45"></script>
 <script src="/parish/features/stewardship/nudges.js?v=9ec3fd68bbca5eef"></script>
-<template data-parish-tab-styles="stewardship">
+<template data-parish-tab-styles="stewardship accounting-reports">
 <script src="/parish/features/stewardship/reports.js?v=4b361c1bf0175d0f"></script>
 <script src="/parish/features/stewardship/metrics.js?v=6ba5eab144ae549f"></script>
 <script src="/parish/features/stewardship/financials.js?v=1d2b40fd0db377c8"></script>
 <script src="/parish/features/stewardship/financials-editor.js?v=2c8491be913cca6c"></script>
 <script src="/parish/features/stewardship/outside-giving.js?v=f9d15a8c5fd5c59e"></script>
 <script src="/parish/features/stewardship/meetings.js?v=f38e5104308532f0"></script>
-<script src="/parish/features/stewardship.js?v=a52f8775133c9930"></script>
-<script src="/parish/stewardship-sections.js?v=1b6f191b392489fc"></script>
+<script src="/parish/features/stewardship.js?v=411b2ff4853c5a29"></script>
+<script src="/parish/stewardship-sections.js?v=7f77ce6d4d7f22d1"></script>
 </template>
 <script src="/parish/features/giving/commemorations.js?v=e3cd9e7d75da0d4e"></script>
 <script src="/parish/features/giving/feasts.js?v=cdfb463b67dd946d"></script>
@@ -1992,11 +2044,11 @@ Generate Monthly Financial Report
 <script src="/parish/features/giving.js?v=e0f048a24d1a2963"></script>
 <script src="/parish/feature-guide.js?v=9cb63591f7df0c1d" defer></script>
 <script src="/parish/diagnostics.js?v=dac605ace7b48aa8"></script>
-<script src="/parish/dashboard-runtime.js?v=fd1b8e9f42258898"></script>
-<script src="/parish/app-subscriptions-and-settlement.js?v=7f672ba8b58a6527"></script>
+<script src="/parish/dashboard-runtime.js?v=2efed8dcf69d6471"></script>
+<script src="/parish/app-subscriptions-and-settlement.js?v=5e5536d8f57ad3ef"></script>
 <script src="/parish/settings-autosave.js?v=d92237959d86033f"></script>
 <script src="/parish/overview-tasks.js?v=bb1aed18f6b5ab36"></script>
-<script src="/parish/app.js?v=f48769d9172bd581"></script>
+<script src="/parish/app.js?v=21c47891e644c1f5"></script>
 <script src="/parish/givers-sections.js?v=f95de08b78577ff5"></script>
 </body>
 </html>

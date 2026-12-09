@@ -470,8 +470,16 @@ try {
       });
       await page.clock.setFixedTime(new Date('2026-11-24T18:00:00Z'));
       await fixture.open();
-      await page.locator('#nav-accounting').click();
       const pane = page.locator('#accountingPane');
+      const accountingNav = page.locator('#nav-accounting');
+      const reportsNav = page.locator('#nav-tier-giving-plus #nav-accounting-reports');
+      await reportsNav.click();
+      await pane.getByRole('heading', { name: 'Reports & Budgets', exact: true }).waitFor();
+      assert.equal(await reportsNav.getAttribute('aria-current'), 'page');
+      assert.equal(await pane.getByRole('button', { name: /Report library/ }).count(), 1);
+      assert.equal(await pane.getByRole('button', { name: /^Budgets/ }).count(), parishTier ? 1 : 0);
+      await accountingNav.click();
+      assert.equal(await accountingNav.getAttribute('aria-current'), 'page');
       const assertSingleActionRow = async (selector) => {
         const buttons = pane.locator(selector);
         assert.equal(await buttons.count(), parishTier ? 6 : 5);

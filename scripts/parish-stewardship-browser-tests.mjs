@@ -168,7 +168,15 @@ async function settled(page) {
   await page.locator('#givingMetricsPane .sw-kpi-grid').waitFor({ state: 'attached' });
   await page.locator('#stewardshipFinancialsPane .sw-fin-kpi-grid').waitFor({ state: 'attached' });
   await page.locator('#swOutsideTitle').waitFor({ state: 'attached' });
-  await page.locator('#diocesanStatisticsPane .sw-report-overview').waitFor({ state: 'attached' });
+}
+
+async function openParishReport(page, tool) {
+  if (!(await page.locator('#tab-accounting-reports').isVisible()))
+    await page.locator('#nav-accounting-reports').click();
+  const panelId = `parish-report-${tool}`;
+  const control = page.locator(`[aria-controls="${panelId}"]`);
+  if ((await control.getAttribute('aria-expanded')) !== 'true') await control.click();
+  await page.locator(`#${panelId}`).waitFor();
 }
 
 function body(request, method = 'POST') {
@@ -184,7 +192,7 @@ try {
     'annual statistical totals save, reload, clear, and stay scoped to the year',
     async (page) => {
       await settled(page);
-      await page.locator('.sw-section-nav [data-sw-view="reports"]').click();
+      await openParishReport(page, 'diocesan');
       const card = page.locator('#diocesanStatisticsCard');
       await card.getByLabel('Baptisms', { exact: true }).fill('12');
       await card.getByLabel('Funerals', { exact: true }).fill('0');
@@ -233,10 +241,10 @@ try {
     }
   );
 
-  await scenario('financial report Back preserves the open Stewardship Health dashboard', async (page) => {
+  await scenario('financial report Back preserves the open Reports & Budgets tab', async (page) => {
     await settled(page);
     const month = `${year - 1}-07`;
-    await page.locator('.sw-section-nav [data-sw-view="reports"]').click();
+    await openParishReport(page, 'monthly');
     await page.locator('#financialReportMonth').fill(month);
     await page.locator('#financialReportMonth').dispatchEvent('change');
     const dashboardUrl = page.url();
@@ -251,7 +259,6 @@ try {
       await route.fulfill({ contentType: 'text/html', body: await response.text() });
     });
     const opened = page.waitForEvent('popup');
-    await page.locator('.sw-section-nav [data-sw-view="reports"]').click();
     await page.getByRole('button', { name: 'Generate Monthly Financial Report', exact: true }).click();
     const report = await opened;
     await report.getByRole('heading', { name: 'Monthly Financial Report', exact: true }).waitFor();
@@ -268,20 +275,20 @@ try {
     assert.equal(dashboardNavigations, 0, 'Back must not reload the original dashboard');
     assert.equal(await page.locator('#financialReportMonth').inputValue(), month);
     assert.equal(await page.locator('#stewardshipReportMonth').inputValue(), month);
-    assert.equal(await page.locator('#stewardshipFinancialsPane').isVisible(), true);
+    assert.equal(await page.locator('#parish-report-monthly').isVisible(), true);
   });
 
   await scenario(
     'weekly attendance trend, missing Sundays, staff correction, delegation, and responsive layout',
     async (page) => {
       await settled(page);
-      await page.locator('.sw-section-nav [data-sw-view="reports"]').click();
+      await openParishReport(page, 'diocesan');
       const diocesanCard = page.locator('#diocesanStatisticsCard');
       await diocesanCard.getByText('Annual Statistical Report', { exact: true }).waitFor();
       assert.ok((await diocesanCard.textContent()).includes('No attendance reported'));
       assert.ok((await diocesanCard.textContent()).includes('6 catechumens made'));
       assert.ok((await diocesanCard.textContent()).includes('7'));
-      await page.locator('.sw-section-nav [data-sw-view="attendance"]').click();
+      await openParishReport(page, 'attendance');
       const card = page.locator('.sw-attendance-card');
       await card.getByRole('heading', { name: 'Weekly attendance', exact: true }).waitFor();
       assert.ok(
@@ -294,9 +301,9 @@ try {
       );
       assert.equal(await card.locator('.sw-attendance-latest').count(), 1);
       assert.ok((await card.textContent()).includes('45 of 52 Sundays'));
-      assert.equal(await page.locator('[data-sw-panel="reports"]').isVisible(), true);
+      assert.equal(await page.locator('#parish-report-diocesan').isHidden(), true);
       assert.equal(
-        await card.evaluate((element) => element.closest('[data-sw-panel]') === document.activeElement),
+        await card.evaluate((element) => element.closest('#parish-report-attendance') === document.activeElement),
         true
       );
       const attendance = await card.boundingBox();
@@ -600,6 +607,7 @@ try {
     async (page) => {
       assert.equal(await page.locator('#tab-stewardship > .starter-tier-paywall').count(), 1);
       assert.equal(statusRequests, 0);
+      assert.equal(await page.locator('#nav-accounting-reports').isHidden(), true);
       latest = entitled;
       await page.evaluate(() => loadDashboard());
       await settled(page);
@@ -622,6 +630,29 @@ try {
       },
     },
     () => ({ parish: latest })
+  );
+
+  await scenario(
+    'Give + reporting is available while Annual Meeting Packets and Accounting keep their own access rules',
+    async (page) => {
+      await openParishReport(page, 'planning');
+      const pane = page.locator('#parish-report-planning');
+      assert.equal(await pane.getByRole('button', { name: 'New packet' }).count(), 0);
+      assert.equal(await pane.getByRole('button', { name: 'Upgrade to Parish' }).isVisible(), true);
+      assert.equal(await page.locator('#parishReportsAccounting').isHidden(), true);
+      await page.locator('#nav-giving').click();
+      await page.locator('#nav-accounting-reports').click();
+      await page.locator('#parish-report-attendance').getByRole('heading', { name: 'Weekly attendance' }).waitFor();
+      assert.equal(await pane.isHidden(), true);
+    },
+    {},
+    () => ({
+      parish: {
+        ...entitled,
+        subscriptionTier: 'giving',
+        entitlements: { parishPlusActive: false, modules: { stewardshipHealth: { included: true } } },
+      },
+    })
   );
 
   let financialAttempts = [];
@@ -678,7 +709,7 @@ try {
           notes: '',
         },
       ]);
-      await page.locator('.sw-section-nav [data-sw-view="reports"]').click();
+      await openParishReport(page, 'monthly');
       await page.locator('#financialReportMonth').fill(`${year - 1}-12`);
       await page.locator('#financialReportMonth').dispatchEvent('change');
       assert.equal(await page.locator('#stewardshipReportMonth').inputValue(), `${year - 1}-12`);
@@ -762,7 +793,7 @@ try {
     'meeting defaults, repeaters, failed draft save, retry, edit, ready status, and preview links',
     async (page) => {
       await settled(page);
-      await page.locator('.sw-section-nav [data-sw-view="meetings"]').click();
+      await openParishReport(page, 'planning');
       await page.getByRole('button', { name: 'New packet', exact: true }).click();
       const form = page.locator('#stewardshipMeetingForm');
       assert.equal(await form.locator('[name="jurisdiction"]').inputValue(), entitled.jurisdiction);

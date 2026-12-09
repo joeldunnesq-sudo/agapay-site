@@ -14,7 +14,7 @@ async function loadStewardshipPanel(force = false) {
     if (status) status.textContent = 'Not loaded';
     return;
   }
-  const stewardshipLocked = isStarterTier() || (!isParishTier() && !isParishPlusActive());
+  const stewardshipLocked = !parishReportingAvailable();
   syncDashboardPaywall(document.getElementById('tab-stewardship'), 'stewardship', 'Stewardship', stewardshipLocked);
   if (stewardshipLocked) {
     renderStewardshipUnavailableForTier();
@@ -56,8 +56,6 @@ async function loadStewardshipPanel(force = false) {
 }
 function loadStewardshipEssentialPanels() {
   setStewardshipReportMonth();
-  loadStewardshipAttendancePanel();
-  loadDiocesanStatisticsPreview();
   loadStewardshipHealthScorePanel();
   loadGivingIntelligencePanels();
   setTimeout(() => loadGivingMetricsPanel(), 300);
@@ -134,8 +132,6 @@ function renderStewardshipUnavailableForTier() {
   const concentrationPane = document.getElementById('stewardshipConcentrationPane');
   const recurringPane = document.getElementById('stewardshipRecurringPane');
   const manualIncomePane = document.getElementById('stewardshipManualIncomePane');
-  const attendancePane = document.getElementById('stewardshipAttendancePane');
-  const diocesanStatisticsPane = ensureDiocesanStatisticsCard();
   if (statusEl) {
     statusEl.textContent = 'Parish tier';
     statusEl.className = 'sw-suite-status-label sw-suite-status--upsell';
@@ -151,8 +147,6 @@ function renderStewardshipUnavailableForTier() {
   if (concentrationPane) concentrationPane.innerHTML = locked;
   if (recurringPane) recurringPane.innerHTML = locked;
   if (manualIncomePane) manualIncomePane.innerHTML = locked;
-  if (attendancePane) attendancePane.innerHTML = locked;
-  if (diocesanStatisticsPane) diocesanStatisticsPane.innerHTML = locked;
   for (const id of ['stewardshipDistributionPane', 'stewardshipRetentionPane']) {
     const pane = document.getElementById(id);
     if (pane) pane.innerHTML = locked;
@@ -297,6 +291,38 @@ async function openStewardshipBilling(btn) {
     }
   }
 }
+function selectParishReportingTool(button, focus = true) {
+  if (!parishReportingAvailable()) return;
+  const workspace = document.getElementById('tab-accounting-reports');
+  const panel = document.getElementById(button.getAttribute('aria-controls') || '');
+  if (!workspace?.contains(panel) || !panel) return;
+  workspace.querySelectorAll('.acct-workspace-tool-list [aria-controls]').forEach((item) => {
+    const target = document.getElementById(item.getAttribute('aria-controls') || '');
+    const selected = item === button;
+    item.setAttribute('aria-expanded', String(selected));
+    if (target) target.hidden = !selected;
+  });
+  if (panel.id === 'parish-report-diocesan' && !document.getElementById('diocesanStatisticsPane'))
+    void loadDiocesanStatisticsPreview();
+  if (panel.id === 'parish-report-attendance' && !document.getElementById('stewardshipAttendancePane'))
+    void loadStewardshipAttendancePanel();
+  if (panel.id === 'parish-report-planning') {
+    if (!stewardshipState.loaded) void prefetchStewardshipBadge();
+    renderParishPlusMeetingsPane(document.getElementById('parishPlusMeetingsPane'), isParishPlusActive());
+  }
+  if (focus) {
+    panel.focus({ preventScroll: true });
+    panel.scrollIntoView({ block: 'start' });
+  }
+}
+window.ParishFeatureRegistry.register('parish-reporting', {
+  load: () => {
+    if (!parishReportingAvailable()) return;
+    setStewardshipReportMonth();
+    const initial = document.querySelector('#tab-accounting-reports [aria-controls="parish-report-attendance"]');
+    if (initial) selectParishReportingTool(initial, false);
+  },
+});
 window.ParishFeatureRegistry.register('stewardship', {
   load: loadStewardshipPanel,
   refresh: () => loadStewardshipPanel(true),
