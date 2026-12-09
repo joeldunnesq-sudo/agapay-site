@@ -3,6 +3,11 @@ import { readBrowserContractSourceSync } from './lib/browser-typescript.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { issueParishDashboardSession } from '../src/lib/core.js';
+import {
+  handleStewardshipAttendance,
+  handleStewardshipAttendanceDelegation,
+} from '../src/handlers/stewardship-attendance.js';
 import {
   getParishAttendanceTrend,
   saveParishWeeklyHeadcount,
@@ -37,6 +42,8 @@ const db = new DatabaseSync(':memory:');
 try {
   db.exec(`
     PRAGMA foreign_keys = ON;
+    CREATE TABLE app_settings(key TEXT PRIMARY KEY,value TEXT,updated_at TEXT);
+    CREATE TABLE registrations(reference TEXT PRIMARY KEY,parish_id TEXT,data TEXT,updated_at TEXT,received_at TEXT);
     CREATE TABLE parish_stewardship_settings (
       parish_id TEXT PRIMARY KEY,
       has_stewardship_suite INTEGER NOT NULL DEFAULT 0,
@@ -60,7 +67,6 @@ try {
     );
   `);
   db.exec(readFileSync(new URL('../migrations/0116_parish_weekly_headcounts.sql', import.meta.url), 'utf8'));
-  db.prepare('INSERT INTO parish_stewardship_settings(parish_id,has_stewardship_suite) VALUES (?,1)').run('parish-a');
   db.prepare("INSERT INTO directory_ministries VALUES ('council','parish-a','Parish Council',1,'active')").run();
   db.prepare("INSERT INTO directory_ministries VALUES ('choir','parish-a','Choir',2,'active')").run();
   db.prepare("INSERT INTO directory_ministry_leaders VALUES ('leader-1','parish-a','council','person-leader',1)").run();
@@ -122,7 +128,43 @@ try {
   assert.equal(savedRows[0].headcount, 135);
   assert.equal(savedRows[0].submitted_by_actor_type, 'parish_staff');
 
-  await setAttendanceDelegate(env, { parishId: 'parish-a', ministryId: 'council' });
+  const { registration, token } = await issueParishDashboardSession({
+    parishId: 'parish-a',
+    subscriptionTier: 'parish',
+    subscriptionStatus: 'trialing',
+    subscriptionTrialEndsAt: new Date(Date.now() + 86400000).toISOString(),
+  });
+  function saveRegistration() {
+    db.prepare(
+      "INSERT OR REPLACE INTO registrations VALUES ('dashboard-ref', ?, ?, datetime('now'), datetime('now'))"
+    ).run('parish-a', JSON.stringify(registration));
+  }
+  saveRegistration();
+  const attendanceRequest = (providedToken = token) =>
+    new Request('https://agapay.test/stewardship/attendance', {
+      headers: { Authorization: 'Bearer ' + providedToken },
+    });
+  const report = await handleStewardshipAttendance(attendanceRequest(), env, 'parish-a');
+  assert.equal(report.status, 200, 'a Parish trial can read Attendance before any settings row exists');
+  assert.equal((await report.json()).summary.latestHeadcount, 135);
+  assert.equal((await handleStewardshipAttendance(attendanceRequest('wrong'), env, 'parish-a')).status, 401);
+  const delegation = await handleStewardshipAttendanceDelegation(
+    new Request('https://agapay.test/stewardship/attendance/delegation', {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ ministryId: 'council' }),
+    }),
+    env,
+    'parish-a'
+  );
+  assert.equal(delegation.status, 200);
+  assert.equal((await delegation.json()).delegate?.ministryId, 'council');
+  assert.equal(
+    db.prepare("SELECT has_stewardship_suite FROM parish_stewardship_settings WHERE parish_id='parish-a'").get()
+      .has_stewardship_suite,
+    0,
+    'saving an attendance delegate does not activate a legacy add-on'
+  );
   const leaderSaved = await recordDelegatedParishHeadcount(
     new Request('https://agapay.test/api/donor/groups/council/headcount', {
       method: 'PATCH',
@@ -174,12 +216,23 @@ try {
     'removing delegation preserves parish history'
   );
 
+  registration.subscriptionTier = 'starter';
+  registration.subscriptionStatus = 'active';
+  saveRegistration();
+  db.exec("UPDATE parish_stewardship_settings SET has_stewardship_suite=1 WHERE parish_id='parish-a'");
+  assert.equal((await handleStewardshipAttendance(attendanceRequest(), env, 'parish-a')).status, 403);
+  registration.stewardshipComp = { active: true };
+  saveRegistration();
+  assert.equal((await handleStewardshipAttendance(attendanceRequest(), env, 'parish-a')).status, 200);
+
   const workspace = readFileSync(new URL('../public/parish/features/stewardship.js', import.meta.url), 'utf8');
   const metrics = readFileSync(new URL('../public/parish/features/stewardship/metrics.js', import.meta.url), 'utf8');
   const groups = readBrowserContractSourceSync('public/myagapay/groups.js');
   assert.match(workspace, /id="stewardshipAttendanceMount"/);
   assert.ok(
-    /aria-controls="parish-report-attendance"[\s\S]*aria-controls="parish-report-monthly"[\s\S]*id="stewardshipAttendanceMount"/.test(workspace),
+    /aria-controls="parish-report-attendance"[\s\S]*aria-controls="parish-report-monthly"[\s\S]*id="stewardshipAttendanceMount"/.test(
+      workspace
+    ),
     'Reports & Stats puts Attendance tracking before the monthly financial report'
   );
   assert.match(metrics, /id="stewardshipAttendancePane"/);

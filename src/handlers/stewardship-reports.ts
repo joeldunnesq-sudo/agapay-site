@@ -126,11 +126,9 @@ export async function handleStewardshipMonthlyReport(
       { status: 401, headers: { 'Content-Type': 'text/html;charset=utf-8' } }
     );
   }
-  const gate = await requireStewardshipFeature(env, parishId);
+  const registration = authFound.registration;
+  const gate = requireStewardshipFeature(registration);
   if (gate) return gate;
-
-  const found = await findRegistrationByParishId<ModuleRegistration>(env, parishId);
-  const registration = found?.registration || ({} as Partial<ModuleRegistration>);
   const parishName = registration.parishName || registration.name || 'Parish';
 
   const url = new URL(request.url);
@@ -421,7 +419,7 @@ export async function handleStewardshipMonthlyFinancialReport(
   if (!parishId || !token) return expired();
   const found = await findRegistrationByParishId<ModuleRegistration>(env, parishId);
   if (!found || !(await verifyParishDashboardBearer(found.registration, token))) return expired();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = requireStewardshipFeature(found.registration);
   if (gate) return gate;
 
   const period = councilReportPeriod(url);

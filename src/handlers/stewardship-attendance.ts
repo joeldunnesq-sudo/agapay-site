@@ -1,5 +1,6 @@
 import type { AttendanceEnvironment } from '../stewardship/attendance.js';
 import { getBearerToken, json, unauthorized } from '../lib/core.js';
+import { stewardshipToolAccess } from '../lib/entitlements.js';
 import {
   AttendanceValidationError,
   getParishAttendanceTrend,
@@ -20,14 +21,7 @@ function response(payload: unknown, init: ResponseInit = {}) {
 async function attendanceAccess(request: Request, env: Partial<Env> & AttendanceEnvironment, parishId: string) {
   const found = parishId ? await findRegistrationByParishId(env, parishId) : null;
   if (!found || !(await verifyParishDashboardBearer(found.registration, getBearerToken(request)))) return null;
-  const setting = await env.AGAPAY_DB.prepare(
-    `
-    SELECT has_stewardship_suite FROM parish_stewardship_settings WHERE parish_id = ?
-  `
-  )
-    .bind(parishId)
-    .first();
-  if (!setting?.has_stewardship_suite)
+  if (!stewardshipToolAccess(found.registration))
     return { denied: response({ error: 'Stewardship is not active for this parish.' }, { status: 403 }) };
   return { found };
 }

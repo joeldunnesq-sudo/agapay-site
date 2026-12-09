@@ -21,7 +21,6 @@ interface ModuleRow {
   frequency: string;
   n: number;
   recurring_received_cents: number;
-  has_stewardship_suite: string;
   parish_name: string;
   data: string;
   parish_id: string;
@@ -59,6 +58,7 @@ import {
   unauthorized,
   corsHeaders,
 } from '../lib/core.js';
+import { stewardshipToolAccess } from '../lib/entitlements.js';
 import { readStewardshipGivingMix } from '../lib/stewardship-giving.js';
 import { synchronizeGivingCatalogWithAccounting } from '../accounting/source-wiring.js';
 import { STEWARDSHIP_FUND_DEFAULTS, mergeStewardshipFundsIntoRegistration } from '../lib/stewardship-funds.js';
@@ -79,26 +79,25 @@ export function addCorsHeaders(response: Response, env: ModuleEnv) {
 // STEWARDSHIP GIVING SUITE — inline handlers
 // These power the real-time pledge tracking add-on in the Parish dashboard.
 // Reads from: household_pledges, giving_funds, donor_offerings, donors (D1).
-// Feature-gated by parish_stewardship_settings.has_stewardship_suite = 1.
+// Access follows the parish’s Stewardship Health entitlement.
 // ═══════════════════════════════════════════════════════════════════════════
 
-export async function verifyParishDashboard(request: Request, env: ModuleEnv, parishId: string) {
+async function authenticatedGivingParish(request: Request, env: ModuleEnv, parishId: string) {
   const token = getBearerToken(request);
-  if (!parishId || !token) return false;
+  if (!parishId || !token) return null;
   const found = await findRegistrationByParishId<ModuleRegistration>(env, parishId);
-  if (!found) return false;
-  return verifyParishDashboardBearer(found.registration, token);
+  return found && (await verifyParishDashboardBearer(found.registration, token)) ? found : null;
 }
 
-export async function requireStewardshipFeature(env: ModuleEnv, parishId: string) {
-  const row = await env
-    .AGAPAY_DB!.prepare(`SELECT has_stewardship_suite FROM parish_stewardship_settings WHERE parish_id = ?`)
-    .bind(parishId)
-    .first<ModuleRow>();
-  if (!row || !row.has_stewardship_suite) {
-    return json({ error: 'AGAPAY Parish + not activated for this parish.' }, { status: 403 });
-  }
-  return null; // null = access granted
+export function requireStewardshipFeature(registration: ModuleRegistration) {
+  return stewardshipToolAccess(registration)
+    ? null
+    : json({ error: 'Stewardship Health is not included in this parish’s current plan.' }, { status: 403 });
+}
+
+async function requireStewardshipGivingAccess(request: Request, env: ModuleEnv, parishId: string) {
+  const found = await authenticatedGivingParish(request, env, parishId);
+  return found ? requireStewardshipFeature(found.registration) : unauthorized();
 }
 
 // ── GET /api/admin/recent-activity ────────────────────────────────────────────
@@ -194,10 +193,8 @@ async function seedStewardshipFunds(env: ModuleEnv, parishId: string) {
 // POST /api/parish/dashboard/:parishId/stewardship/giving/activate
 export async function handleStewardshipGivingActivate(request: Request, env: ModuleEnv, parishId: string) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, { status: 405 });
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const found = await findRegistrationByParishId<ModuleRegistration>(env, parishId);
-  if (!found) return json({ error: 'Parish dashboard record not found' }, { status: 404 });
+  const found = await authenticatedGivingParish(request, env, parishId);
+  if (!found) return unauthorized();
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const { stripeSubscriptionItemId } = body;
@@ -257,9 +254,7 @@ function invalidGivingReportMonth() {
 // GET /api/parish/dashboard/:parishId/stewardship/giving/summary
 // Pledge vs actual, run rate, household/donor counts, fulfillment rate.
 export async function handleStewardshipGivingSummary(request: Request, env: ModuleEnv, parishId: string) {
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = await requireStewardshipGivingAccess(request, env, parishId);
   if (gate) return gate;
 
   const url = new URL(request.url);
@@ -302,9 +297,7 @@ export async function handleStewardshipGivingSummary(request: Request, env: Modu
 // GET /api/parish/dashboard/:parishId/stewardship/giving/funds
 // Giving totals broken down by fund (matches giftType in donor_offerings.data).
 export async function handleStewardshipGivingFunds(request: Request, env: ModuleEnv, parishId: string) {
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = await requireStewardshipGivingAccess(request, env, parishId);
   if (gate) return gate;
 
   const url = new URL(request.url);
@@ -358,9 +351,7 @@ export async function handleStewardshipGivingFunds(request: Request, env: Module
 // GET /api/parish/dashboard/:parishId/stewardship/giving/distribution
 // Anonymized donor giving tier histogram (no individual identities exposed).
 export async function handleStewardshipGivingDistribution(request: Request, env: ModuleEnv, parishId: string) {
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = await requireStewardshipGivingAccess(request, env, parishId);
   if (gate) return gate;
 
   const url = new URL(request.url);
@@ -406,9 +397,7 @@ export async function handleStewardshipGivingDistribution(request: Request, env:
 // GET /api/parish/dashboard/:parishId/stewardship/giving/retention
 // Current vs prior year donor comparison.
 export async function handleStewardshipGivingRetention(request: Request, env: ModuleEnv, parishId: string) {
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = await requireStewardshipGivingAccess(request, env, parishId);
   if (gate) return gate;
 
   const url = new URL(request.url);
@@ -464,9 +453,7 @@ export async function handleStewardshipGivingRetention(request: Request, env: Mo
 // distribution histogram, just ranked instead of bucketed, and never
 // returns anything more identifying than a rank position.
 export async function handleStewardshipGivingConcentration(request: Request, env: ModuleEnv, parishId: string) {
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = await requireStewardshipGivingAccess(request, env, parishId);
   if (gate) return gate;
 
   const url = new URL(request.url);
@@ -523,9 +510,7 @@ export async function handleStewardshipGivingConcentration(request: Request, env
 // isn't currently wired up, not something derivable from data already on
 // file. Left out rather than estimated.
 export async function handleStewardshipGivingRecurring(request: Request, env: ModuleEnv, parishId: string) {
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = await requireStewardshipGivingAccess(request, env, parishId);
   if (gate) return gate;
 
   const url = new URL(request.url);
@@ -628,9 +613,7 @@ export async function handleStewardshipGivingRecurring(request: Request, env: Mo
 // Keep this intentionally light: it uses the giving summary only so the
 // Stewardship tab can load without chaining several dashboard reports.
 export async function handleStewardshipGivingHealthScore(request: Request, env: ModuleEnv, parishId: string) {
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = await requireStewardshipGivingAccess(request, env, parishId);
   if (gate) return gate;
 
   const url = new URL(request.url);
@@ -737,9 +720,7 @@ function manualIncomeRowToJson(
 // a treasurer see the offline/other-platform picture alongside what
 // AGAPAY Give collected online.
 export async function handleStewardshipManualIncomeList(request: Request, env: ModuleEnv, parishId: string) {
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = await requireStewardshipGivingAccess(request, env, parishId);
   if (gate) return gate;
 
   const url = new URL(request.url);
@@ -776,9 +757,7 @@ export async function handleStewardshipManualIncomeList(request: Request, env: M
 // this Sunday's cash-and-check count, or a month's Tithe.ly total, should
 // take seconds, not require itemizing individual donors.
 export async function handleStewardshipManualIncomeCreate(request: Request, env: ModuleEnv, parishId: string) {
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = await requireStewardshipGivingAccess(request, env, parishId);
   if (gate) return gate;
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -874,9 +853,7 @@ export async function handleStewardshipManualIncomeDelete(
   parishId: string,
   entryId: string
 ) {
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = await requireStewardshipGivingAccess(request, env, parishId);
   if (gate) return gate;
   if (!entryId) return json({ error: 'Missing entry id.' }, { status: 400 });
   if (entryId.startsWith('outside_'))
