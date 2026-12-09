@@ -2597,3 +2597,36 @@ textarea {
 .pdx-attention-row:not([hidden]) + #parishOverviewTasks:not(:empty) { border-top:1px solid #e8ddc6; }
 
 .pdx-giving-share-card :is(.btn,.pdx-link-btn) { align-self: start; }
+
+@container (min-width:840px) {
+  .parish-reports-workspace .parish-report-launchers:has(#parishReportsCongregation:not([hidden])) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@container (min-width:1050px) {
+  .parish-reports-workspace .parish-report-launchers:has(#parishReportsCongregation:not([hidden])) { grid-template-columns:repeat(6,minmax(0,1fr)); }
+}
+.acct-congregation { max-width:810px; margin:0 auto; }
+.acct-congregation-controls { display:flex; align-items:end; gap:9px 12px; flex-wrap:wrap; margin:0 0 16px; }
+.acct-congregation-controls label { display:grid; gap:4px; color:#425765; font:600 12px var(--sans); }
+.acct-congregation-controls input,.acct-congregation-controls button { min-height:44px; }
+.acct-congregation-controls p { align-self:center; margin:0; color:#526471; font-size:12px; }
+.acct-congregation-controls p:empty { display:none; }
+.acct-congregation-sheet { display:grid; gap:16px; padding:clamp(13px,2.2vw,24px); border:1px solid #dfd8c9; border-radius:14px; background:#fffefa; }
+.acct-congregation-sheet header { padding:18px; border-radius:11px; color:#fffefa; background:linear-gradient(118deg,#102631,#214552); }
+.acct-congregation-sheet header::before { content:""; display:block; width:32px; height:2px; margin-bottom:10px; background:#cdae67; }
+.acct-congregation-sheet header h2 { color:#fffefa; margin:3px 0 5px; font:600 clamp(26px,3vw,36px)/1 var(--serif); }
+.acct-congregation-sheet header p { margin:0; color:#eee3cc; font-size:13px; }
+.acct-congregation-sheet h3 { color:#132d3a; margin:0; font:600 23px/1.05 var(--serif); }
+.acct-congregation-sheet section > p { margin:5px 0; color:#4b626c; font-size:12px; }
+.acct-congregation-totals { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:0; }
+.acct-congregation-totals > div { padding:13px; background:#f8f0de; border-radius:8px; }
+.acct-congregation-totals > div:nth-child(2),.acct-congregation-budget-grid > div { background:#edf3f2; }
+.acct-congregation-totals dt { color:#415865; font-size:12px; }
+.acct-congregation-totals dd { margin:4px 0 0; color:#132d3a; font:600 clamp(23px,3.5vw,33px)/1.1 var(--serif); overflow-wrap:anywhere; }
+.acct-congregation-budget-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:9px; }
+.acct-congregation-budget-grid > div { display:grid; gap:5px; min-width:0; padding:11px; border-radius:8px; font-size:13px; }
+.acct-congregation-budget-grid span { color:#415865; font-size:12px; }
+.acct-congregation-restricted { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:6px 12px; }
+.acct-congregation-funds { list-style:none; margin:8px 0 0; padding:0; }
+.acct-congregation-funds li { display:flex; justify-content:space-between; gap:10px; padding:7px 8px; font-size:13px; overflow-wrap:anywhere; }
+.acct-congregation-funds li:nth-child(odd) { background:#edf3f2; }
+@media(max-width:480px) { .acct-congregation-budget-grid { grid-template-columns:minmax(0,1fr); } }

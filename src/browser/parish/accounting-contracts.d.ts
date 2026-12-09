@@ -337,3 +337,19 @@ interface AccountingOverviewSummaries {
   monthEnd?: { period: AccountingCloseWorkspace['periods'][number]; session?: AccountingCloseSession };
   monthEndChecksUnavailable?: boolean;
 }
+
+interface CongregationFinanceReport {
+  parish: string;
+  month: string;
+  label: string;
+  giving: number | null;
+  spending: number;
+  budget: { label: string; actual: number; planned: number }[] | null;
+  budgetNote: string;
+  funds: { name: string; balance: number }[];
+  restrictedTotal: number;
+}
+
+declare module '*parish/accounting-report-pdf.js?v=20261209congregation1' {
+  export function createCongregationFinancePdf(report: CongregationFinanceReport): Promise<Uint8Array<ArrayBuffer>>;
+}

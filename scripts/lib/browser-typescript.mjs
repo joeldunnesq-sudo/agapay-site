@@ -301,6 +301,10 @@ export const browserTypeScriptEntries = Object.freeze([
     source: 'src/browser/parish/features/accounting/treasurer.ts',
     output: 'public/parish/features/accounting/treasurer.js',
   },
+  {
+    source: 'src/browser/parish/features/accounting/congregation.ts',
+    output: 'public/parish/features/accounting/congregation.js',
+  },
   { source: 'src/browser/attribution.ts', output: 'public/attribution.js', module: true, delivery: 'native-module' },
   {
     source: 'src/browser/attribution-core.ts',

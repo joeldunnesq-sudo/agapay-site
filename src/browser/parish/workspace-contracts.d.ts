@@ -178,6 +178,7 @@ type ParishDashboardSection =
   | 'accounting-reports'
   | 'accounting-reports-books'
   | 'accounting-reports-council'
+  | 'accounting-reports-congregation'
   | 'text'
   | 'settings';
 declare function switchTab(tab: ParishDashboardSection, recordHistory?: boolean): void;

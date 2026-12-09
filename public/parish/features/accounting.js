@@ -301,13 +301,15 @@ async function openAccountingRecovery(button) {
 Object.assign(window, { openAccountingRecovery });
 window.ParishFeatureRegistry.register('accounting', {
   load: (entry) => {
-    if (entry === 'reports' || entry === 'council') requestedAccountingEntry = entry;
+    if (entry === 'reports' || entry === 'council' || entry === 'congregation') requestedAccountingEntry = entry;
     if (
       entry === 'overview' &&
       (requestedAccountingEntry === 'reports' ||
         requestedAccountingEntry === 'council' ||
+        requestedAccountingEntry === 'congregation' ||
         accountingView === 'reports' ||
         accountingView === 'council' ||
+        accountingView === 'congregation' ||
         (accountingView === 'workspace' && accountingSelectedWorkspace === 'reports'))
     )
       requestedAccountingEntry = entry;

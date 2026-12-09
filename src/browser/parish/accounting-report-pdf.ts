@@ -10,7 +10,7 @@ export interface AccountingPdfReport {
   rows: { kind: string; cells: (string | number | null)[] }[];
   notes: string[];
 }
-import { PDFDocument, rgb } from '../vendor/pdf-lib/pdf-lib-1.17.1.esm.min.js';
+import { PDFDocument, StandardFonts, rgb } from '../vendor/pdf-lib/pdf-lib-1.17.1.esm.min.js';
 import fontkit from '../vendor/pdf-lib/fontkit-1.1.1.es.min.js';
 
 const navy = rgb(0.06, 0.14, 0.21),
@@ -239,4 +239,120 @@ export async function createAccountingReportPacketPdf(reports: AccountingPdfRepo
     for (const page of await document.copyPages(source, source.getPageIndices())) document.addPage(page);
   }
   return document.save();
+}
+
+export async function createCongregationFinancePdf(report: CongregationFinanceReport) {
+  const pdf = await PDFDocument.create();
+  pdf.registerFontkit(fontkit);
+  const [regularBytes, boldBytes] = await Promise.all([fontBytes('Regular'), fontBytes('Bold')]);
+  const regular = await pdf.embedFont(regularBytes, { subset: true });
+  const bold = await pdf.embedFont(boldBytes, { subset: true });
+  const titleFont = await pdf.embedFont(StandardFonts.TimesRomanBold);
+  const title = 'Congregation Finance Summary';
+  pdf.setTitle(`${report.parish} - ${title} - ${report.label}`);
+  pdf.setAuthor(report.parish);
+  pdf.setSubject(report.label);
+  const page = pdf.addPage([612, 792]);
+  const ink = rgb(0.06, 0.17, 0.23);
+  const ocean = rgb(0.14, 0.32, 0.35);
+  const cream = rgb(0.98, 0.96, 0.91);
+  const mint = rgb(0.93, 0.96, 0.95);
+  const brass = rgb(0.77, 0.61, 0.3);
+  const soft = rgb(0.82, 0.86, 0.85);
+  const mutedText = rgb(0.27, 0.35, 0.4);
+  const green = rgb(0.14, 0.4, 0.34);
+  const left = 38;
+  const width = 536;
+  const right = left + width;
+  const half = (width - 12) / 2;
+  const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+  const amount = (cents: number | null) => (cents === null ? 'Unavailable' : dollars.format(cents / 100));
+  const rect = (x: number, top: number, w: number, h: number, color: ReturnType<typeof rgb>) =>
+    page.drawRectangle({ x, y: 792 - top - h, width: w, height: h, color });
+  const put = (value: string, x: number, top: number, size: number, font = regular, color = ink) =>
+    page.drawText(clean(value).replace(/\s+/g, ' ').trim(), { x, y: 792 - top - size, size, font, color });
+  function fit(value: string, space: number, size: number, font: PDFFont) {
+    const text = clean(value).replace(/\s+/g, ' ').trim();
+    if (font.widthOfTextAtSize(text, size) <= space) return text;
+    const letters = Array.from(text);
+    let count = letters.length;
+    while (count > 0 && font.widthOfTextAtSize(letters.slice(0, count).join('') + '…', size) > space) count--;
+    return letters.slice(0, count).join('') + '…';
+  }
+  const putRight = (value: string, x: number, top: number, size: number, font = regular, color = ink) =>
+    put(value, x - font.widthOfTextAtSize(value, size), top, size, font, color);
+  const ruleAt = (top: number, color = soft) => rect(left, top, width, 0.7, color);
+
+  rect(left, 37, width, 110, ink);
+  rect(right - 10, 37, 10, 110, ocean);
+  rect(left + 20, 55, 34, 2.5, brass);
+  put(fit(report.parish, width - 42, 11, bold), left + 20, 64, 11, bold, cream);
+  put(title, left + 20, 80, 27, titleFont, rgb(1, 1, 1));
+  put(report.label, left + 22, 122, 12, bold, cream);
+
+  [
+    { label: 'Giving received', value: report.giving, surface: cream },
+    { label: 'Spending', value: report.spending, surface: mint },
+  ].forEach(({ label, value, surface }, i) => {
+    const x = left + i * (half + 12);
+    rect(x, 163, half, 81, surface);
+    put(label, x + 15, 177, 12, bold, mutedText);
+    const text = amount(value);
+    const size = Math.min(33, (33 * (half - 30)) / Math.max(1, titleFont.widthOfTextAtSize(text, 33)));
+    put(text, x + 15, 199, size, titleFont);
+  });
+
+  put('Budget progress', left, 265, 22, titleFont);
+  if (report.budget) {
+    put(`Fiscal year to date through ${report.label}`, left, 293, 10, regular, mutedText);
+    report.budget.forEach(({ label, actual, planned }, i) => {
+      const x = left + i * (half + 12);
+      const track = half - 28;
+      const scale = Math.max(1, planned, actual);
+      rect(x, 316, half, 73, mint);
+      put(label, x + 14, 325, 11, bold);
+      const comparison =
+        amount(actual) + ' actual  /  ' + (planned > 0 ? amount(planned) + ' planned' : 'No planned amount');
+      put(fit(comparison, track, 10, regular), x + 14, 343, 10);
+      rect(x + 14, 370, track, 6, soft);
+      if (actual > 0) rect(x + 14, 370, (track * actual) / scale, 6, green);
+      if (planned > 0) rect(x + 13.4 + (track * planned) / scale, 367, 1.2, 12, ink);
+    });
+    rect(left, 401, 12, 4, green);
+    put('Actual', left + 17, 396, 9, regular, mutedText);
+    rect(left + 66, 398, 1.2, 10, ink);
+    put('Approved budget to date', left + 72, 396, 9, regular, mutedText);
+  } else {
+    rect(left, 306, width, 70, cream);
+    put(fit(report.budgetNote, width - 24, 11, regular), left + 12, 328, 11, regular, mutedText);
+  }
+
+  ruleAt(424);
+  put('Restricted fund balances', left, 440, 22, titleFont);
+  putRight(`${amount(report.restrictedTotal)} total`, right, 445, 13, bold);
+  put('These funds are set aside for designated purposes.', left, 469, 10, regular, mutedText);
+
+  if (!report.funds.length) {
+    put('No restricted fund balances at month end.', left, 493, 11);
+  } else {
+    report.funds.forEach((fund, index) => {
+      const top = 489 + index * 21;
+      if (index % 2 === 0) rect(left, top, width, 21, mint);
+      const value = amount(fund.balance);
+      const reserved = bold.widthOfTextAtSize(value, 10) + 26;
+      put(fit(fund.name, width - reserved - 13, 10, regular), left + 9, top + 4, 10);
+      putRight(value, right - 9, top + 4, 10, bold);
+    });
+  }
+  ruleAt(720, brass);
+  put(
+    'Giving reflects monetary contributions posted to giving accounts. Spending reflects posted expenses.',
+    left,
+    733,
+    8,
+    regular,
+    mutedText
+  );
+  put('Amounts are rounded to the nearest dollar.', left, 746, 8, regular, mutedText);
+  return pdf.save();
 }

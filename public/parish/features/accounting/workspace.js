@@ -245,7 +245,7 @@ const ACCOUNTING_WORKSPACES = {
   },
   reports: {
     title: 'Accounting reports',
-    views: ['reports', 'council'],
+    views: ['reports', 'council', 'congregation'],
     tools: [
       [
         'Report library',
@@ -258,6 +258,12 @@ const ACCOUNTING_WORKSPACES = {
         'Prepare the statements and fund balances for a meeting.',
         "setAccountingView('council')",
         'council',
+      ],
+      [
+        'Congregation Finance Summary',
+        'Download a one-page monthly report for the bulletin board.',
+        "setAccountingView('congregation')",
+        'congregation',
       ],
       [
         'Departments & projects',
@@ -378,6 +384,7 @@ function accountingViewTitle() {
     expense: 'Record a paid expense',
     'asset-purchase': 'Record an asset purchase',
     council: 'Council packet',
+    congregation: 'Congregation Finance Summary',
     journey: 'Guided setup',
     ledger: 'General Ledger',
     journals: 'Journal Entries',
@@ -550,6 +557,10 @@ function renderAccountingPane() {
     renderAccountingGovernance(pane);
     return;
   }
+  if (accountingView === 'congregation') {
+    renderCongregationFinance(pane);
+    return;
+  }
   if (accountingView === 'council') {
     renderAccountingCouncilDesk(pane);
     return;
@@ -701,6 +712,7 @@ function setAccountingView(view, onHome = false) {
     'expense',
     'asset-purchase',
     'council',
+    'congregation',
     'journey',
     'posting-periods',
     'setup',
