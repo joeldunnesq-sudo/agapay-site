@@ -112,6 +112,12 @@ assert.match(
   /target\.addEventListener\('load', showTarget, \{ once: true \}\)/,
   'inactive app screenshots should replace the visible screen only after loading'
 );
+const workflowCards = html.match(/<div class="op-workflows">([\s\S]*?)<div class="op-section-actions op-parish-management-actions">/)[1];
+assert.deepEqual(
+  Array.from(workflowCards.matchAll(/<h3>([^<]+)<\/h3>/g), ([, heading]) => heading),
+  ['Report on parish giving', 'Track stewardship trends', 'Manage parish households', 'Review sacrament requests']
+);
+assert.match(workflowCards, /src="\/images\/app\/screenshots\/parish-stewardship-health\.webp"/);
 const expectedRoomOrder = ['home', 'give', 'bookstore', 'directory', 'sacraments'];
 const roomTabPositions = expectedRoomOrder.map((room) =>
   html.indexOf(
