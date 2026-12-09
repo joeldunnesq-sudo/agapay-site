@@ -70,7 +70,7 @@ try {
           return prefetchStewardshipBadge();
         });
         await page.evaluate(() => {
-          if (!stewardshipState.loaded || !isParishTier() || isParishPlusActive()) {
+          if (!stewardshipState.loaded || !moduleIncluded('stewardshipHealth') || moduleIncluded('annualMeetingPackets')) {
             throw new Error('Expected preloaded, tier-included Stewardship without the legacy add-on');
           }
           switchTab('stewardship');

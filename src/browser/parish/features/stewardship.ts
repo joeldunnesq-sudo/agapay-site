@@ -1,6 +1,6 @@
 'use strict';
 
-/* global currentParish, isParishPlusActive, syncDashboardPaywall,
+/* global moduleIncluded, currentParish, syncDashboardPaywall,
   renderParishPlusMeetingsPane, authHeaders, updateStewardshipBadges, loadStewardshipHealthScorePanel,
   loadGivingMetricsPanel, loadFinancialSnapshotsPanel, loadDonorConcentrationPanel,
   loadRecurringGivingPanel, loadGivingIntelligencePanels, loadStewardshipAttendancePanel,
@@ -40,7 +40,7 @@ async function loadStewardshipPanel(force = false) {
     renderStewardshipPanel();
     renderParishPlusMeetingsPane(
       document.getElementById('parishPlusMeetingsPane') as HTMLElement,
-      isParishPlusActive()
+      moduleIncluded('annualMeetingPackets')
     );
     // Always reload metrics/financials when switching to the tab
     loadStewardshipEssentialPanels();
@@ -70,7 +70,7 @@ async function loadStewardshipPanel(force = false) {
       selectedMeeting: null,
     };
   }
-  updateStewardshipBadges(isParishPlusActive(), { renderPanel: false });
+  updateStewardshipBadges({ renderPanel: false });
   renderStewardshipPanel();
   loadStewardshipEssentialPanels();
 }
@@ -85,12 +85,6 @@ function loadStewardshipEssentialPanels() {
   setTimeout(() => loadRecurringGivingPanel(), 1500);
 }
 
-// ── SACRAMENTS & SERVICES ──────────────────────────────────
-// A Parish tier feature — gated server-side by the exact same
-// hasStewardshipAccess() check as the rest of the tier features. This panel
-// reuses stewardshipState (already fetched by loadStewardshipPanel) to
-// decide whether to show the upsell or the actual request list, so
-// switching to this tab never needs a second status round-trip.
 async function prefetchStewardshipBadge() {
   if (!currentParish) return;
   try {
@@ -107,7 +101,7 @@ async function prefetchStewardshipBadge() {
       selectedMeeting: null,
     };
     const sw: StewardshipSubscription = stewardshipState.stewardship || {};
-    updateStewardshipBadges(isParishPlusActive(), { renderPanel: false });
+    updateStewardshipBadges({ renderPanel: false });
     maybeShowStewardshipCompExpiryNotice(sw);
   } catch {
     /* silent — badge stays gold */
@@ -198,7 +192,7 @@ function renderStewardshipUnavailableForTier() {
       '<div class="sw-upsell-row-inner">' +
       '<div class="sw-upsell-row-copy">' +
       '<strong>Stewardship Health · Give +</strong>' +
-      '<p>Upgrade to Stewardship or Parish to use pledge reports, donor insights, and Stewardship Health.</p>' +
+      '<p>Choose Give + or Parish to use pledge reports, donor insights, and Stewardship Health.</p>' +
       '</div>' +
       '<div class="sw-upsell-row-actions">' +
       '<button class="sw-subscribe-btn" type="button" onclick="switchTab(\'settings\')">Review tier settings</button>' +
@@ -206,7 +200,7 @@ function renderStewardshipUnavailableForTier() {
       '</div>';
   }
   const locked =
-    '<div class="sw-tool-locked"><div class="sw-tool-locked-items"><div><span>✓</span> Included with Stewardship and Parish</div></div><div class="sw-tool-locked-badge">Stewardship required</div></div>';
+    '<div class="sw-tool-locked"><div class="sw-tool-locked-items"><div><span>✓</span> Included with Give + and Parish</div></div><div class="sw-tool-locked-badge">Stewardship required</div></div>';
   if (metricPane) metricPane.innerHTML = locked;
   if (finPane) finPane.innerHTML = locked;
   if (healthPane) healthPane.innerHTML = locked;
@@ -225,7 +219,7 @@ function renderStewardshipPanel() {
   if (!planPane) return;
 
   const sw: StewardshipSubscription = stewardshipState.stewardship || {};
-  const isActive = sw.active || ['active', 'trialing', 'comped'].includes(sw.status!);
+  const isActive = moduleIncluded('stewardshipHealth');
   const isTrialing = sw.status === 'trialing';
   const isComped = sw.status === 'comped' && sw.comp;
 
@@ -243,7 +237,7 @@ function renderStewardshipPanel() {
     statusEl.className = 'sw-suite-status-label ' + (isActive ? 'sw-suite-status--active' : 'sw-suite-status--upsell');
   }
 
-  updateStewardshipBadges(isParishPlusActive(), { renderPanel: false });
+  updateStewardshipBadges({ renderPanel: false });
 
   if (isActive) {
     renderStewardshipActiveState(planPane, sw, isTrialing);
@@ -458,7 +452,10 @@ function selectParishReportingTool(button: HTMLButtonElement, focus = true) {
   if (panel.id === 'parish-report-giving') void loadGivingPledgesReport();
   if (panel.id === 'parish-report-planning') {
     if (!stewardshipState.loaded) void prefetchStewardshipBadge();
-    renderParishPlusMeetingsPane(document.getElementById('parishPlusMeetingsPane'), isParishPlusActive());
+    renderParishPlusMeetingsPane(
+      document.getElementById('parishPlusMeetingsPane'),
+      moduleIncluded('annualMeetingPackets')
+    );
   }
   if (focus) {
     panel.focus({ preventScroll: true });

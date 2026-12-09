@@ -13,7 +13,7 @@ const fixture = await openParishFixture(
     parish: {
       ...parish,
       subscriptionTier: 'giving',
-      parishPlusIncludedInTier: true,
+      entitlements: { modules: { stewardshipHealth: { included: true } } },
     },
   }),
   {

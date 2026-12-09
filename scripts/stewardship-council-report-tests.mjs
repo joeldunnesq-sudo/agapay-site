@@ -8,8 +8,11 @@ import {
 } from '../src/handlers/stewardship-reports.js';
 import {
   handleStewardshipGivingSummary,
+  handleStewardshipGivingFunds,
   handleStewardshipGivingHealthScore,
 } from '../src/handlers/stewardship-giving.js';
+import { handleParishStewardshipMeetings } from '../src/handlers/stewardship-meeting-api.js';
+import { handleParishStewardshipSummary } from '../src/handlers/stewardship.js';
 import { readStewardshipAccountingSnapshot } from '../src/handlers/stewardship-accounting-bridge.js';
 
 const period = (query) => councilReportPeriod(new URL('https://test/?' + query));
@@ -25,7 +28,6 @@ try {
     ALTER TABLE donor_offerings ADD COLUMN stripe_subscription_id TEXT;
     UPDATE donor_offerings SET donor_email=json_extract(data,'$.donorEmail');
     CREATE TABLE parish_stewardship_settings(parish_id TEXT PRIMARY KEY,has_stewardship_suite INTEGER);
-    INSERT INTO parish_stewardship_settings VALUES('synthetic-parish',1);
     CREATE TABLE household_pledges(parish_id TEXT,donor_email TEXT,fiscal_year INTEGER,target_amount_cents INTEGER);
     CREATE TABLE giving_funds(id TEXT,parish_id TEXT,name TEXT,code TEXT,sort_order INTEGER);
     INSERT INTO giving_funds VALUES('general','synthetic-parish','General','general',0);`);
@@ -44,6 +46,16 @@ try {
       headers: { Authorization: 'Bearer ' + token },
     });
   const pid = f.registration.parishId;
+  f.registration.subscriptionTier = 'parish';
+  f.registration.subscriptionStatus = 'trialing';
+  f.registration.subscriptionTrialEndsAt = new Date(Date.now() + 86400000).toISOString();
+  f.updateRegistration();
+  f.db
+    .prepare("INSERT INTO stewardship_annual_meetings (id, parish_id, fiscal_year) VALUES ('parish-packet', ?, 2026)")
+    .run(pid);
+  const allowedPackets = await handleParishStewardshipMeetings(request(), f.env, pid);
+  assert.equal(allowedPackets.status, 200);
+  assert.equal((await allowedPackets.json()).meetings.length, 1);
   const summary = await handleStewardshipGivingSummary(request(), f.env, pid);
   assert.equal(summary.status, 200);
   assert.ok((await summary.json()).total_actual_cents > 0, 'real summary must resolve its manual income helper');
@@ -128,8 +140,14 @@ try {
     yearGivingCents: (await (await handleStewardshipGivingSummary(request(), f.env, pid)).json()).total_actual_cents,
     annualPledgeGoalCents: 240000,
   });
-  const givingPledges = await handleStewardshipGivingSummary(request('view=giving-pledges-month&year=2026&month=2026-07'), f.env, pid);
-  assert.equal(givingPledges.status, 200);
+  const givingPledges = await handleStewardshipGivingSummary(
+    request('view=giving-pledges-month&year=2026&month=2026-07'),
+    f.env,
+    pid
+  );
+  assert.equal(givingPledges.status, 200, 'a Parish trial can read monthly Giving & Pledges without legacy activation');
+  const givingFundsRequest = request('view=giving-pledges-month&year=2026&month=2026-07');
+  assert.equal((await handleStewardshipGivingFunds(givingFundsRequest, f.env, pid)).status, 200);
   const monthlyGiving = await givingPledges.json();
   assert.equal(monthlyGiving.month_actual_cents, beforeMonth + 12300);
   assert.equal(monthlyGiving.through_date, '2026-07-31');
@@ -150,10 +168,52 @@ try {
       (await handler(request(), f.env, pid, async () => ({ available: false, reason: 'unavailable' }))).status,
       503
     );
-    f.db.exec('UPDATE parish_stewardship_settings SET has_stewardship_suite=0');
-    assert.equal((await handler(request(), f.env, pid, accounting)).status, 403);
-    f.db.exec('UPDATE parish_stewardship_settings SET has_stewardship_suite=1');
   }
+  f.registration.subscriptionTier = 'giving';
+  f.registration.subscriptionStatus = 'active';
+  f.updateRegistration();
+  assert.equal(
+    (await handleStewardshipGivingSummary(request(), f.env, pid)).status,
+    200,
+    'Give + includes Stewardship Health'
+  );
+  assert.equal((await handleStewardshipGivingFunds(givingFundsRequest, f.env, pid)).status, 200);
+
+  const blockedPackets = await handleParishStewardshipMeetings(request(), f.env, pid);
+  assert.equal(blockedPackets.status, 402, 'Give + can use reports while meeting packets require Parish');
+  const generalStatus = await handleParishStewardshipSummary(request(), f.env, pid);
+  assert.deepEqual(
+    (await generalStatus.json()).meetings,
+    [],
+    'the general status API does not expose unavailable packets'
+  );
+  f.db.prepare('INSERT INTO parish_stewardship_settings VALUES (?, 1)').run(pid);
+  f.registration.subscriptionTier = 'starter';
+  f.updateRegistration();
+  for (const handler of [
+    handleStewardshipGivingSummary,
+    handleStewardshipGivingFunds,
+    handleStewardshipMonthlyReport,
+    handleStewardshipMonthlyFinancialReport,
+  ]) {
+    assert.equal(
+      (await handler(request(), f.env, pid, accounting)).status,
+      403,
+      'a legacy setting alone cannot grant report access'
+    );
+  }
+  f.registration.stewardshipComp = { active: true };
+  f.updateRegistration();
+  assert.equal(
+    (await handleStewardshipGivingSummary(request(), f.env, pid)).status,
+    403,
+    'an old Stewardship comp does not activate the current plan'
+  );
+  delete f.registration.stewardshipComp;
+  f.registration.subscriptionTier = 'parish';
+  f.registration.subscriptionStatus = 'canceled';
+  f.updateRegistration();
+  assert.equal((await handleStewardshipGivingSummary(request(), f.env, pid)).status, 403);
   const unavailable = await readStewardshipAccountingSnapshot(
     {},
     pid,

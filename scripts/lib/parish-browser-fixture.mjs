@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { captureBrowserErrors } from './browser-error-gate.mjs';
+import { entitlementsSummary } from '../../src/lib/entitlements.js';
 
 const publicRoot = fileURLToPath(new URL('../../public/', import.meta.url));
 // Match production's secure context, including crypto.randomUUID in action handlers.
@@ -79,7 +80,19 @@ export async function openParishFixture(browser, dashboardResponse = () => ({ pa
       if (response.abort) return route.abort('failed');
       if (response.raw !== undefined)
         return route.fulfill({ status: response.status || 200, body: response.raw, contentType: 'text/html' });
-      return route.fulfill({ status: response.status || 200, json: response.body || response });
+      const body = response.body || response;
+      const record = body.parish;
+      const payload =
+        record && !record.entitlements?.givingFeatures
+          ? {
+              ...body,
+              parish: {
+                ...record,
+                entitlements: { ...record.entitlements, givingFeatures: entitlementsSummary(record).givingFeatures },
+              },
+            }
+          : body;
+      return route.fulfill({ status: response.status || 200, json: payload });
     }
     if (url.pathname === base + '/session-activity' && route.request().method() === 'POST') {
       return route.fulfill({ status: 204 });

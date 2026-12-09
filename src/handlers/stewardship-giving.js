@@ -13,6 +13,7 @@ import {
   unauthorized,
   corsHeaders,
 } from '../lib/core.js';
+import { stewardshipToolAccess } from '../lib/entitlements.js';
 import { readStewardshipGivingMix } from '../lib/stewardship-giving.js';
 import { synchronizeGivingCatalogWithAccounting } from '../accounting/source-wiring.js';
 import { STEWARDSHIP_FUND_DEFAULTS, mergeStewardshipFundsIntoRegistration } from '../lib/stewardship-funds.js';
@@ -27,23 +28,23 @@ function addCorsHeaders(response, env) {
   }
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
-async function verifyParishDashboard(request, env, parishId) {
+async function authenticatedGivingParish(request, env, parishId) {
   const token = getBearerToken(request);
-  if (!parishId || !token) return false;
+  if (!parishId || !token) return null;
   const found = await findRegistrationByParishId(env, parishId);
-  if (!found) return false;
-  return verifyParishDashboardBearer(found.registration, token);
+  return found && (await verifyParishDashboardBearer(found.registration, token)) ? found : null;
 }
-async function requireStewardshipFeature(env, parishId) {
-  const row = await env.AGAPAY_DB.prepare(
-    `SELECT has_stewardship_suite FROM parish_stewardship_settings WHERE parish_id = ?`
-  )
-    .bind(parishId)
-    .first();
-  if (!row || !row.has_stewardship_suite) {
-    return json({ error: 'AGAPAY Parish + not activated for this parish.' }, { status: 403 });
-  }
-  return null;
+async function verifyParishDashboard(request, env, parishId) {
+  return Boolean(await authenticatedGivingParish(request, env, parishId));
+}
+function requireStewardshipFeature(registration) {
+  return stewardshipToolAccess(registration)
+    ? null
+    : json({ error: 'Stewardship Health is not included in this parish’s current plan.' }, { status: 403 });
+}
+async function requireStewardshipGivingAccess(request, env, parishId) {
+  const found = await authenticatedGivingParish(request, env, parishId);
+  return found ? requireStewardshipFeature(found.registration) : unauthorized();
 }
 async function handleAdminRecentActivity(request, env) {
   const limited = await rateLimit(request, env, 'admin-auth', { limit: 60, windowSeconds: 300 });
@@ -122,10 +123,10 @@ async function seedStewardshipFunds(env, parishId) {
 }
 async function handleStewardshipGivingActivate(request, env, parishId) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, { status: 405 });
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const found = await findRegistrationByParishId(env, parishId);
-  if (!found) return json({ error: 'Parish dashboard record not found' }, { status: 404 });
+  const found = await authenticatedGivingParish(request, env, parishId);
+  if (!found) return unauthorized();
+  const gate = requireStewardshipFeature(found.registration);
+  if (gate) return gate;
   const body = await request.json().catch(() => ({}));
   const { stripeSubscriptionItemId } = body;
   const merged = mergeStewardshipFundsIntoRegistration(found.registration);
@@ -171,9 +172,7 @@ function invalidGivingReportMonth() {
   return json({ error: 'Choose a valid reporting month through the current month.' }, { status: 422 });
 }
 async function handleStewardshipGivingSummary(request, env, parishId) {
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = await requireStewardshipGivingAccess(request, env, parishId);
   if (gate) return gate;
   const url = new URL(request.url);
   if (url.searchParams.get('view') === 'council-overview') {
@@ -212,9 +211,7 @@ async function handleStewardshipGivingSummary(request, env, parishId) {
   });
 }
 async function handleStewardshipGivingFunds(request, env, parishId) {
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = await requireStewardshipGivingAccess(request, env, parishId);
   if (gate) return gate;
   const url = new URL(request.url);
   const monthlyGivingPledges = url.searchParams.get('view') === 'giving-pledges-month';
@@ -261,9 +258,7 @@ async function handleStewardshipGivingFunds(request, env, parishId) {
   });
 }
 async function handleStewardshipGivingDistribution(request, env, parishId) {
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = await requireStewardshipGivingAccess(request, env, parishId);
   if (gate) return gate;
   const url = new URL(request.url);
   const year = parseInt(url.searchParams.get('year') || /* @__PURE__ */ new Date().getFullYear(), 10);
@@ -300,9 +295,7 @@ async function handleStewardshipGivingDistribution(request, env, parishId) {
   });
 }
 async function handleStewardshipGivingRetention(request, env, parishId) {
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = await requireStewardshipGivingAccess(request, env, parishId);
   if (gate) return gate;
   const url = new URL(request.url);
   const year = parseInt(url.searchParams.get('year') || /* @__PURE__ */ new Date().getFullYear(), 10);
@@ -344,9 +337,7 @@ async function handleStewardshipGivingRetention(request, env, parishId) {
   });
 }
 async function handleStewardshipGivingConcentration(request, env, parishId) {
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = await requireStewardshipGivingAccess(request, env, parishId);
   if (gate) return gate;
   const url = new URL(request.url);
   const year = parseInt(url.searchParams.get('year') || /* @__PURE__ */ new Date().getFullYear(), 10);
@@ -382,9 +373,7 @@ async function handleStewardshipGivingConcentration(request, env, parishId) {
   });
 }
 async function handleStewardshipGivingRecurring(request, env, parishId) {
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = await requireStewardshipGivingAccess(request, env, parishId);
   if (gate) return gate;
   const url = new URL(request.url);
   const year = parseInt(url.searchParams.get('year') || /* @__PURE__ */ new Date().getFullYear(), 10);
@@ -469,9 +458,7 @@ async function handleStewardshipGivingRecurring(request, env, parishId) {
   });
 }
 async function handleStewardshipGivingHealthScore(request, env, parishId) {
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = await requireStewardshipGivingAccess(request, env, parishId);
   if (gate) return gate;
   const url = new URL(request.url);
   const year = parseInt(url.searchParams.get('year') || /* @__PURE__ */ new Date().getFullYear(), 10);
@@ -544,9 +531,7 @@ function manualIncomeRowToJson(row) {
   };
 }
 async function handleStewardshipManualIncomeList(request, env, parishId) {
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = await requireStewardshipGivingAccess(request, env, parishId);
   if (gate) return gate;
   const url = new URL(request.url);
   const year = parseInt(url.searchParams.get('year') || /* @__PURE__ */ new Date().getFullYear(), 10);
@@ -573,9 +558,7 @@ async function handleStewardshipManualIncomeList(request, env, parishId) {
   });
 }
 async function handleStewardshipManualIncomeCreate(request, env, parishId) {
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = await requireStewardshipGivingAccess(request, env, parishId);
   if (gate) return gate;
   const body = await request.json().catch(() => null);
   if (!body) return json({ error: 'Invalid request body.' }, { status: 400 });
@@ -657,9 +640,7 @@ async function handleStewardshipManualIncomeCreate(request, env, parishId) {
   });
 }
 async function handleStewardshipManualIncomeDelete(request, env, parishId, entryId) {
-  const auth = await verifyParishDashboard(request, env, parishId);
-  if (!auth) return unauthorized();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = await requireStewardshipGivingAccess(request, env, parishId);
   if (gate) return gate;
   if (!entryId) return json({ error: 'Missing entry id.' }, { status: 400 });
   if (entryId.startsWith('outside_'))

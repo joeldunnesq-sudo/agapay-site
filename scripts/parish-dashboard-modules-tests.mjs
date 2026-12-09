@@ -179,8 +179,7 @@ for (const name of [
   'startSubscriptionCheckout',
   'startStripeOnboarding',
   'givingCatalogSnapshot',
-  'isParishTier',
-  'isParishPlusActive',
+  'parishReportingAvailable',
   'updateStewardshipBadges',
 ]) {
   assert.match(core, new RegExp(`function ${name}\\(`), `${name} must remain shared in the core`);

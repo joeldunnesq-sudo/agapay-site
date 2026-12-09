@@ -1,6 +1,6 @@
 // Generated from src/handlers/stewardship-meeting-api.ts by npm run build:server. Do not edit.
 import { d1All, d1First, d1Run, hasProductionStore, json, missingProductionStoreResponse } from '../lib/core.js';
-import '../lib/entitlements.js';
+import { annualMeetingPacketAccess } from '../lib/entitlements.js';
 import './parish.js';
 import './admin.js';
 import '../lib/core.js';
@@ -17,12 +17,7 @@ import './stewardship-packet-presentation.js';
 import './stewardship-financials.js';
 import './stewardship-communications.js';
 import { STEWARDSHIP_COMING_SOON } from './stewardship-shared.js';
-import {
-  requireParishApiContext,
-  stewardshipPublicStatus,
-  hasStewardshipToolAccess,
-  stewardshipComingSoonJson,
-} from './stewardship-shared.js';
+import { requireParishApiContext, stewardshipPublicStatus, stewardshipComingSoonJson } from './stewardship-shared.js';
 import './stewardship-billing.js';
 import './stewardship.js';
 import './stewardship-meeting-pages.js';
@@ -39,9 +34,12 @@ async function handleParishStewardshipMeetings(request, env, parishId) {
     if (!ctx.ok) return ctx.response;
     const { registration } = ctx;
     if (STEWARDSHIP_COMING_SOON) return stewardshipComingSoonJson();
-    if (!hasStewardshipToolAccess(registration)) {
+    if (!annualMeetingPacketAccess(registration)) {
       return json(
-        { error: 'Stewardship subscription required.', stewardship: stewardshipPublicStatus(registration) },
+        {
+          error: 'Annual Meeting Packets require the Parish plan.',
+          stewardship: stewardshipPublicStatus(registration),
+        },
         { status: 402 }
       );
     }
@@ -137,9 +135,12 @@ async function handleParishStewardshipMeetingDetail(request, env, parishId, meet
     if (!ctx.ok) return ctx.response;
     const { registration } = ctx;
     if (STEWARDSHIP_COMING_SOON) return stewardshipComingSoonJson();
-    if (!hasStewardshipToolAccess(registration)) {
+    if (!annualMeetingPacketAccess(registration)) {
       return json(
-        { error: 'Stewardship subscription required.', stewardship: stewardshipPublicStatus(registration) },
+        {
+          error: 'Annual Meeting Packets require the Parish plan.',
+          stewardship: stewardshipPublicStatus(registration),
+        },
         { status: 402 }
       );
     }

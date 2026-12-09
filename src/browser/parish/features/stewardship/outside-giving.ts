@@ -1,6 +1,6 @@
 'use strict';
 
-/* global financialsState, currentParish, isParishTier, renderGivingMetricsUpgrade, givingMetricsState,
+/* global moduleIncluded, financialsState, currentParish, renderGivingMetricsUpgrade, givingMetricsState,
   stewardshipApi, authHeaders, escapeHtml, escapeAttr, loadGivingMetricsPanel,
   loadStewardshipHealthScorePanel, loadFinancialSnapshotsPanel, outsideRequest,
   resetOutsideParish, outsideGivingState, outsideGiftAction */
@@ -55,7 +55,7 @@ function closeOutsideAgapayGiving() {
 async function loadManualIncomePanel(year?: number, message = '') {
   const pane = document.getElementById('stewardshipManualIncomePane');
   if (!pane || !currentParish) return;
-  if (!isParishTier()) {
+  if (!moduleIncluded('stewardshipHealth')) {
     pane.innerHTML = renderGivingMetricsUpgrade();
     return;
   }
@@ -247,7 +247,7 @@ async function deleteManualIncomeEntry(entryId: string) {
 }
 
 document.addEventListener('agapay:outside-gift-saved', () => {
-  if (!isParishTier()) return;
+  if (!moduleIncluded('stewardshipHealth')) return;
   const pane = document.getElementById('stewardshipManualIncomePane');
   if (pane && !pane.hidden) loadManualIncomePanel();
   loadGivingMetricsPanel();

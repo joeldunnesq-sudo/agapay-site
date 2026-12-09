@@ -10,11 +10,11 @@ import {
   normalizeEmail,
   rateLimit,
 } from '../lib/core.js';
-import { communicationsEnabledFor } from '../lib/entitlements.js';
+import { communicationsEnabledFor, stewardshipToolAccess } from '../lib/entitlements.js';
 import { findRegistrationByParishId } from './parish.js';
 import { verifiedHouseholdAccess } from './koinonia-access.js';
 import { createMinistryCommerceItem, listMinistryCommerceItems, patchMinistryCommerceItem } from './parish-events.js';
-import '../stewardship/attendance.js';
+import { loadAttendanceDelegation } from '../stewardship/attendance.js';
 import { CONTENT_TYPE, GroupMessageAccessError } from './donor-groups-shared.js';
 import {
   privateJson,
@@ -105,7 +105,7 @@ async function isActiveMinistryLeader(env, { parishId, ministryId, personId }) {
   );
   return Boolean(row);
 }
-async function listActiveMinistryGroups(env, { parishId, personId, donorId }) {
+async function listActiveMinistryGroups(env, { parishId, personId, donorId }, attendanceEnabled) {
   const rows = await d1All(
     env,
     `
@@ -136,19 +136,10 @@ async function listActiveMinistryGroups(env, { parishId, personId, donorId }) {
     personId,
     personId
   );
-  let delegatedMinistryId = null;
-  try {
-    const setting = await d1First(
-      env,
-      `
-      SELECT headcount_delegate_ministry_id
-      FROM parish_stewardship_settings
-      WHERE parish_id = ? AND has_stewardship_suite = 1
-    `,
-      parishId
-    );
-    delegatedMinistryId = setting?.headcount_delegate_ministry_id || null;
-  } catch {}
+  const delegation =
+    attendanceEnabled && env.AGAPAY_DB
+      ? await loadAttendanceDelegation({ AGAPAY_DB: env.AGAPAY_DB }, parishId).catch(() => null)
+      : null;
   return Promise.all(
     rows.map(async (row) => {
       const messageRows = await d1All(
@@ -177,7 +168,7 @@ async function listActiveMinistryGroups(env, { parishId, personId, donorId }) {
         imageUrl: row.image_storage_key ? ministryImageDeliveryUrl(row.id) : '',
         imageUpdatedAt: Number(row.image_updated_at || 0),
         role: Number(row.is_leader || 0) === 1 ? 'leader' : 'participant',
-        headcountDelegated: row.id === delegatedMinistryId,
+        headcountDelegated: row.id === delegation?.ministryId,
         messageCount: contentIds.length,
         unreadCount: contentIds.length - readIds.length,
       };
@@ -446,7 +437,9 @@ async function handleDonorGroups(request, env, ctx = null) {
       return privateJson(await listGroupActivity(env, context));
     }
     if (!parts.length && request.method === 'GET') {
-      return privateJson({ groups: await listActiveMinistryGroups(env, context) });
+      return privateJson({
+        groups: await listActiveMinistryGroups(env, context, stewardshipToolAccess(found?.registration)),
+      });
     }
     if (parts.length === 2 && parts[1] === 'overview' && request.method === 'GET')
       return privateJson(await ministryWorkspaceOverview(env, context, parts[0]));
@@ -462,8 +455,11 @@ async function handleDonorGroups(request, env, ctx = null) {
       return privateJson(await deleteMinistryEvent(env, context, parts[0], parts[2]));
     if (parts.length === 4 && parts[1] === 'schedule' && parts[3] === 'attendance' && request.method === 'PATCH')
       return privateJson(await recordMinistryAttendance(request, env, context, parts[0], parts[2]));
-    if (parts.length === 2 && parts[1] === 'headcount' && request.method === 'PATCH')
+    if (parts.length === 2 && parts[1] === 'headcount' && request.method === 'PATCH') {
+      if (!stewardshipToolAccess(found?.registration))
+        throw new GroupMessageAccessError('Stewardship is not active for this parish.', 403);
       return privateJson(await recordDelegatedParishHeadcount(request, env, context, parts[0]));
+    }
     if (parts.length === 2 && parts[1] === 'resources' && request.method === 'GET')
       return privateJson(await listMinistryResources(env, context, parts[0]));
     if (parts.length === 2 && parts[1] === 'resources' && request.method === 'POST')

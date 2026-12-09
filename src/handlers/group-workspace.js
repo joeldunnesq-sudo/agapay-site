@@ -267,7 +267,7 @@ async function recordDelegatedParishHeadcount(request, env, context, ministryId)
       ON m.id = s.headcount_delegate_ministry_id
      AND m.parish_id = s.parish_id
      AND m.status = 'active'
-    WHERE s.parish_id = ? AND m.id = ? AND s.has_stewardship_suite = 1
+    WHERE s.parish_id = ? AND m.id = ?
     LIMIT 1
   `,
     context.parishId,

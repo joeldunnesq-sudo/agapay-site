@@ -26,7 +26,7 @@ type ImportBody = {
 type Dependencies = typeof defaultDependencies;
 import { postServiceInvoices } from '../accounting/service-costs.js';
 import { getBearerToken, hasProductionStore, json, missingProductionStoreResponse, unauthorized } from '../lib/core.js';
-import { accountingEnabledFor, stewardshipToolAccess } from '../lib/entitlements.js';
+import { accountingEnabledFor, annualMeetingPacketAccess, stewardshipToolAccess } from '../lib/entitlements.js';
 import { fundActivity, statementOfActivities } from '../accounting/index.js';
 import { upsertStewardshipFinancialSnapshot } from '../stewardship/financial-snapshots.js';
 import { resolveAccountingDatabaseForParish } from './accounting-ledger.js';
@@ -41,6 +41,7 @@ export const STEWARDSHIP_ACCOUNTING_READER = Object.freeze({
 const defaultDependencies = Object.freeze({
   postServiceInvoices,
   accountingEnabledFor,
+  annualMeetingPacketAccess,
   findRegistrationByParishId,
   fundActivity,
   hasProductionStore,
@@ -182,6 +183,8 @@ export async function handleStewardshipAccountingBridge(
       return json(await readAccountingSnapshot(env, parishId, found.registration, requestedPeriod(url), deps));
     }
     if (importing && request.method === 'POST') {
+      if (!deps.annualMeetingPacketAccess(found.registration))
+        return json({ error: 'Annual Meeting Packets require the Parish plan.' }, { status: 403 });
       const body = (await request.json().catch(() => null)) as ImportBody | null;
       if (!body) return json({ error: 'Invalid JSON' }, { status: 400 });
       const period = requestedPeriod(url, body);

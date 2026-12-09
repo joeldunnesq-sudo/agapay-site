@@ -193,12 +193,14 @@ async function setAttendanceDelegate(env, { parishId, ministryId }) {
   }
   await env.AGAPAY_DB.prepare(
     `
-    UPDATE parish_stewardship_settings
-    SET headcount_delegate_ministry_id = ?, updated_at = datetime('now')
-    WHERE parish_id = ?
+    INSERT INTO parish_stewardship_settings (parish_id, headcount_delegate_ministry_id)
+    VALUES (?, ?)
+    ON CONFLICT(parish_id) DO UPDATE SET
+      headcount_delegate_ministry_id = excluded.headcount_delegate_ministry_id,
+      updated_at = datetime('now')
   `
   )
-    .bind(normalizedMinistryId, parishId)
+    .bind(parishId, normalizedMinistryId)
     .run();
   return loadAttendanceDelegation(env, parishId);
 }

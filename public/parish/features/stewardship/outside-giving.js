@@ -36,7 +36,7 @@ function closeOutsideAgapayGiving() {
 async function loadManualIncomePanel(year, message = '') {
   const pane = document.getElementById('stewardshipManualIncomePane');
   if (!pane || !currentParish) return;
-  if (!isParishTier()) {
+  if (!moduleIncluded('stewardshipHealth')) {
     pane.innerHTML = renderGivingMetricsUpgrade();
     return;
   }
@@ -218,7 +218,7 @@ async function deleteManualIncomeEntry(entryId) {
   }
 }
 document.addEventListener('agapay:outside-gift-saved', () => {
-  if (!isParishTier()) return;
+  if (!moduleIncluded('stewardshipHealth')) return;
   const pane = document.getElementById('stewardshipManualIncomePane');
   if (pane && !pane.hidden) loadManualIncomePanel();
   loadGivingMetricsPanel();

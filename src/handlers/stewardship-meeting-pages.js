@@ -1,6 +1,6 @@
 // Generated from src/handlers/stewardship-meeting-pages.ts by npm run build:server. Do not edit.
 import { d1First, d1Run, hasProductionStore, json, missingProductionStoreResponse, unauthorized } from '../lib/core.js';
-import '../lib/entitlements.js';
+import { annualMeetingPacketAccess } from '../lib/entitlements.js';
 import { absoluteWebsiteUrl } from './parish.js';
 import './admin.js';
 import '../lib/core.js';
@@ -10,7 +10,7 @@ import { packetPreviewHtml } from './stewardship-packet-presentation.js';
 import './stewardship-financials.js';
 import './stewardship-communications.js';
 import { STEWARDSHIP_COMING_SOON } from './stewardship-shared.js';
-import { requireParishContext, hasStewardshipToolAccess, stewardshipComingSoonHtml } from './stewardship-shared.js';
+import { requireParishContext, stewardshipComingSoonHtml } from './stewardship-shared.js';
 import './stewardship-billing.js';
 import { handleStewardshipHome } from './stewardship.js';
 import './stewardship-meeting-api.js';
@@ -34,7 +34,7 @@ async function handleStewardshipMeetingNew(request, env) {
       headers: { 'Content-Type': 'text/html;charset=utf-8' },
     });
   }
-  if (!hasStewardshipToolAccess(registration)) {
+  if (!annualMeetingPacketAccess(registration)) {
     return Response.redirect(absoluteWebsiteUrl(env.AGAPAY_PUBLIC_URL) + '/parish/stewardship', 303);
   }
   if (request.method === 'GET') {
@@ -88,7 +88,7 @@ async function handleStewardshipMeetingEdit(request, env, meetingId) {
       headers: { 'Content-Type': 'text/html;charset=utf-8' },
     });
   }
-  if (!hasStewardshipToolAccess(registration)) {
+  if (!annualMeetingPacketAccess(registration)) {
     return Response.redirect(absoluteWebsiteUrl(env.AGAPAY_PUBLIC_URL) + '/parish/stewardship', 303);
   }
   const meeting = await d1First(
@@ -159,7 +159,7 @@ async function handleStewardshipMeetingPreview(request, env, meetingId) {
       headers: { 'Content-Type': 'text/html;charset=utf-8' },
     });
   }
-  if (!hasStewardshipToolAccess(registration)) {
+  if (!annualMeetingPacketAccess(registration)) {
     return Response.redirect(absoluteWebsiteUrl(env.AGAPAY_PUBLIC_URL) + '/parish/stewardship', 303);
   }
   const meeting = await d1First(
@@ -200,7 +200,7 @@ async function handleStewardshipMeetingPdf(request, env, meetingId) {
       headers: { 'Content-Type': 'text/html;charset=utf-8' },
     });
   }
-  if (!hasStewardshipToolAccess(registration)) {
+  if (!annualMeetingPacketAccess(registration)) {
     return unauthorized('Stewardship subscription required');
   }
   const meeting = await d1First(

@@ -125,8 +125,8 @@ for (const r of [null, undefined, { subscriptionTier: 'starter' }])
   assert.deepEqual(parishLifeExperienceFor(r), { communicationsEnabled: false, label: 'Today' });
 assert.deepEqual(
   parishLifeExperienceFor({}),
-  { communicationsEnabled: true, label: 'Koinonia' },
-  'preserve existing empty-registration entitlement fallback'
+  { communicationsEnabled: false, label: 'Today' },
+  'a parish without a recognized plan must not receive Communications access'
 );
 assert.deepEqual(parishLifeExperienceFor({ subscriptionTier: 'parish', subscriptionStatus: 'active' }), {
   communicationsEnabled: true,

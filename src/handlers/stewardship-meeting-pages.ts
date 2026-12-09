@@ -12,7 +12,7 @@ import type {
 
 import { d1First, d1Run, hasProductionStore, json, missingProductionStoreResponse, unauthorized } from '../lib/core.js';
 
-import '../lib/entitlements.js';
+import { annualMeetingPacketAccess } from '../lib/entitlements.js';
 
 import { absoluteWebsiteUrl } from './parish.js';
 
@@ -30,7 +30,7 @@ import './stewardship-financials.js';
 
 import './stewardship-communications.js';
 import { STEWARDSHIP_COMING_SOON } from './stewardship-shared.js';
-import { requireParishContext, hasStewardshipToolAccess, stewardshipComingSoonHtml } from './stewardship-shared.js';
+import { requireParishContext, stewardshipComingSoonHtml } from './stewardship-shared.js';
 import './stewardship-billing.js';
 import { handleStewardshipHome } from './stewardship.js';
 import './stewardship-meeting-api.js';
@@ -61,7 +61,7 @@ export async function handleStewardshipMeetingNew(request: Request, env: Steward
     });
   }
 
-  if (!hasStewardshipToolAccess(registration)) {
+  if (!annualMeetingPacketAccess(registration)) {
     return Response.redirect(absoluteWebsiteUrl(env.AGAPAY_PUBLIC_URL) + '/parish/stewardship', 303);
   }
 
@@ -125,7 +125,7 @@ export async function handleStewardshipMeetingEdit(request: Request, env: Stewar
     });
   }
 
-  if (!hasStewardshipToolAccess(registration)) {
+  if (!annualMeetingPacketAccess(registration)) {
     return Response.redirect(absoluteWebsiteUrl(env.AGAPAY_PUBLIC_URL) + '/parish/stewardship', 303);
   }
 
@@ -212,7 +212,7 @@ export async function handleStewardshipMeetingPreview(
     });
   }
 
-  if (!hasStewardshipToolAccess(registration)) {
+  if (!annualMeetingPacketAccess(registration)) {
     return Response.redirect(absoluteWebsiteUrl(env.AGAPAY_PUBLIC_URL) + '/parish/stewardship', 303);
   }
 
@@ -260,7 +260,7 @@ export async function handleStewardshipMeetingPdf(request: Request, env: Steward
     });
   }
 
-  if (!hasStewardshipToolAccess(registration)) {
+  if (!annualMeetingPacketAccess(registration)) {
     return (unauthorized as (...ignored: unknown[]) => Response)('Stewardship subscription required');
   }
 

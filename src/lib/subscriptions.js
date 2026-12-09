@@ -202,6 +202,7 @@ const subscriptionTiers = [
     modules: {
       givingPlus: false,
       stewardshipHealth: false,
+      annualMeetingPackets: false,
       sacraments: false,
       directory: false,
       library: false,
@@ -226,6 +227,7 @@ const subscriptionTiers = [
     modules: {
       givingPlus: true,
       stewardshipHealth: true,
+      annualMeetingPackets: false,
       sacraments: false,
       directory: true,
       library: true,
@@ -251,6 +253,7 @@ const subscriptionTiers = [
     modules: {
       givingPlus: true,
       stewardshipHealth: true,
+      annualMeetingPackets: true,
       sacraments: true,
       directory: true,
       library: true,
@@ -272,6 +275,7 @@ const subscriptionTiers = [
     modules: {
       givingPlus: true,
       stewardshipHealth: true,
+      annualMeetingPackets: true,
       sacraments: true,
       directory: true,
       library: true,
@@ -293,6 +297,7 @@ const subscriptionTiers = [
     modules: {
       givingPlus: true,
       stewardshipHealth: false,
+      annualMeetingPackets: false,
       sacraments: false,
       directory: false,
       library: false,

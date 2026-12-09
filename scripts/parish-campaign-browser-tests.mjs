@@ -26,10 +26,11 @@ const existing = {
   updates: [previousUpdate],
 };
 const other = { id: 'outreach', name: 'Outreach', status: 'paused', goalCents: 0, updates: [], customMetadata: 'keep' };
-const campaignParish = (campaigns) => ({
+const campaignParish = (campaigns, givingPlus = true) => ({
   ...parish,
-  subscriptionTier: 'giving',
-  subscriptionTierLabel: 'Give +',
+  subscriptionTier: givingPlus ? 'giving' : 'starter',
+  subscriptionTierLabel: givingPlus ? 'Give +' : 'Give',
+  entitlements: { givingFeatures: { branding: givingPlus, starterDesignatedFund: true } },
   campaigns,
   onboarding: { enabled: true, state: 'LIVE' },
 });
@@ -75,7 +76,7 @@ async function saved(page) {
 }
 
 try {
-  let latest = { ...campaignParish([]), subscriptionTier: 'starter', subscriptionTierLabel: 'Give' };
+  let latest = campaignParish([], false);
   await scenario(
     'empty list, escaped names, status, progress, links, and live dashboard refresh',
     () => ({ parish: latest }),

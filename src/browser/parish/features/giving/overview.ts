@@ -1,5 +1,7 @@
 'use strict';
 
+/* global moduleIncluded */
+
 // These contracts describe the existing JSON boundary, without runtime validation.
 interface ParishGivingSummaryView {
   readonly dataSource?: unknown;
@@ -20,8 +22,6 @@ interface ParishGivingSummaryResponse {
   readonly summary?: ParishGivingSummaryView | null;
 }
 declare function loadStripeVolume(): void;
-declare function isParishTier(): boolean;
-declare function isParishPlusActive(): boolean;
 declare function moneyFull(cents: unknown): string;
 
 // Giving overview; read shared identity and catalog state only when actions run.
@@ -79,7 +79,7 @@ async function loadGivingCouncilOverview(): Promise<void> {
   const progress = document.getElementById('pdxCouncilProgress')!;
   const body = document.getElementById('pdxCouncilBody')!;
   const retry = document.getElementById('pdxCouncilRetry') as HTMLButtonElement;
-  actions.hidden = !parishId || (!isParishTier() && !isParishPlusActive());
+  actions.hidden = !parishId || !moduleIncluded('stewardshipHealth');
   if (actions.hidden || !parishId) {
     if (dialog.open) dialog.close();
     return;

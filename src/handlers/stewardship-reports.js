@@ -44,10 +44,9 @@ async function handleStewardshipMonthlyReport(
       { status: 401, headers: { 'Content-Type': 'text/html;charset=utf-8' } }
     );
   }
-  const gate = await requireStewardshipFeature(env, parishId);
+  const registration = authFound.registration;
+  const gate = requireStewardshipFeature(registration);
   if (gate) return gate;
-  const found = await findRegistrationByParishId(env, parishId);
-  const registration = found?.registration || {};
   const parishName = registration.parishName || registration.name || 'Parish';
   const url = new URL(request.url);
   const now = /* @__PURE__ */ new Date();
@@ -318,7 +317,7 @@ async function handleStewardshipMonthlyFinancialReport(
   if (!parishId || !token) return expired();
   const found = await findRegistrationByParishId(env, parishId);
   if (!found || !(await verifyParishDashboardBearer(found.registration, token))) return expired();
-  const gate = await requireStewardshipFeature(env, parishId);
+  const gate = requireStewardshipFeature(found.registration);
   if (gate) return gate;
   const period = councilReportPeriod(url);
   if (!period) return json({ error: 'Choose a valid report month and matching year.' }, { status: 422 });

@@ -1,8 +1,4 @@
-import type {
-  StewardshipEnvironment,
-  StewardshipRegistration,
-  MeetingPayload,
-} from './stewardship-composition-contracts.js';
+import type { StewardshipEnvironment } from './stewardship-composition-contracts.js';
 
 // src/handlers/stewardship.js
 // AGAPAY Stewardship module — Parish-tier annual meeting packet builder.
@@ -10,23 +6,15 @@ import type {
 // Parish auth is already verified by requireAdmin / requireParish helpers in parish.js
 // before these handlers are called.
 
-import {
-  hasActiveStewardshipComp,
-  hasProductionStore,
-  json,
-  missingProductionStoreResponse,
-  unauthorized,
-} from '../lib/core.js';
+import { hasProductionStore, json, missingProductionStoreResponse, unauthorized } from '../lib/core.js';
 
 import '../lib/entitlements.js';
 
-import { absoluteWebsiteUrl, saveRegistrationRecord, findRegistrationByParishId } from './parish.js';
+import { absoluteWebsiteUrl } from './parish.js';
 
 import { requireAdmin } from './admin.js';
 
 import '../lib/core.js';
-
-import { parseJsonBody } from './stewardship-http.js';
 
 import { billingHtml } from './stewardship-presentation.js';
 
@@ -69,67 +57,11 @@ export async function stripePlatformPost(env: StewardshipEnvironment, path: stri
 
 export async function handleAdminGrantStewardshipComp(request: Request, env: StewardshipEnvironment) {
   if (!(await requireAdmin(request, env))) return unauthorized();
-  if (!hasProductionStore(env)) return missingProductionStoreResponse();
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, { status: 405 });
-
-  const body = (await parseJsonBody(request)) as MeetingPayload | null;
-  const parishId = String(body?.parishId || '').trim();
-  if (!parishId) return json({ error: 'parishId is required.' }, { status: 400 });
-
-  const found = await findRegistrationByParishId<StewardshipRegistration>(env, parishId);
-  if (!found) return json({ error: 'Parish not found.' }, { status: 404 });
-  const { registration } = found;
-
-  if (hasActiveStewardshipComp(registration)) {
-    return json(
-      {
-        error: 'This parish already has an active AGAPAY Parish + comp grant.',
-        comp: registration.stewardshipComp,
-      },
-      { status: 409 }
-    );
-  }
-
-  // Check-then-increment against the cap. This isn't perfectly atomic under
-  // true concurrent requests, but grants are a rare, admin-only, manual
-  // action — the realistic risk of two simultaneous grants racing past the
-  // cap is effectively zero for this use case.
-  const currentCountRaw = await env.AGAPAY_REGISTRATIONS!.get(STEWARDSHIP_COMP_PROMO_KV_KEY);
-  const currentCount = parseInt(currentCountRaw || '0', 10) || 0;
-  if (currentCount >= STEWARDSHIP_COMP_PROMO_LIMIT) {
-    return json(
-      {
-        error: `The founding ${STEWARDSHIP_COMP_PROMO_LIMIT} free-year promo has already been fully claimed.`,
-        claimed: currentCount,
-        limit: STEWARDSHIP_COMP_PROMO_LIMIT,
-      },
-      { status: 409 }
-    );
-  }
-
-  const now = new Date();
-  const expires = new Date(now);
-  expires.setFullYear(expires.getFullYear() + 1);
-
-  registration.stewardshipComp = {
-    active: true,
-    code: STEWARDSHIP_COMP_PROMO_CODE,
-    grantedAt: now.toISOString(),
-    expiresAt: expires.toISOString(),
-    grantedBy: 'admin',
-  };
-  await saveRegistrationRecord(env, found.key, registration);
-
-  const newCount = currentCount + 1;
-  await env.AGAPAY_REGISTRATIONS!.put(STEWARDSHIP_COMP_PROMO_KV_KEY, String(newCount));
-
-  return json({
-    ok: true as const,
-    parishId,
-    comp: registration.stewardshipComp,
-    claimed: newCount,
-    remaining: Math.max(0, STEWARDSHIP_COMP_PROMO_LIMIT - newCount),
-  });
+  return json(
+    { error: 'Separate Stewardship grants are retired. Feature access follows the parish’s current plan.' },
+    { status: 410 }
+  );
 }
 
 // GET /api/admin/stewardship/comp-status

@@ -266,6 +266,7 @@ export const subscriptionTiers: SubscriptionTierDefinition[] = [
     modules: {
       givingPlus: false,
       stewardshipHealth: false,
+      annualMeetingPackets: false,
       sacraments: false,
       directory: false,
       library: false,
@@ -290,6 +291,7 @@ export const subscriptionTiers: SubscriptionTierDefinition[] = [
     modules: {
       givingPlus: true,
       stewardshipHealth: true,
+      annualMeetingPackets: false,
       sacraments: false,
       directory: true,
       library: true,
@@ -315,6 +317,7 @@ export const subscriptionTiers: SubscriptionTierDefinition[] = [
     modules: {
       givingPlus: true,
       stewardshipHealth: true,
+      annualMeetingPackets: true,
       sacraments: true,
       directory: true,
       library: true,
@@ -336,6 +339,7 @@ export const subscriptionTiers: SubscriptionTierDefinition[] = [
     modules: {
       givingPlus: true,
       stewardshipHealth: true,
+      annualMeetingPackets: true,
       sacraments: true,
       directory: true,
       library: true,
@@ -357,6 +361,7 @@ export const subscriptionTiers: SubscriptionTierDefinition[] = [
     modules: {
       givingPlus: true,
       stewardshipHealth: false,
+      annualMeetingPackets: false,
       sacraments: false,
       directory: false,
       library: false,
