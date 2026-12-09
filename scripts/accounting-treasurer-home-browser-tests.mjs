@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { PDFDocument } from 'pdf-lib';
+import { readFile } from 'node:fs/promises';
 import { openParishFixture, parish } from './lib/parish-browser-fixture.mjs';
 
 const bank = { id: 'checking', name: 'Operating checking', ledgerAccountId: 'bank-ledger' };
@@ -114,6 +116,7 @@ try {
           startDate: '2026-01-01',
           endDate: '2026-10-31',
           totals: { revenue: 156000, expenses: 62000, changeInNetAssets: 94000 },
+          rows: [{ accountNumber: '4000', accountId: 'acct_4000', category: 'revenue', amount: 140000 }, { accountNumber: '4300', category: 'revenue', amount: 16000 }, { accountNumber: '5000', accountName: 'Private expense details', category: 'expense', amount: 62000 }],
         },
       },
       '/reports/statement-of-financial-position': { report: { totals: { assets: 243580, liabilities: 58120, netAssets: 185460 } } },
@@ -448,6 +451,14 @@ try {
     };
     api['/accounting/migration/sessions'] = { body: { sessions: [] } };
     api['/stewardship/attendance'] = { body: { points: [], summary: {}, range: { weeks: 52 } } };
+    const fundActivityRead = api['/accounting/reports/fund-activity'];
+    api['/accounting/reports/fund-activity'] = (request) => {
+      const url = new URL(request.url());
+      if (url.searchParams.get('from') === '2026-10-01') {
+        return { body: { report: { rows: [{ fundId: fund.id, name: fund.name, restrictionType: 'unrestricted', endingBalance: 94000 }, { name: 'Building reserve', restrictionType: 'donor_restricted_temporary', endingBalance: 76000 }] } } };
+      }
+      return typeof fundActivityRead === 'function' ? fundActivityRead(request) : fundActivityRead;
+    };
     const fixture = await openParishFixture(
       browser,
       () => ({
@@ -666,6 +677,20 @@ try {
         assert.ok(await track.evaluate((node) => node.getBoundingClientRect().height > 0));
       }
       await printWindow.close();
+      await reportsNav.click();
+      await page.getByRole('button', { name: /^Congregation Finance Summary/ }).click();
+      const summary = pane.locator('.acct-congregation-sheet');
+      await summary.getByText('$1,400', { exact: true }).waitFor();
+      await summary.getByText('$620', { exact: true }).waitFor();
+      await summary.getByText('Building reserve', { exact: true }).waitFor();
+      assert.equal(await summary.getByText('General Operating Fund', { exact: true }).count(), 0);
+      assert.equal(await summary.getByText('Private expense details', { exact: true }).count(), 0);
+      const download = page.waitForEvent('download');
+      await pane.getByRole('button', { name: 'Download PDF', exact: true }).click();
+      const financePdf = await download;
+      assert.equal(financePdf.suggestedFilename(), 'congregation-finance-2026-10.pdf');
+      assert.equal((await PDFDocument.load(await readFile(await financePdf.path()))).getPageCount(), 1);
+
       await accountingNav.click();
       if (parishTier) {
         await pane.getByRole('button', { name: 'Close the books' }).click();

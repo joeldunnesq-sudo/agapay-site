@@ -41,6 +41,7 @@ declare module '*pdf-lib-1.17.1.esm.min.js' {
     addPage(page: PDFPage): PDFPage;
     registerFontkit(fontkit: unknown): void;
     embedFont(bytes: ArrayBuffer | Uint8Array, options: { subset: boolean }): Promise<PDFFont>;
+    embedFont(font: 'Times-Bold'): Promise<PDFFont>;
     setTitle(value: string): void;
     setAuthor(value: string): void;
     setCreator(value: string): void;
@@ -49,6 +50,7 @@ declare module '*pdf-lib-1.17.1.esm.min.js' {
     getPages(): PDFPage[];
     save(): Promise<Uint8Array>;
   }
+  export const StandardFonts: { readonly TimesRomanBold: 'Times-Bold' };
   export const PDFDocument: {
     create(): Promise<PDFDocumentInstance>;
     load(bytes: Uint8Array): Promise<PDFDocumentInstance>;

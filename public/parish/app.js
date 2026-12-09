@@ -50,11 +50,18 @@ function switchTab(tab, recordHistory = true) {
   if (tab === 'commerce') tab = 'bookstore';
   if (tab === 'funds') tab = 'options';
   if (tab === 'accounting-reports' && !parishReportingAvailable()) tab = 'accounting-reports-books';
-  if (['accounting-reports-books', 'accounting-reports-council'].includes(tab) && !accountingReportsAvailable()) {
+  if (
+    ['accounting-reports-books', 'accounting-reports-council', 'accounting-reports-congregation'].includes(tab) &&
+    !accountingReportsAvailable()
+  ) {
     tab = parishReportingAvailable() ? 'accounting-reports' : 'accounting';
   }
   const routeTab = tab;
-  const protectedReport = ['accounting-reports-books', 'accounting-reports-council'].includes(tab);
+  const protectedReport = [
+    'accounting-reports-books',
+    'accounting-reports-council',
+    'accounting-reports-congregation',
+  ].includes(tab);
   const navigationTab = protectedReport ? 'accounting-reports' : tab;
   if (protectedReport) tab = 'accounting';
   const panel = document.getElementById('tab-' + tab);
@@ -135,7 +142,13 @@ function switchTab(tab, recordHistory = true) {
   if (tab === 'library') loadRegisteredParishFeature('library');
   if (tab === 'communications') loadRegisteredParishFeature('koinonia');
   const accountingEntry =
-    routeTab === 'accounting-reports-council' ? 'council' : protectedReport ? 'reports' : 'overview';
+    routeTab === 'accounting-reports-congregation'
+      ? 'congregation'
+      : routeTab === 'accounting-reports-council'
+        ? 'council'
+        : protectedReport
+          ? 'reports'
+          : 'overview';
   const accountingLoad = tab === 'accounting' ? loadRegisteredParishFeature('accounting', accountingEntry) : null;
   if (tab === 'bookstore') loadRegisteredParishFeature('commerce');
   content?.scrollTo({ top: 0, behavior: 'smooth' });

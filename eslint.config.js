@@ -1730,6 +1730,12 @@ export default [
     },
   },
   {
+    files: ['src/browser/parish/features/accounting/congregation.ts'],
+    rules: {
+      '@typescript-eslint/no-unused-vars': ['error', { varsIgnorePattern: '^renderCongregationFinance$' }],
+    },
+  },
+  {
     files: ['src/browser/parish/features/accounting/treasurer.ts'],
     rules: {
       '@typescript-eslint/no-unused-vars': [

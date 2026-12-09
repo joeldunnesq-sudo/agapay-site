@@ -355,6 +355,12 @@ function mountParishReportingWorkspace(workspace) {
                   <span class="parish-report-launcher-copy"><strong>Giving &amp; Pledges</strong><small>See pledge progress and giving by fund.</small></span><b aria-hidden="true">→</b>
                 </button>
               </li>
+              <li id="parishReportsCongregation" hidden>
+                <button type="button" onclick="switchTab('accounting-reports-congregation')">
+                  <span class="parish-report-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/></svg></span>
+                  <span class="parish-report-launcher-copy"><strong>Congregation Finance Summary</strong><small>A one-page PDF for the parish bulletin board.</small></span><b aria-hidden="true">→</b>
+                </button>
+              </li>
               <li>
                 <button type="button" aria-expanded="false" aria-controls="parish-report-diocesan" onclick="selectParishReportingTool(this)">
                   <span class="parish-report-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM14 3v5h5M8 17v-3m4 3v-6m4 6v-4"/></svg></span>
@@ -435,9 +441,11 @@ function mountParishReportingWorkspace(workspace) {
   `;
   const monthly = workspace.querySelector('#parishReportsMonthly');
   if (monthly) monthly.hidden = accountingReportsAvailable();
-  workspace.querySelectorAll('#parishReportsAccounting, #parishReportsCouncil').forEach((entry) => {
-    entry.hidden = !accountingReportsAvailable();
-  });
+  workspace
+    .querySelectorAll('#parishReportsAccounting, #parishReportsCouncil, #parishReportsCongregation')
+    .forEach((entry) => {
+      entry.hidden = !accountingReportsAvailable();
+    });
 }
 function loadParishReporting() {
   const workspace = document.getElementById('tab-accounting-reports');

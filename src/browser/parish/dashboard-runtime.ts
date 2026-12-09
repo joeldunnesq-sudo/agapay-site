@@ -246,7 +246,10 @@ document.getElementById('openParishSections')?.addEventListener('click', openPar
 
 function parishDashboardNavigationItem(tab: ParishDashboardSection) {
   return document.getElementById(
-    'nav-' + (['accounting-reports-books', 'accounting-reports-council'].includes(tab) ? 'accounting-reports' : tab)
+    'nav-' +
+      (['accounting-reports-books', 'accounting-reports-council', 'accounting-reports-congregation'].includes(tab)
+        ? 'accounting-reports'
+        : tab)
   );
 }
 

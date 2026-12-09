@@ -54,6 +54,7 @@ export const pageAssets = Object.freeze([
   '/parish/features/accounting/ledger.js',
   '/parish/features/accounting/banking.js',
   '/parish/features/accounting/treasurer.js',
+  '/parish/features/accounting/congregation.js',
   '/parish/features/accounting/workspace.js',
   '/parish/features/accounting/assets.js',
   '/parish/features/accounting/reports.js',
