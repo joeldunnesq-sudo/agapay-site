@@ -117,7 +117,7 @@ const workflowCards = html.match(
 )[1];
 assert.deepEqual(
   Array.from(workflowCards.matchAll(/<h3>([^<]+)<\/h3>/g), ([, heading]) => heading),
-  ['Report on parish giving', 'Track stewardship trends', 'Manage parish households', 'Review sacrament requests']
+  ['Report on parish giving', 'Track stewardship trends', 'Manage parish directory', 'Review sacrament requests']
 );
 assert.match(workflowCards, /src="\/images\/app\/screenshots\/parish-stewardship-health\.webp"/);
 const expectedRoomOrder = ['home', 'give', 'bookstore', 'directory', 'sacraments'];
