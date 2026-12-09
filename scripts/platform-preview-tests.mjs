@@ -48,8 +48,9 @@ assert.match(
 );
 assert.ok(
   html.indexOf('class="op-jurisdictions"') > html.indexOf('class="op-hero"') &&
-    html.indexOf('class="op-jurisdictions"') < html.indexOf('class="op-statement op-verse-band"'),
-  'canonical-jurisdiction trust bar should sit directly between the hero and scripture'
+    html.indexOf('class="op-jurisdictions"') < html.indexOf('id="pillars"') &&
+    html.indexOf('id="pillars"') < html.indexOf('class="op-statement op-verse-band"'),
+  'parish software should follow the hero and jurisdiction bar, before the scripture section'
 );
 assert.match(
   html,
@@ -64,10 +65,9 @@ assert.match(
 assert.ok(
   html.indexOf('class="op-statement op-verse-band"') < html.indexOf('id="connected-system"') &&
     html.indexOf('id="connected-system"') < html.indexOf('class="op-statement op-positioning"') &&
-    html.indexOf('How Work Gets Done') < html.indexOf('id="pillars"') &&
-    html.indexOf('id="pillars"') < html.indexOf('id="giving-impact"') &&
+    html.indexOf('How Work Gets Done') < html.indexOf('id="giving-impact"') &&
     html.indexOf('id="giving-impact"') < html.indexOf('id="install-app"'),
-  'connected system should follow scripture, with Platform and giving impact between ministry oversight and app installation'
+  'connected system should follow scripture, with giving impact between ministry oversight and app installation'
 );
 assert.match(
   html,
