@@ -27,6 +27,7 @@ import {
 import { parishLifeAvailableFor } from './lib/parish-life-access.js';
 import { runScheduledAccountingIntegrity } from './accounting/integrity/scheduler.js';
 import { sweepAccountingBackupRetention } from './accounting/backup-retention.js';
+import { handleParishAccountingReports } from './handlers/parish-accounting-reports.js';
 import { handleParishPortability } from './handlers/parish-portability.js';
 import { runRecoveryJobs } from './recovery/maintenance.js';
 import { withScheduledD1Retries } from './operations/scheduled-d1-retries.js';
@@ -554,6 +555,10 @@ export default withRequestDiagnostics({
 
     const privilegedMfaGate = await enforcePrivilegedMfa(request, env, url);
     if (privilegedMfaGate) return privilegedMfaGate;
+
+    const accountingReportRoute = url.pathname.match(/^\/api\/parish\/dashboard\/([^/]+)\/accounting-reports(\/.*)$/);
+    if (accountingReportRoute)
+      return handleParishAccountingReports(request, env, decodeURIComponent(accountingReportRoute[1]), accountingReportRoute[2]);
 
     const portabilityRoute = url.pathname.match(/^\/api\/parish\/dashboard\/([^/]+)\/portability(\/.*)?$/);
     if (portabilityRoute)

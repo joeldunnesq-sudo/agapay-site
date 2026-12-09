@@ -62,7 +62,7 @@ async function workspaceReference(db: AccountingHttpDatabase) {
   };
 }
 
-function reportRequest(path: string, url: URL, db: AccountingHttpDatabase, actor: AccountingHttpActor) {
+export function reportRequest(path: string, url: URL, db: AccountingHttpDatabase, actor: AccountingHttpActor) {
   const startDate = url.searchParams.get('from') || yearStart();
   const endDate = url.searchParams.get('to') || today();
   const fundId = url.searchParams.get('fundId') || '';

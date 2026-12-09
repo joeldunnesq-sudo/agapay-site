@@ -492,6 +492,7 @@ function syncAccountingWorkspaceNavigation() {
 }
 
 function renderAccountingPane() {
+  if (accountingReportPage) return renderParishAccountingReportPane();
   const pane = document.getElementById('accountingPane') as HTMLElement;
   if (!pane) return;
   syncAccountingExperienceChrome();
@@ -736,6 +737,7 @@ function applyAccountingRegisterDefaultFund(accountSelect: HTMLSelectElement) {
 }
 
 function setAccountingView(view: string, onHome = false): void | Promise<void> {
+  if (accountingReportPage) return;
   const request = ++accountingViewRequest;
   if (view !== 'payables') accountingOverviewBillFilter = '';
   if (accountingPreviewOnly()) {
@@ -832,7 +834,7 @@ async function openAccountingSimpleBill(trigger?: string) {
   await openAccountingBills(trigger);
   if (accountingView === 'payables' && accountingPayablesView === 'bills') showAccountingBillForm();
 }
-async function loadAccountingTab(force = false) {
+async function loadAccountingTab(force = false, isCurrent = () => activeTab === 'accounting') {
   const pane = document.getElementById('accountingPane') as HTMLElement;
   if (!pane || !currentParish?.parishId) return;
   if (accountingPreviewOnly()) {
@@ -865,6 +867,7 @@ async function loadAccountingTab(force = false) {
   pane.innerHTML = '<p class="sw-tool-loading">Loading Accounting...</p>';
   try {
     if (typeof accountingActivationGuard === 'function' && (await accountingActivationGuard(pane))) return;
+    if (!isCurrent()) return;
     const [
       setupRes,
       referenceRes,
@@ -906,7 +909,7 @@ async function loadAccountingTab(force = false) {
     const activity = activityRes?.ok
       ? await (activityRes.json().catch(() => ({})) as Promise<AccountingWorkspaceResponse>)
       : null;
-    if (currentParish?.parishId !== requestParishId) return;
+    if (!isCurrent() || currentParish?.parishId !== requestParishId) return;
     if (setupRes.status === 401) {
       await renderAccountingAccess();
       return;

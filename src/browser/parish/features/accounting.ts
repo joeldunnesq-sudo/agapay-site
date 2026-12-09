@@ -3,6 +3,20 @@
 // Parish dashboard accounting: accounting.
 // Classic script; preserve global names used by the dashboard and inline actions.
 
+type AccountingReportPage = 'reports' | 'council' | 'congregation';
+
+let accountingReportPage: AccountingReportPage | undefined;
+
+function accountingReportPane() {
+  return accountingReportPage && activeTab === 'accounting-reports'
+    ? document.querySelector<HTMLElement>(`[data-parish-accounting-report="${accountingReportPage}"]:not([hidden])`)
+    : null;
+}
+
+function accountingOutputPane() {
+  return accountingReportPage ? accountingReportPane() : document.getElementById('accountingPane');
+}
+
 let accountingView = 'overview';
 let accountingOverviewSummaries: AccountingOverviewSummaries = { loading: false, loadedAt: '', errors: {} };
 let accountingOverviewFinancials: Record<string, AccountingReport> = {};
@@ -226,7 +240,7 @@ async function lockAccountingWorkspace() {
 
 function accountingApi(path = '') {
   return currentParish?.parishId
-    ? `/api/parish/dashboard/${encodeURIComponent(currentParish.parishId)}/accounting${path}`
+    ? `/api/parish/dashboard/${encodeURIComponent(currentParish.parishId)}/accounting${accountingReportPage ? '-reports' : ''}${path}`
     : '';
 }
 
@@ -273,18 +287,22 @@ function openRequestedAccountingEntry() {
 }
 
 async function loadParishAccounting(force = false) {
-  const pane = document.getElementById('accountingPane');
+  const reportPane = accountingReportPane();
+  const pane = reportPane || document.getElementById('accountingPane');
   const parishId = currentParish?.parishId;
   if (!pane || !parishId) return;
   const request = ++accountingWorkspaceLoadRequest;
   const isCurrent = () =>
-    request === accountingWorkspaceLoadRequest && activeTab === 'accounting' && currentParish?.parishId === parishId;
+    request === accountingWorkspaceLoadRequest &&
+    (reportPane ? accountingReportPane() === reportPane : activeTab === 'accounting') &&
+    currentParish?.parishId === parishId;
   if (!accountingWorkspaceReady) {
-    pane.innerHTML = '<p class="sw-tool-loading" role="status">Loading Accounting…</p>';
+    pane.innerHTML =
+      '<p class="sw-tool-loading" role="status">' + (reportPane ? 'Loading report…' : 'Loading Accounting…') + '</p>';
     accountingWorkspaceReady = window.ParishFeatureRegistry.loadAssets('parish-accounting-workspace-assets')
       .then(() => {
-        pane
-          .closest('.acct-suite-shell')
+        document
+          .getElementById('tab-accounting')
           ?.querySelectorAll<HTMLElement>('.acct-suite-rail, .acct-experience-toggle, .acct-overview-section-nav')
           .forEach((control) => {
             control.inert = false;
@@ -300,11 +318,17 @@ async function loadParishAccounting(force = false) {
   } catch {
     if (isCurrent())
       pane.innerHTML =
-        accountingEmpty('Accounting could not open', 'Try loading the workspace again.') +
-        '<button type="button" class="acct-primary" onclick="loadParishAccounting(true)">Try again</button>';
+        accountingEmpty(
+          reportPane ? 'Report could not open' : 'Accounting could not open',
+          'Try loading this page again.'
+        ) + '<button type="button" class="acct-primary" onclick="loadParishAccounting(true)">Try again</button>';
     return;
   }
   if (!isCurrent()) return;
+  if (reportPane && accountingReportPage) {
+    await loadParishAccountingReport(reportPane, accountingReportPage, isCurrent);
+    return;
+  }
   if (
     !force &&
     pane.dataset.loaded === 'true' &&
@@ -312,7 +336,46 @@ async function loadParishAccounting(force = false) {
     openRequestedAccountingEntry()
   )
     return;
-  await loadAccountingTab(force);
+  await loadAccountingTab(force, isCurrent);
+}
+
+async function loadParishAccountingReport(pane: HTMLElement, view: AccountingReportPage, isCurrent: () => boolean) {
+  pane.innerHTML = '<p class="sw-tool-loading" role="status">Loading report…</p>';
+  try {
+    const setup = await accountingDeskRead<AccountingWorkspaceResponse>('/setup');
+    if (!isCurrent()) return;
+    accountingData = {
+      setup: setup.overview,
+      tier: setup.tier || '',
+      accounts: [],
+      accountCatalog: [],
+      funds: [],
+      ledger: [],
+      reports: {},
+      journals: [],
+      bankAccounts: [],
+      payables: null,
+      budgets: null,
+      banking: null,
+      integrations: null,
+      close: null,
+      adjustments: null,
+      governance: null,
+    };
+    accountingReportDateRange = null;
+    accountingSelectedBudgetId = '';
+    accountingAvailableBudgets = [];
+    accountingTransactionDetail = null;
+    accountingCustomReport = null;
+    accountingReportView = 'library';
+    accountingView = view;
+    renderAccountingPane();
+  } catch (error) {
+    if (isCurrent())
+      pane.innerHTML =
+        accountingEmpty('Report unavailable', (error as Error).message) +
+        '<button type="button" class="acct-primary" onclick="loadParishAccounting(true)">Try again</button>';
+  }
 }
 
 function loadAccountingAssetTools() {
@@ -357,6 +420,16 @@ Object.assign(window, { openAccountingRecovery });
 
 window.ParishFeatureRegistry.register('accounting', {
   load: (entry) => {
+    if (entry === 'report-reports' || entry === 'report-council' || entry === 'report-congregation') {
+      accountingReportPage = String(entry).slice('report-'.length) as AccountingReportPage;
+      accountingWorkspaceParishId = '';
+      return loadParishAccounting(true);
+    }
+    if (accountingReportPage) {
+      accountingReportPage = undefined;
+      const pane = document.getElementById('accountingPane');
+      if (pane) delete pane.dataset.loaded;
+    }
     if (entry === 'reports' || entry === 'council' || entry === 'congregation') requestedAccountingEntry = entry;
     if (
       entry === 'overview' &&

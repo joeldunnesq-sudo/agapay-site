@@ -143,7 +143,7 @@ function authHeaders() {
     Authorization: 'Bearer ' + (document.getElementById('parishToken') as HTMLInputElement | null)!.value.trim(),
   };
   const accountingSession = accountingStaffSession();
-  if (accountingSession?.profile?.id && accountingSession?.token) {
+  if (activeTab !== 'accounting-reports' && accountingSession?.profile?.id && accountingSession?.token) {
     headers['X-AGAPAY-Accounting-Profile'] = accountingSession.profile.id;
     headers['X-AGAPAY-Accounting-Token'] = accountingSession.token;
   }

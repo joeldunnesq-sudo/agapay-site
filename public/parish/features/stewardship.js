@@ -176,15 +176,26 @@ function renderStewardshipUpsellState(planPane) {
   }
 }
 function selectParishReportingTool(button, focus = true) {
-  if (!parishReportingAvailable()) return;
   const workspace = document.getElementById('tab-accounting-reports');
   const panel = document.getElementById(button.getAttribute('aria-controls') || '');
-  if (!workspace?.contains(panel) || !panel) return;
-  workspace.querySelectorAll('.acct-workspace-tool-list [aria-controls]').forEach((item) => {
+  if (!workspace?.contains(panel) || !panel || button.closest('[hidden]') || button.hidden) return;
+  const entry = panel.dataset.parishAccountingReport;
+  if (entry ? !accountingReportsAvailable() : !parishReportingAvailable()) return;
+  if (focus && !entry) {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('tab')?.startsWith('accounting-reports-')) {
+      url.searchParams.set('tab', 'accounting-reports');
+      history.pushState(null, '', url);
+    }
+  }
+  workspace.querySelectorAll('.parish-report-launchers [aria-controls], #parishReportsAccounting').forEach((item) => {
     const target = document.getElementById(item.getAttribute('aria-controls') || '');
     const selected = item === button;
     item.setAttribute('aria-expanded', String(selected));
-    if (target) target.hidden = !selected;
+    if (target) {
+      target.hidden = !selected;
+      if (!selected && target.dataset.parishAccountingReport) target.replaceChildren();
+    }
   });
   if (panel.id === 'parish-report-diocesan' && !document.getElementById('diocesanStatisticsPane'))
     void loadDiocesanStatisticsPreview();
@@ -203,6 +214,7 @@ function selectParishReportingTool(button, focus = true) {
     panel.focus({ preventScroll: true });
     panel.scrollIntoView({ block: 'start' });
   }
+  if (entry) return window.ParishFeatureRegistry.get('accounting')?.load('report-' + entry);
 }
 function mountParishReportingWorkspace(workspace) {
   if (workspace.querySelector('.parish-report-launchers')) return;
@@ -214,7 +226,7 @@ function mountParishReportingWorkspace(workspace) {
               <p>Diocesan statistics, monthly financials, Sunday attendance, and annual meeting planning.</p>
             </div>
             <div class="parish-reports-header-actions">
-              <button type="button" class="btn" id="parishReportsAccounting" onclick="switchTab('accounting-reports-books')" hidden>Accounting reports <span aria-hidden="true">→</span></button>
+              <button type="button" class="btn" id="parishReportsAccounting" aria-expanded="false" aria-controls="parish-report-books" onclick="switchTab('accounting-reports-books')" hidden>Accounting reports <span aria-hidden="true">→</span></button>
             </div>
           </header>
           <ul class="acct-workspace-tool-list parish-report-launchers" aria-label="Parish reporting tools">
@@ -225,7 +237,7 @@ function mountParishReportingWorkspace(workspace) {
                 </button>
               </li>
               <li id="parishReportsCouncil" hidden>
-                <button type="button" onclick="switchTab('accounting-reports-council')">
+                <button type="button" aria-expanded="false" aria-controls="parish-report-council" onclick="switchTab('accounting-reports-council')">
                   <span class="parish-report-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16M10 9v10m3-6h4m-4 3h4"/></svg></span>
                   <span class="parish-report-launcher-copy"><strong>Council Financial Packet</strong><small>Prepare the treasurer’s financial packet for council.</small></span><b aria-hidden="true">→</b>
                 </button>
@@ -243,7 +255,7 @@ function mountParishReportingWorkspace(workspace) {
                 </button>
               </li>
               <li id="parishReportsCongregation" hidden>
-                <button type="button" onclick="switchTab('accounting-reports-congregation')">
+                <button type="button" aria-expanded="false" aria-controls="parish-report-congregation" onclick="switchTab('accounting-reports-congregation')">
                   <span class="parish-report-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/></svg></span>
                   <span class="parish-report-launcher-copy"><strong>Congregation Finance Summary</strong><small>A one-page PDF for the parish bulletin board.</small></span><b aria-hidden="true">→</b>
                 </button>
@@ -261,6 +273,9 @@ function mountParishReportingWorkspace(workspace) {
                 </button>
               </li>
           </ul>
+          <section id="parish-report-books" class="parish-report-panel" data-parish-accounting-report="reports" aria-label="Accounting reports" tabindex="-1" hidden></section>
+          <section id="parish-report-council" class="parish-report-panel" data-parish-accounting-report="council" aria-label="Council Financial Packet" tabindex="-1" hidden></section>
+          <section id="parish-report-congregation" class="parish-report-panel" data-parish-accounting-report="congregation" aria-label="Congregation Finance Summary" tabindex="-1" hidden></section>
           <section id="parish-report-diocesan" class="parish-report-panel" aria-label="Parish statistics" tabindex="-1" hidden>
             <div id="diocesanStatisticsMount"></div>
           </section>
@@ -326,24 +341,38 @@ function mountParishReportingWorkspace(workspace) {
           </section>
         </div>
   `;
-  const monthly = workspace.querySelector('#parishReportsMonthly');
-  if (monthly) monthly.hidden = accountingReportsAvailable();
-  workspace
-    .querySelectorAll('#parishReportsAccounting, #parishReportsCouncil, #parishReportsCongregation')
-    .forEach((entry) => {
-      entry.hidden = !accountingReportsAvailable();
-    });
 }
-function loadParishReporting() {
+function loadParishReporting(route) {
   const workspace = document.getElementById('tab-accounting-reports');
-  if (!workspace || !parishReportingAvailable()) return;
+  if (!workspace) return;
   mountParishReportingWorkspace(workspace);
+  const parishReports = parishReportingAvailable();
+  const accountingReports = accountingReportsAvailable();
+  for (const button2 of workspace.querySelectorAll('.parish-report-launchers button[aria-controls]')) {
+    const panel = document.getElementById(button2.getAttribute('aria-controls') || '');
+    const entry = button2.closest('li');
+    if (entry)
+      entry.hidden = panel?.dataset.parishAccountingReport
+        ? !accountingReports
+        : !parishReports || (entry.id === 'parishReportsMonthly' && accountingReports);
+  }
+  const books = workspace.querySelector('#parishReportsAccounting');
+  if (books) books.hidden = !accountingReports;
   setStewardshipReportMonth();
-  const initial = workspace.querySelector('[aria-controls="parish-report-attendance"]');
-  if (initial) selectParishReportingTool(initial, false);
+  const selected =
+    {
+      'accounting-reports-books': 'books',
+      'accounting-reports-council': 'council',
+      'accounting-reports-congregation': 'congregation',
+    }[route] || (parishReports ? 'attendance' : 'books');
+  const button = workspace.querySelector(`[aria-controls="parish-report-${selected}"]`);
+  if (button) return selectParishReportingTool(button, false);
 }
 window.ParishFeatureRegistry.register('stewardship', {
-  load: (entry) => (entry === 'reports' ? loadParishReporting() : loadStewardshipPanel(entry === true)),
+  load: (entry) =>
+    typeof entry === 'string' && entry.startsWith('accounting-reports')
+      ? loadParishReporting(entry)
+      : loadStewardshipPanel(entry === true),
   refresh: () => loadStewardshipPanel(true),
   getStatus: () => stewardshipState.stewardship,
   invalidate: () => {

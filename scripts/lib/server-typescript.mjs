@@ -292,6 +292,7 @@ export const serverTypeScriptSources = Object.freeze([
   'src/handlers/accounting-attachments.ts',
   'src/handlers/accounting-migration.ts',
   'src/handlers/accounting-setup-reports.ts',
+  'src/handlers/parish-accounting-reports.ts',
   'src/handlers/accounting-close.ts',
   'src/handlers/directory-imports.ts',
   'src/handlers/admin-relationships.ts',

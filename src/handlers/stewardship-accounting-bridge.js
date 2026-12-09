@@ -82,10 +82,10 @@ async function accountingAvailability(env, parishId, registration, dependencies)
     };
   return { available: true, db: resolved.db };
 }
-async function readAccountingSnapshot(env, parishId, registration, period, dependencies) {
+async function readAccountingSnapshot(env, parishId, registration, period, dependencies, postPendingInvoices = false) {
   const availability = await accountingAvailability(env, parishId, registration, dependencies);
   if (!availability.available) return availability;
-  await dependencies.postServiceInvoices(env, availability.db, parishId);
+  if (postPendingInvoices) await dependencies.postServiceInvoices(env, availability.db, parishId);
   const [statement, funds] = await Promise.all([
     dependencies.statementOfActivities(availability.db, {
       actor: STEWARDSHIP_ACCOUNTING_READER,
@@ -124,7 +124,7 @@ async function handleStewardshipAccountingBridge(request, env, parishId, depende
       const body = await request.json().catch(() => null);
       if (!body) return json({ error: 'Invalid JSON' }, { status: 400 });
       const period = requestedPeriod(url, body);
-      const snapshot = await readAccountingSnapshot(env, parishId, found.registration, period, deps);
+      const snapshot = await readAccountingSnapshot(env, parishId, found.registration, period, deps, true);
       if (!snapshot.available) {
         const message =
           snapshot.reason === 'not_entitled'

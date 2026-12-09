@@ -89,16 +89,16 @@ function switchTab(tab: string, recordHistory = true): unknown {
     ['accounting-reports-books', 'accounting-reports-council', 'accounting-reports-congregation'].includes(tab) &&
     !accountingReportsAvailable()
   ) {
-    tab = parishReportingAvailable() ? 'accounting-reports' : 'accounting';
+    tab = parishReportingAvailable() ? 'accounting-reports' : 'giving';
   }
   const routeTab = tab;
-  const protectedReport = [
+  const accountingReport = [
     'accounting-reports-books',
     'accounting-reports-council',
     'accounting-reports-congregation',
   ].includes(tab);
-  const navigationTab = protectedReport ? 'accounting-reports' : tab;
-  if (protectedReport) tab = 'accounting';
+  if (accountingReport) tab = 'accounting-reports';
+  const navigationTab = tab;
   const panel = document.getElementById('tab-' + tab);
   if (!panel) {
     setStatus('That dashboard section is unavailable. Your current page was left open.', 'error');
@@ -176,24 +176,17 @@ function switchTab(tab: string, recordHistory = true): unknown {
   if (['history', 'givers', 'options', 'reconcile'].includes(tab)) loadRegisteredParishFeature('giving', tab);
   if (tab === 'campaigns' && currentParish) loadRegisteredParishFeature('campaigns');
   if (tab === 'stewardship') loadRegisteredParishFeature('stewardship');
-  if (tab === 'accounting-reports') loadRegisteredParishFeature('stewardship', 'reports');
+
   const sacramentsLoad = tab === 'sacraments' ? loadRegisteredParishFeature('sacraments') : null;
   if (tab === 'directory' && moduleIncluded('directory')) loadRegisteredParishFeature('directory');
   if (tab === 'library') loadRegisteredParishFeature('library');
   if (tab === 'communications') loadRegisteredParishFeature('koinonia');
-  const accountingEntry =
-    routeTab === 'accounting-reports-congregation'
-      ? 'congregation'
-      : routeTab === 'accounting-reports-council'
-        ? 'council'
-        : protectedReport
-          ? 'reports'
-          : 'overview';
-  const accountingLoad = tab === 'accounting' ? loadRegisteredParishFeature('accounting', accountingEntry) : null;
+  const reportingLoad = tab === 'accounting-reports' ? loadRegisteredParishFeature('stewardship', routeTab) : null;
+  const accountingLoad = tab === 'accounting' ? loadRegisteredParishFeature('accounting', 'overview') : null;
   if (tab === 'bookstore') loadRegisteredParishFeature('commerce');
   content?.scrollTo({ top: 0, behavior: 'smooth' });
   if (window.matchMedia('(max-width: 760px)').matches) window.scrollTo({ top: 0, behavior: 'smooth' });
-  return accountingLoad || sacramentsLoad;
+  return reportingLoad || accountingLoad || sacramentsLoad;
 }
 
 function syncParishNavigationSelection(navigationTab: string) {

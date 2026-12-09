@@ -103,6 +103,22 @@ const crossParishAttendance = await requestJson(
 assert.equal(crossParishAttendance.response.status, 401, 'A Parish A bearer must not read Parish B attendance.');
 
 // Exercise the migrated SQL helpers through authenticated deployed routes.
+const reportRoot = dashboardPath + '/accounting-reports';
+const reportSetup = await requestJson(reportRoot + '/setup', { token });
+assert.equal(reportSetup.response.status, 200, 'Accounting report setup must load with a parish dashboard session.');
+assert.ok(reportSetup.payload.overview?.currentFiscalYear, 'Reports use the current fiscal year.');
+assert.match(reportSetup.response.headers.get('cache-control') || '', /no-store/);
+const accountingReport = await requestJson(reportRoot + '/reports/statement-of-activities', { token });
+assert.equal(accountingReport.response.status, 200, 'Financial statements must load without an Accounting PIN.');
+assert.ok(accountingReport.payload.report?.totals, 'Financial statements contain ledger totals.');
+assert.equal((await requestJson(reportRoot + '/reports/statement-of-activities')).response.status, 401);
+const otherReportRoot = `/api/parish/dashboard/${encodeURIComponent(credentials.ACCOUNTING_GATE_PARISH_B_ID)}/accounting-reports`;
+assert.equal((await requestJson(otherReportRoot + '/setup', { token })).response.status, 401);
+assert.equal((await requestJson(reportRoot + '/setup', { token, method: 'POST', body: {} })).response.status, 405);
+console.log(
+  'PASS - scoped Accounting reports require dashboard sign-in, run without an Accounting PIN and deny writes and cross-parish access.'
+);
+
 const year = new Date().getUTCFullYear();
 const stewardshipChecks = [];
 for (const endpoint of ['summary', 'recurring', 'health-score']) {
