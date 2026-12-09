@@ -261,6 +261,9 @@ try {
         },
         currentParish: { name: 'Holy Trinity Orthodox Church - Αγία Τριάδα' },
         accountingReportView: 'library',
+        accountingReportPage: undefined,
+        accountingReportPane: () => null,
+        accountingOutputPane: () => document.getElementById('accountingPane'),
         accountingCustomReport: null,
         accountingDepthComparative: false,
         escapeHtml: (value) =>
