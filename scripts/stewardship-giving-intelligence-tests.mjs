@@ -23,9 +23,10 @@ const handler = runInNewContext(
     Date,
     Request,
     readStewardshipGivingMix,
-    verifyParishDashboard: async () => authorized,
-    unauthorized: () => new Response(null, { status: 401 }),
-    requireStewardshipFeature: async () => (locked ? new Response(null, { status: 403 }) : null),
+    requireStewardshipGivingAccess: async () => {
+      if (!authorized) return new Response(null, { status: 401 });
+      return locked ? new Response(null, { status: 403 }) : null;
+    },
     json: (body) => Response.json(body),
   }
 );
