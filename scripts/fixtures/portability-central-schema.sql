@@ -1197,7 +1197,7 @@ CREATE TABLE donor_external_feed_subscriptions (
 );
 CREATE TABLE donor_news_source_subscriptions (
   donor_id TEXT NOT NULL,
-  source_key TEXT NOT NULL CHECK (source_key IN ('parish_blog', 'oca', 'orthochristian', 'spzh', 'orthodoxtimes', 'orthodoxethos')),
+  source_key TEXT NOT NULL CHECK (source_key IN ('parish_blog', 'oca', 'orthochristian', 'spzh', 'uoj_america', 'tjp_press', 'orthodoxtimes', 'orthodoxethos')),
   subscribed INTEGER NOT NULL DEFAULT 0 CHECK (subscribed IN (0, 1)),
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (donor_id, source_key)

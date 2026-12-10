@@ -17,6 +17,8 @@ const BLOG_POST_LIMIT = 5;
 const OCA_NEWS_FEED_URL = 'https://www.oca.org/news/feed';
 const ORTHOCHRISTIAN_FEED_URL = 'https://orthochristian.com/xml/rss.xml';
 const SPZH_FEED_URL = 'https://spzh.eu/en/rss';
+const UOJ_AMERICA_FEED_URL = 'https://uoj.news/rss/';
+const TJP_PRESS_FEED_URL = 'https://tjppress.org/rss.xml';
 const ORTHODOX_TIMES_FEED_URL = 'https://orthodoxtimes.com/feed/';
 const ORTHODOX_ETHOS_FEED_URL = 'https://www.orthodoxethos.com/blog-feed.xml';
 const NEWS_SOURCE_KEYS = /* @__PURE__ */ new Set([
@@ -24,6 +26,8 @@ const NEWS_SOURCE_KEYS = /* @__PURE__ */ new Set([
   'oca',
   'orthochristian',
   'spzh',
+  'uoj_america',
+  'tjp_press',
   'orthodoxtimes',
   'orthodoxethos',
 ]);
@@ -309,6 +313,18 @@ async function handleDonorExternalFeed(request, env, feedKey) {
       sourceLabel: 'SPZH',
       sourceUrl: 'https://spzh.eu/en',
       feedUrl: SPZH_FEED_URL,
+    },
+    uoj_america: {
+      available: true,
+      sourceLabel: 'UOJ America',
+      sourceUrl: 'https://uoj.news/',
+      feedUrl: UOJ_AMERICA_FEED_URL,
+    },
+    tjp_press: {
+      available: true,
+      sourceLabel: 'TJP Press',
+      sourceUrl: 'https://tjppress.org/',
+      feedUrl: TJP_PRESS_FEED_URL,
     },
     orthodoxtimes: {
       available: true,
