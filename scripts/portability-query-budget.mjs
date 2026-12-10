@@ -19,7 +19,7 @@ const audit = {
     {
       kind: 'central',
       baselineSha256: '71ca5b0ae88a36ecd5c1157b93fbf0c8a5dd1a0cc073c3d377a549b389f96cd6',
-      fixtureSha256: '26f192603497726a425a397fe3c2699de33753000de96ffc045ba3f925a98290',
+      fixtureSha256: 'f84448264bc2edcc52505faf43d2c38cb054ee68bb44a28382cd5a9476df882f',
     },
     {
       kind: 'accounting',

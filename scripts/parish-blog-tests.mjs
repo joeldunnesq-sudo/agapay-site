@@ -93,6 +93,7 @@ assert.equal(isOcaJurisdiction('Antiochian Orthodox Christian Archdiocese'), fal
 const [
   migration,
   preferencesMigration,
+  uojAmericaMigration,
   workerRoot,
   donorRoutes,
   dashboard,
@@ -105,6 +106,7 @@ const [
 ] = await Promise.all([
   readFile(new URL('../migrations/0076_parish_blog_feeds.sql', import.meta.url), 'utf8'),
   readFile(new URL('../migrations/0077_donor_news_source_subscriptions.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../migrations/0145_add_news_sources.sql', import.meta.url), 'utf8'),
   readFile(new URL('../src/worker.js', import.meta.url), 'utf8'),
   readFile(new URL('../src/routes/donor.js', import.meta.url), 'utf8'),
   readFile(new URL('../public/parish/dashboard.html', import.meta.url), 'utf8'),
@@ -133,6 +135,28 @@ assert.equal(
   0,
   'a new donor must start with no selected news sources'
 );
+const savePreference = (source, subscribed) =>
+  preferencesDb
+    .prepare(
+      'INSERT INTO donor_news_source_subscriptions (donor_id, source_key, subscribed, updated_at) VALUES (?, ?, ?, ?)'
+    )
+    .run('donor@example.test', source, subscribed, '2026-11-01 12:34:56');
+savePreference('spzh', 1);
+savePreference('oca', 0);
+preferencesDb.exec(uojAmericaMigration);
+assert.deepEqual(
+  preferencesDb
+    .prepare('SELECT source_key, subscribed, updated_at FROM donor_news_source_subscriptions ORDER BY source_key')
+    .all()
+    .map(Object.values),
+  [
+    ['oca', 0, '2026-11-01 12:34:56'],
+    ['spzh', 1, '2026-11-01 12:34:56'],
+  ],
+  'the upgrade must preserve existing follow and unfollow preferences with their timestamps'
+);
+assert.equal(savePreference('uoj_america', 1).changes, 1);
+assert.equal(savePreference('tjp_press', 1).changes, 1);
 assert.throws(
   () =>
     preferencesDb
@@ -228,6 +252,8 @@ assert.ok(
     'const ORTHODOX_ETHOS_FEED_URL = "https://www.orthodoxethos.com/blog-feed.xml";'
   )
 );
+assert.ok(includesJavaScriptFragment(blogHandler, 'const UOJ_AMERICA_FEED_URL = "https://uoj.news/rss/";'));
+assert.ok(includesJavaScriptFragment(blogHandler, 'const TJP_PRESS_FEED_URL = "https://tjppress.org/rss.xml";'));
 assert.match(
   blogHandler,
   /media:\(content\|thumbnail\)[\s\S]*enclosure\|link[\s\S]*<img/,

@@ -49,6 +49,16 @@ const NEWS_SOURCE_COPY: Partial<Record<string, NewsSourceCopy>> = {
     mark: 'SP',
     description: 'Orthodox news and articles from the Union of Orthodox Journalists.',
   },
+  uoj_america: {
+    label: 'UOJ America',
+    mark: 'UOJ',
+    description: 'Orthodox news and reporting from the Union of Orthodox Journalists of America.',
+  },
+  tjp_press: {
+    label: 'TJP Press',
+    mark: 'TJP',
+    description: 'News and commentary from Truth Justice and Peace Publications.',
+  },
   orthodoxtimes: {
     label: 'Orthodox Times',
     mark: 'OT',

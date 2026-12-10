@@ -11,6 +11,10 @@ try {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   let followed = true;
+  const newSources = {
+    uoj_america: { label: 'UOJ America', url: 'https://uoj.news/news/example/', subscribed: false },
+    tjp_press: { label: 'TJP Press', url: 'https://tjppress.org/articles/example/', subscribed: false },
+  };
   let custom = [];
   let failMutation = false;
   let unauthorized = false;
@@ -21,6 +25,11 @@ try {
     // Isolate this controller without rewriting HTML or executing other page scripts.
     if (request.resourceType() === 'script') return route.fulfill({ contentType: 'application/javascript', body: '' });
     const url = new URL(request.url());
+    if (request.resourceType() === 'stylesheet') {
+      if (url.hostname !== 'agapay.test') return route.abort();
+      const css = await readFile(new URL('../public' + url.pathname, import.meta.url), 'utf8');
+      return route.fulfill({ contentType: 'text/css', body: css });
+    }
     if (!url.pathname.startsWith('/api/')) return route.fulfill({ contentType: 'text/html', body: html });
     requests.push({
       path: url.pathname + url.search,
@@ -53,6 +62,21 @@ try {
       return route.fulfill({ json: { feeds: custom } });
     }
     const sourceKey = url.pathname.split('/').pop();
+    const source = newSources[sourceKey];
+    if (source) {
+      if (request.method() === 'PATCH') source.subscribed = request.postDataJSON().subscribed;
+      return route.fulfill({
+        json: {
+          sourceKey,
+          sourceLabel: source.label,
+          available: true,
+          subscribed: source.subscribed,
+          posts: source.subscribed
+            ? [{ title: source.label + ' headline', publishedAt: '2026-10-12', url: source.url }]
+            : [],
+        },
+      });
+    }
     if (sourceKey === 'oca') {
       if (request.method() === 'PATCH') followed = request.postDataJSON().subscribed;
       return route.fulfill({
@@ -76,6 +100,7 @@ try {
   });
   await page.goto('https://agapay.test/myagapay/news');
   await page.evaluate(() => {
+    document.documentElement.dataset.myagapayPageReady = 'true';
     window.unauthorizedCount = 0;
     window.MyAgapayShell = {
       authHeaders: (extra) => ({ ...extra, Authorization: 'Bearer synthetic' }),
@@ -116,17 +141,40 @@ try {
   await page.evaluate(() => removeCustomNewsSource(document.querySelector('[data-custom-feed-id="one"]')));
   assert.equal(await page.locator('[data-custom-feed-id]').count(), 0);
   assert.ok(requests.some((request) => request.method === 'DELETE' && request.path.endsWith('/one')));
+  for (const viewport of [
+    { width: 393, height: 873 },
+    { width: 1440, height: 900 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const gridColumns = await page
+      .locator('#newsSourcePreferences')
+      .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+    assert.equal(gridColumns, viewport.width === 393 ? 1 : 2);
+    for (const { label, url } of Object.values(newSources)) {
+      const card = page.locator('.news-source-card').filter({ has: page.getByRole('heading', { name: label }) });
+      const article = page.getByRole('link', { name: new RegExp(label + ' headline') });
+      const filter = page.locator('#newsSourceFilters').getByRole('button', { name: new RegExp(label) });
+      assert.equal(await article.count(), 0);
+      await card.getByRole('button', { name: 'Follow', exact: true }).click();
+      assert.equal(await article.getAttribute('href'), url);
+      await filter.click();
+      assert.equal(await filter.getAttribute('aria-pressed'), 'true');
+      await card.getByRole('button', { name: 'Following', exact: true }).click();
+      await article.waitFor({ state: 'detached' });
+      assert.equal(await filter.count(), 0);
+    }
+  }
   malformed = true;
   await page.evaluate(() => loadNews());
   assert.match(await page.locator('#newsArticleList').textContent(), /Your news feed is empty/);
   malformed = false;
   unauthorized = true;
   await page.evaluate(() => loadNews());
-  assert.equal(await page.evaluate(() => window.unauthorizedCount), 8);
+  assert.equal(await page.evaluate(() => window.unauthorizedCount), 10);
   assert.ok(requests.every((request) => request.auth === 'Bearer synthetic'));
   assert.deepEqual(errors, []);
   console.log(
-    'PASS - mobile News context-only loading, partial/malformed feeds, escaping/order, filter reset, mutation failure/retry, custom feed lifecycle, and expired sessions'
+    'PASS - News opt-in sources at mobile and desktop widths, context-only loading, partial/malformed feeds, escaping/order, filter reset, mutation failure/retry, custom feed lifecycle, and expired sessions'
   );
 } finally {
   await browser.close();
