@@ -551,24 +551,25 @@
       gap: 0.45rem;
     }
     .serve-image {
-      width: 66px;
-      height: 50px;
-      border-radius: 7px;
-      background: linear-gradient(135deg, #E8E1D5, #F6F1E8);
+      width: 76px;
+      height: 72px;
+      border-radius: 24px 24px 10px 10px;
+      background: linear-gradient(145deg, #F4E9D4, #FBF6EB);
       display: grid;
       place-items: center;
-      color: var(--gold-dark);
-      border: 1px solid rgba(166, 159, 145, 0.2);
+      color: #785222;
+      border: 1px solid rgba(169, 124, 37, 0.25);
     }
     .serve-image svg {
-      width: 30px;
-      height: 30px;
-      stroke-width: 1.55;
+      width: 56px;
+      height: 56px;
+      stroke-width: 1.8;
       stroke: currentColor;
       fill: none;
       stroke-linecap: round;
       stroke-linejoin: round;
     }
+    .serve-icon-fill { fill: rgba(200, 162, 74, 0.2); }
     .serve-card h3 {
       color: var(--night);
       font-family: var(--serif);
@@ -884,17 +885,40 @@
         </div>
         <div class="serve-grid">
           <article class="serve-card">
-            <div class="serve-image"><svg viewBox="0 0 24 24"><path d="M5 20h14"/><path d="M7 20V9l5-5 5 5v11"/><path d="M10 20v-6h4v6"/></svg></div>
+            <div class="serve-image">
+              <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+                <path class="serve-icon-fill" d="M21 29c0-5 7-8 11-14 4 6 11 9 11 14z"/>
+                <path d="M32 5v10m-4-7h8m-6 4 4 2M19 31h26m-22 0v8m18-8v8"/>
+                <path d="M20 39h24v17H20zM20 42h-7l-6 6h13m24-6h7l6 6H44M10 48v8m44-8v8M6 56h52"/>
+                <path d="M28 56v-7a4 4 0 0 1 8 0v7m-9-21h2m6 0h2M15 51v2m34-2v2"/>
+              </svg>
+            </div>
             <h3>Parishes</h3>
             <p>Local churches and their faithful.</p>
           </article>
           <article class="serve-card">
-            <div class="serve-image"><svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M6 20V9l6-5 6 5v11"/><path d="M9 20v-5h6v5"/></svg></div>
+            <div class="serve-image">
+              <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+                <path d="M27 10v10m-4-7h8"/>
+                <path class="serve-icon-fill" d="M10 33 27 20l17 13z"/>
+                <path d="M13 33v16h28V33M23 49v-8a4 4 0 0 1 8 0v8m-13-11v4m18-4v4"/>
+                <path d="M51 49v-9m0 5c-5 0-7-2-8-6 5 0 7 2 8 6zm0-4c1-4 3-6 8-6-1 4-3 6-8 6z"/>
+                <path d="M7 49h51m-31 0c0 4-7 4-11 8m16-8c0 4 7 4 12 8"/>
+              </svg>
+            </div>
             <h3>Missions</h3>
             <p>Planting and growing Orthodox communities.</p>
           </article>
           <article class="serve-card">
-            <div class="serve-image"><svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M8 20V8l4-4 4 4v12"/><path d="M6 12h12"/></svg></div>
+            <div class="serve-image">
+              <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+                <path d="M32 5v11m-4-8h8m-6 4 4 2"/>
+                <path class="serve-icon-fill" d="M22 28c0-5 6-8 10-12 4 4 10 7 10 12z"/>
+                <path d="M20 30h24m-21 0v13m18-13v13m-12-9v4m6-4v4"/>
+                <path class="serve-icon-fill" d="M5 43l7-8 7 8h26l7-8 7 8v13H5z"/>
+                <path d="M8 43v13m48-13v13M12 45v4m40-4v4M6 56h52m-36 0v-5a2 2 0 0 1 4 0v5m3 0v-6a3 3 0 0 1 6 0v6m3 0v-5a2 2 0 0 1 4 0v5"/>
+              </svg>
+            </div>
             <h3>Monasteries</h3>
             <p>Monasteries and sketes across the nation.</p>
           </article>
