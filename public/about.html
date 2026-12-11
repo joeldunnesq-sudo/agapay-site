@@ -535,7 +535,7 @@
 
     .serve-grid {
       display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 0.75rem;
     }
     .serve-card {
@@ -777,7 +777,6 @@
       .hero-inner { width: min(680px, 100%); }
       .closing-photo img { min-height: 340px; }
       .values-grid, .belief-grid { grid-template-columns: 1fr; }
-      .serve-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .commit-card { border-right: 0; padding-right: 0; }
       .join-panel { padding-left: 0; padding-top: 1.5rem; }
       .footer-grid { grid-template-columns: 1fr 1fr; }
@@ -798,7 +797,7 @@
       .hero-copy h1 { font-size: clamp(2.85rem, 12vw, 4.5rem); }
       
       .section { padding: 2.2rem 1rem; }
-      .serve-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .serve-grid { grid-template-columns: 1fr; }
       .success-list ul { grid-template-columns: 1fr; }
       .closing-actions { display: grid; }
       .footer-grid { grid-template-columns: 1fr; }
@@ -899,21 +898,6 @@
             <h3>Monasteries</h3>
             <p>Monasteries and sketes across the nation.</p>
           </article>
-          <article class="serve-card">
-            <div class="serve-image"><svg viewBox="0 0 24 24"><path d="M22 10 12 4 2 10l10 6 10-6z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg></div>
-            <h3>Schools</h3>
-            <p>Orthodox schools and educational ministries.</p>
-          </article>
-          <article class="serve-card">
-            <div class="serve-image"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg></div>
-            <h3>Ministries</h3>
-            <p>Nonprofits and ministries serving the Church.</p>
-          </article>
-          <article class="serve-card">
-            <div class="serve-image"><svg viewBox="0 0 24 24"><path d="M4 20V8h16v12"/><path d="M3 8l2-4h14l2 4"/><path d="M9 20v-6h6v6"/></svg></div>
-            <h3>Orthodox Businesses</h3>
-            <p>Businesses, artisans, and faithful makers.</p>
-          </article>
         </div>
 
         <div class="success-row">
@@ -922,7 +906,7 @@
             <ul>
               <li>A mission parish receives the support it needs to grow.</li>
               <li>A monastery sustains its life of prayer and hospitality.</li>
-              <li>A parish ministry connects with people who want to give or volunteer.</li>
+              <li>A parish connects with people who want to support its ministries.</li>
               <li>A parish treasurer shows the community how its offerings are used.</li>
             </ul>
           </div>
