@@ -170,9 +170,17 @@
   cursor: pointer;
 }
 
+.audio-radio-actions button {
+  border-color: #16384b;
+  background: #16384b;
+  color: #fff5df;
+}
+
+.audio-radio-actions button:hover { border-color: #204a61; background: #204a61; }
+.audio-radio-actions button:focus-visible { outline: 2px solid #89622a; outline-offset: 2px; }
+.audio-radio-actions button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #efcf83; }
 .audio-radio-actions a.audio-radio-website { margin-inline-start: auto; border-color: transparent; background: none; }
-.audio-radio-actions button:hover, .audio-radio-actions a:hover { background: var(--radio-tint); }
-.audio-radio-actions button[aria-pressed="true"] { border-color: #16384b; background: #16384b; color: #fff5df; }
+.audio-radio-actions a.audio-radio-website:hover { background: var(--radio-tint); }
 .audio-radio-actions svg { width: 15px; height: 15px; }
 .audio-radio-actions svg.is-play { fill: currentColor; stroke: none; }
 
