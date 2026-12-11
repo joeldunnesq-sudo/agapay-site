@@ -15,13 +15,13 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="AGAPAY" />
   <meta property="og:title" content="Contact | AGAPAY" />
-  <meta property="og:description" content="Reach the people building AGAPAY for parish onboarding, support, partnerships, and founder-led help." />
+  <meta property="og:description" content="Contact AGAPAY for parish and monastery onboarding, platform support, partnerships, and general inquiries." />
   <meta property="og:url" content="https://agapay.app/contact" />
   <meta property="og:image" content="https://agapay.app/images/contact/contact-hero.png" />
   <meta property="og:image:alt" content="Desk sketch with AGAPAY-branded laptop, prayer rope, and coffee mug" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Contact | AGAPAY" />
-  <meta name="twitter:description" content="Reach the people building AGAPAY for parish onboarding, support, partnerships, and founder-led help." />
+  <meta name="twitter:description" content="Contact AGAPAY for parish and monastery onboarding, platform support, partnerships, and general inquiries." />
   <meta name="twitter:image" content="https://agapay.app/images/contact/contact-hero.png" />
   <meta name="theme-color" content="#061522" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -428,7 +428,7 @@
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 1.35rem;
     }
-    .help-card, .contact-panel, .message-card, .person-card, .cta-band {
+    .help-card, .contact-panel, .message-card, .cta-band {
       border: 1px solid var(--line);
       background:
         radial-gradient(circle at 100% 0%, rgba(200, 162, 74, 0.08), transparent 28%),
@@ -445,7 +445,7 @@
       text-align: center;
       gap: 0.75rem;
     }
-    .card-icon, .direct-icon, .person-icon, .faq-icon {
+    .card-icon, .direct-icon, .faq-icon {
       display: grid;
       place-items: center;
       border-radius: 999px;
@@ -455,7 +455,7 @@
     }
     .card-icon { width: 72px; height: 72px; }
     .card-icon svg { width: 42px; height: 42px; stroke-width: 1.45; }
-    .help-card h3, .contact-label, .person-card h2, .cta-band h2 {
+    .help-card h3, .contact-label, .cta-band h2 {
       font-family: var(--serif);
       color: var(--night);
       font-weight: 600;
@@ -691,70 +691,6 @@
       max-width: 440px;
     }
 
-    .person-card {
-      display: grid;
-      grid-template-columns: 270px minmax(0, 1.2fr) minmax(190px, 0.7fr);
-      gap: 1.8rem;
-      align-items: stretch;
-      padding: 0;
-      overflow: hidden;
-    }
-    .person-photo {
-      min-height: 250px;
-      background: #E7E1D6;
-    }
-    .person-photo img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center top;
-    }
-    .person-copy {
-      padding: 2rem 0;
-      display: grid;
-      align-content: center;
-    }
-    .person-copy h2 {
-      font-family: var(--serif);
-      color: var(--night);
-      font-size: clamp(2rem, 3vw, 3rem);
-      font-weight: 500;
-      line-height: 1.06;
-      margin-bottom: 1rem;
-    }
-    .person-copy p {
-      color: var(--night);
-      line-height: 1.72;
-      max-width: 430px;
-    }
-    .person-meta {
-      padding: 2rem;
-      border-left: 1px solid var(--line);
-      display: grid;
-      align-content: center;
-    }
-    .person-meta strong {
-      display: block;
-      font-family: var(--serif);
-      color: var(--night);
-      font-size: 1.7rem;
-      font-weight: 500;
-      margin-bottom: 0.35rem;
-    }
-    .person-meta span {
-      display: block;
-      color: var(--gold-dark);
-      font-size: 0.78rem;
-      font-weight: 800;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      margin-bottom: 0.85rem;
-    }
-    .person-meta p {
-      color: var(--night);
-      line-height: 1.58;
-    }
-
     .cta-band {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -848,11 +784,9 @@
         height: 60%;
       }
       .hero-art img { object-position: center bottom; }
-      .help-grid, .direct-grid, .faq-layout, .person-card, .cta-band {
+      .help-grid, .direct-grid, .faq-layout, .cta-band {
         grid-template-columns: 1fr;
       }
-      .person-copy, .person-meta { padding: 1.4rem; }
-      .person-meta { border-left: 0; border-top: 1px solid var(--line); }
       .cta-actions { min-width: 0; }
       .footer-grid { grid-template-columns: 1fr 1fr; }
     }
@@ -880,8 +814,6 @@
       .help-card { min-height: 190px; }
       .form-grid { grid-template-columns: 1fr; }
       .field.full, .send-btn, .form-status { grid-column: auto; }
-      .person-card { border-radius: 0; }
-      .person-photo { min-height: 320px; }
       .cta-band {
         background:
           linear-gradient(180deg, rgba(255,253,248,0.96), rgba(255,253,248,0.9)),
@@ -906,8 +838,8 @@
         <div class="eyebrow"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M8 7h8"/><path d="M6 12h12"/><path d="M8 16l8 2"/></svg>Contact AGAPAY</div>
         <h1>QUESTIONS?</h1>
 		<h2>Let's talk.</h2>
-        <p>Whether you're a parish priest, treasurer, monastery, ministry leader, or business owner, we'd love to hear from you.</p>
-        <p>We're intentionally building AGAPAY with direct founder involvement and personal support.</p>
+        <p>Have a question about AGAPAY, need help with your account, or want to get your parish, mission, or monastery set up? We’d love to hear from you.</p>
+        <p>You’ll hear directly from the AGAPAY team.</p>
         <div class="hero-actions">
           <a class="btn-primary" href="mailto:hello@agapay.app?subject=Schedule%20a%20call%20with%20AGAPAY">
             Schedule a call
@@ -976,7 +908,7 @@
           <div class="clock"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
           <span>Typical Response Time</span>
           <strong>Within 1 business day</strong>
-          <p>Direct founder access for founding parishes.</p>
+          <p>Use the support address for help with giving or your account.</p>
         </aside>
       </div>
     </section>
@@ -1053,28 +985,10 @@
     </section>
 
     <section class="section">
-      <div class="section-inner person-card reveal">
-        <figure class="person-photo">
-          <img src="/joel.jpg" alt="Joel Dunn" />
-        </figure>
-        <div class="person-copy">
-          <h2>A Real Person Will Read Your Message</h2>
-          <div class="cross" style="color:var(--gold-dark);font-family:var(--serif);font-size:1.4rem;margin-bottom:0.65rem;">+</div>
-          <p>You'll hear directly from the people building AGAPAY. True stewardship builds a foundation that outlasts our lifetime.</p>
-        </div>
-        <aside class="person-meta">
-          <strong>Joel Dunn</strong>
-          <span>Founder</span>
-          <p>Reader, ROCOR<br />Husband &amp; Father of Ten</p>
-        </aside>
-      </div>
-    </section>
-
-    <section class="section">
       <div class="section-inner cta-band reveal">
         <div>
           <h2>Ready to bring AGAPAY<br />to your community?</h2>
-          <p>Founding parishes receive preferred onboarding and direct founder support.</p>
+          <p>Founding parishes receive preferred onboarding and direct support from AGAPAY.</p>
         </div>
         <div class="cta-actions">
           <a class="btn-primary" href="/register">Start for free</a>

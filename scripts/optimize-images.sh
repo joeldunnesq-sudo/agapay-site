@@ -35,7 +35,7 @@ convert_image() {
     cwebp -q "$quality" "$source" -o "public/images/optimized/${name}.webp"
     
     # Create responsive sizes for large images
-    if [[ "$name" == "family" || "$name" == "joel" ]]; then
+    if [[ "$name" == "family" ]]; then
         # Get original dimensions
         identify "$source" > /dev/null 2>&1 || {
             echo "⚠️  ImageMagick not installed - skipping responsive sizes"
@@ -55,7 +55,6 @@ convert_image() {
 
 # Convert large images
 convert_image "public/family.jpg" "family" "80"
-convert_image "public/joel.jpg" "joel" "80"
 convert_image "public/censor.png" "censor" "85"
 convert_image "public/pantocrator.png" "pantocrator" "85"
 
@@ -63,7 +62,6 @@ echo ""
 echo "📊 Optimization Summary:"
 echo "========================"
 du -sh public/family.jpg public/images/optimized/family.webp 2>/dev/null | awk '{print "family.jpg: " $1}'
-du -sh public/joel.jpg public/images/optimized/joel.webp 2>/dev/null | awk '{print "joel.jpg: " $1}'
 du -sh public/censor.png public/images/optimized/censor.webp 2>/dev/null | awk '{print "censor.png: " $1}'
 du -sh public/pantocrator.png public/images/optimized/pantocrator.webp 2>/dev/null | awk '{print "pantocrator.png: " $1}'
 
