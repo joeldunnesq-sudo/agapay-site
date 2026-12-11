@@ -860,6 +860,8 @@
 }
 
 .koinonia-podcast-mini-player .koinonia-podcast-player-controls > button.is-primary svg.is-play {
+  width: 36px;
+  height: 36px;
   fill: currentColor;
   stroke: none;
 }
@@ -1243,7 +1245,12 @@
 }
 
 .koinonia-full-controls button.is-primary svg { color: #112738; stroke: currentColor; }
-.koinonia-full-controls button.is-primary svg.is-play { fill: currentColor; stroke: none; }
+.koinonia-full-controls button.is-primary svg.is-play {
+  width: 48px;
+  height: 48px;
+  fill: currentColor;
+  stroke: none;
+}
 
 .koinonia-full-tools {
   grid-template-columns: minmax(0, .9fr) minmax(0, 1.15fr) minmax(0, .9fr) 44px;
