@@ -438,7 +438,7 @@
         <div class="form-row">
           <div class="form-group">
             <label for="city">City <span class="required">*</span></label>
-            <input type="text" id="city" placeholder="Lubbock" />
+            <input type="text" id="city" autocomplete="address-level2" />
           </div>
           <div class="form-group">
             <label for="state">State <span class="required">*</span></label>
@@ -455,7 +455,7 @@
                 <option>NH</option><option>NJ</option><option>NM</option><option>NY</option>
                 <option>NC</option><option>ND</option><option>OH</option><option>OK</option>
                 <option>OR</option><option>PA</option><option>RI</option><option>SC</option>
-                <option>SD</option><option>TN</option><option selected>TX</option><option>UT</option>
+                <option>SD</option><option>TN</option><option>TX</option><option>UT</option>
                 <option>VT</option><option>VA</option><option>WA</option><option>WV</option>
                 <option>WI</option><option>WY</option><option>DC</option>
               </select>
@@ -465,7 +465,7 @@
 
         <div class="form-group">
           <label for="postalCode">ZIP / postal code <span class="required">*</span></label>
-          <input type="text" id="postalCode" placeholder="79401" />
+          <input type="text" id="postalCode" autocomplete="postal-code" />
         </div>
 
         <div class="form-group" style="border-top:1px solid rgba(196,150,62,0.25);padding-top:1.25rem;margin-top:0.5rem;">
@@ -583,7 +583,7 @@
     <div class="step-panel" id="step-2">
       <div class="form-card">
         <div class="form-card-title">Contacts</div>
-        <p class="form-card-sub" id="stepTwoSub">We need to reach a real person at your organization. This goes directly to the founder, not an automated intake system.</p>
+        <p class="form-card-sub" id="stepTwoSub">Share the contact information AGAPAY should use to reach your organization about onboarding.</p>
 
         <div class="form-section-label" id="primaryContactLabel">Priest / Administrator</div>
 
@@ -634,7 +634,7 @@
         <div class="form-group">
           <label for="notes">Anything else we should know?</label>
           <textarea id="notes" placeholder="Tell us about your community, your current giving process, or any questions you have…"></textarea>
-          <span class="form-hint">Optional. Goes directly to the founder.</span>
+          <span class="form-hint">Optional. The AGAPAY onboarding team will review it.</span>
         </div>
 
         <div class="form-nav">
