@@ -10,19 +10,19 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/favicons/android-chrome-192x192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="/favicons/android-chrome-512x512.png" />
   <link rel="shortcut icon" href="/favicons/favicon.ico" />
-  <meta name="description" content="Meet the family behind AGAPAY, the Orthodox tithing app and custom-built Orthodox church management software platform." />
+  <meta name="description" content="Learn about AGAPAY, the Orthodox tithing app and church management platform built to serve Orthodox communities." />
   <link rel="canonical" href="https://agapay.app/about" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="AGAPAY" />
   <meta property="og:title" content="About AGAPAY | Built by Orthodox Christians" />
-  <meta property="og:description" content="Meet the family behind AGAPAY, the Orthodox tithing app and custom-built Orthodox church management software platform." />
+  <meta property="og:description" content="Learn about AGAPAY, the Orthodox tithing app and church management platform built to serve Orthodox communities." />
   <meta property="og:url" content="https://agapay.app/about" />
-  <meta property="og:image" content="https://agapay.app/images/about/family-hero.png" />
-  <meta property="og:image:alt" content="Family-centered Orthodox sketch representing the founders of AGAPAY" />
+  <meta property="og:image" content="https://agapay.app/images/app/screenshots/preview/social.jpg?v=682acc9ed1ab" />
+  <meta property="og:image:alt" content="AGAPAY Orthodox parish platform shown across Home, Giving, and Bookstore app screens" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="About AGAPAY | Built by Orthodox Christians" />
-  <meta name="twitter:description" content="Meet the family behind AGAPAY, the Orthodox tithing app and custom-built Orthodox church management software platform." />
-  <meta name="twitter:image" content="https://agapay.app/images/about/family-hero.png" />
+  <meta name="twitter:description" content="Learn about AGAPAY, the Orthodox tithing app and church management platform built to serve Orthodox communities." />
+  <meta name="twitter:image" content="https://agapay.app/images/app/screenshots/preview/social.jpg?v=682acc9ed1ab" />
   <meta name="theme-color" content="#061522" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -297,39 +297,29 @@
       z-index: 1;
     }
     
-    .hero-art {
-      position: absolute;
-      right: -2rem;
-      bottom: -1rem;
-      width: min(75vw, 1150px);
-      height: 105%;
-      background-image: url("/images/about/family-hero.png");
-      background-size: contain;
-      background-repeat: no-repeat;
-      background-position: center right;
-      pointer-events: none;
-      
-      filter: saturate(0) brightness(1.15) contrast(1.2);
-      mix-blend-mode: multiply;
-      -webkit-mask-image: radial-gradient(ellipse 85% 80% at 50% 65%, black 40%, transparent 95%);
-      mask-image: radial-gradient(ellipse 85% 80% at 50% 65%, black 40%, transparent 95%);
-      z-index: 1;
-    }
-
     .hero-inner {
       position: relative;
       z-index: 2;
-      min-height: 480px;
+      width: min(1160px, 100%);
+      margin: 0 auto;
       padding: clamp(2.5rem, 5vw, 4.5rem) clamp(1.6rem, 4vw, 3.4rem);
       display: grid;
-      grid-template-columns: minmax(320px, 600px) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       align-items: center;
-      gap: 2rem;
+      gap: clamp(1.5rem, 5vw, 4.5rem);
     }
-    .hero-copy {
-      position: relative;
-      z-index: 3;
-      max-width: 600px;
+    .hero-image {
+      border: 1px solid rgba(169, 124, 37, 0.35);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 16px 40px rgba(23, 23, 21, 0.14);
+    }
+    .hero-image img {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      object-position: center;
     }
     .kicker {
       display: inline-flex;
@@ -355,7 +345,8 @@
     .hero-copy h1 {
       font-family: var(--serif);
       color: var(--night);
-      font-size: clamp(3rem, 5.7vw, 5.5rem);
+      font-size: clamp(3rem, 5vw, 4.5rem);
+      text-wrap: balance;
       line-height: 0.96;
       font-weight: 500;
       letter-spacing: -0.01em;
@@ -364,7 +355,8 @@
     .hero-copy h2 {
       font-family: var(--serif);
       color: var(--gold-dark);
-      font-size: clamp(2.1rem, 4vw, 3.4rem);
+      font-size: clamp(1.95rem, 3vw, 2.8rem);
+      text-wrap: balance;
       font-style: italic;
       font-weight: 500;
       line-height: 1.1;
@@ -375,8 +367,8 @@
       color: #4D4A44;
       line-height: 1.75;
       font-size: 1.03rem;
-      margin-bottom: .9rem;
     }
+    .hero-copy .btn-primary { margin-top: 1.4rem; }
 
     .section {
       padding: clamp(2.3rem, 5vw, 4.8rem) clamp(1rem, 3vw, 2.5rem);
@@ -397,126 +389,32 @@
       line-height: 1.75;
     }
 
-    .founders {
+    .about-intro {
       display: grid;
-      grid-template-columns: minmax(280px, 0.72fr) minmax(0, 1.28fr);
-      gap: clamp(1.5rem, 4vw, 3rem);
-      align-items: start;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: clamp(1rem, 2.5vw, 1.75rem);
     }
-    .founder-card {
-      border: 1px solid rgba(200, 162, 74, 0.28);
+    .about-intro-panel {
+      padding: clamp(1.4rem, 3.5vw, 2.65rem);
+      border: 1px solid rgba(169, 124, 37, 0.25);
       border-radius: 14px;
-      background: rgba(255, 255, 255, 0.74);
-      overflow: hidden;
-      box-shadow: 0 12px 26px rgba(6, 21, 34, 0.05);
+      background: linear-gradient(140deg, #F5EEE0, var(--paper) 80%);
     }
-    .founder-card img {
-      width: 100%;
-      aspect-ratio: 1 / 1;
-      object-fit: cover;
-      object-position: center;
+    .about-intro-panel h2 { font-size: clamp(2.15rem, 3.5vw, 3.1rem); text-wrap: balance; }
+    .about-intro-panel p + p { margin-top: 0.9rem; }
+    .about-intro-panel--giving {
+      background: linear-gradient(140deg, var(--night), var(--night-2));
     }
-    .founder-card-body { padding: 1.2rem; }
-    .founder-card h2 {
-      font-size: clamp(1.85rem, 3vw, 2.5rem);
-      margin-bottom: 0.2rem;
+    .about-intro-panel--giving h2 { color: var(--cream); }
+    .about-intro-panel--giving p { color: rgba(246, 241, 232, 0.88); }
+    .about-intro-panel--giving .kicker, .about-intro-link { color: #E5C27A; }
+    .about-intro-link {
+      display: inline-block;
+      margin-top: 1.15rem;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 0.24em;
     }
-    .role {
-      color: var(--gold-dark);
-      font-size: 0.78rem;
-      font-weight: 800;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      margin-bottom: 1rem;
-    }
-    .detail-list { display: grid; gap: 0.82rem; }
-    .detail-list p { font-size: 0.94rem; line-height: 1.55; }
-    .detail-list strong {
-      display: block;
-      color: var(--night);
-      font-size: 0.72rem;
-      text-transform: uppercase;
-      letter-spacing: 0.1em;
-      margin-bottom: 0.22rem;
-    }
-    .founder-contact {
-      margin-top: 1.1rem;
-      padding-top: 1rem;
-      border-top: 1px solid var(--line);
-      color: var(--stone);
-      font-size: 0.94rem;
-    }
-    .founder-contact a { color: var(--gold-dark); font-weight: 800; }
-    .story-copy {
-      display: grid;
-      gap: 2rem;
-    }
-    .story-block {
-      padding: 1.4rem;
-      border-left: 3px solid rgba(200, 162, 74, 0.8);
-      background:
-        linear-gradient(90deg, rgba(200, 162, 74, 0.08), transparent),
-        rgba(255, 255, 255, 0.46);
-      border-radius: 0 12px 12px 0;
-    }
-    .story-block p + p { margin-top: 1rem; }
-
-    .quote-band {
-      position: relative;
-      background: linear-gradient(90deg, #071724, #0C2739);
-      color: var(--cream);
-      padding: clamp(2.5rem, 5vw, 4.5rem) clamp(1rem, 3vw, 2.5rem);
-      overflow: hidden;
-      border-bottom: 1px solid rgba(200, 162, 74, 0.28);
-    }
-    .quote-inner {
-      width: min(900px, 100%);
-      margin: 0 auto;
-      text-align: center;
-    }
-    .quote-inner p {
-      font-family: var(--serif);
-      font-style: italic;
-      font-size: clamp(1.45rem, 3.4vw, 2.45rem);
-      line-height: 1.28;
-      color: var(--cream);
-    }
-    .quote-inner cite {
-      display: block;
-      margin-top: 1rem;
-      color: var(--gold);
-      font-size: 0.78rem;
-      font-weight: 800;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      font-style: normal;
-    }
-
-    .two-col {
-      display: grid;
-      /* Change this line: */
-      grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
-      gap: clamp(1.5rem, 4vw, 3rem);
-      align-items: center;
-    }
-    .image-panel {
-      border-radius: 16px;
-      overflow: hidden;
-      border: 1px solid rgba(200, 162, 74, 0.3);
-      box-shadow: 0 16px 35px rgba(6, 21, 34, 0.08);
-      background: #e8e0d3;
-    }
-    
-    .image-panel img {
-      width: 100%;
-      height: auto;         /* Add this */
-      aspect-ratio: 4 / 3;  /* Replace min-height: 420px with this */
-      object-fit: cover;
-      object-position: center;
-    }
-    .copy-stack { display: grid; gap: 1rem; }
-    .copy-stack p strong { color: var(--night); }
-
     .center-heading {
       text-align: center;
       margin-bottom: 1.45rem;
@@ -545,10 +443,10 @@
       gap: 0.9rem;
       margin-top: 1.4rem;
     }
+    .value-card { min-height: 150px; }
     .value-card,
     .belief-card {
       position: relative;
-      min-height: 150px;
       padding: 1.2rem;
       border: 1px solid rgba(200, 162, 74, 0.28);
       border-radius: 12px;
@@ -566,14 +464,7 @@
       background: linear-gradient(90deg, var(--gold), #184a2b);
       border-radius: 12px 12px 0 0;
     }
-    .belief-card {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 1rem;
-      min-height: 180px;
-      padding: 1.45rem 1.35rem 1.35rem;
-    }
+    .belief-card { padding: 1.2rem 1.25rem; }
     .value-icon {
       width: 46px;
       height: 46px;
@@ -598,7 +489,7 @@
       text-transform: uppercase;
     }
     .belief-card h3 {
-      max-width: 12.5rem;
+      margin-bottom: 0.5rem;
       font-family: var(--serif);
       font-size: clamp(1.35rem, 2.2vw, 1.75rem);
       font-weight: 600;
@@ -611,12 +502,7 @@
       font-size: 0.93rem;
       line-height: 1.65;
     }
-    .belief-card p {
-      max-width: 24rem;
-      margin-top: auto;
-      padding-top: 0.95rem;
-      border-top: 1px solid rgba(200, 162, 74, 0.24);
-    }
+    .belief-card p { max-width: 38ch; }
 
     .scripture {
       background: linear-gradient(90deg, #071724, #0C2739);
@@ -696,12 +582,7 @@
       line-height: 1.4;
     }
 
-    .success-row {
-      display: grid;
-      grid-template-columns: minmax(260px, 0.72fr) minmax(320px, 1fr);
-      gap: 1.5rem;
-      align-items: stretch;
-    }
+    .success-row { margin-top: 1.7rem; }
     .success-list {
       padding: 0.4rem 0;
     }
@@ -734,20 +615,7 @@
       font-weight: 800;
       line-height: 1.25;
     }
-    .success-photo {
-      min-height: 230px;
-      border: 1px solid rgba(200, 162, 74, 0.28);
-      border-radius: 14px;
-      overflow: hidden;
-      background: #e7e1d5;
-    }
-    .success-photo img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center;
-      filter: sepia(0.08) saturate(0.94);
-    }
+    .success-list ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
     .commit-join {
       display: grid;
@@ -903,29 +771,20 @@
       .mobile-menu-btn { display: flex; }
       .page { width: 100%; margin: 0; border-left: none; border-right: none; }
       
-      .hero { display: flex; flex-direction: column; }
-      .hero-inner { order: 1; grid-template-columns: 1fr; min-height: 0; align-items: start; padding-bottom: 1.25rem; }
-      .hero-art {
-        order: 2;
-        position: relative;
-        width: 100%;
-        height: clamp(260px, 48vw, 430px);
-        right: auto;
-        bottom: auto;
-        background-position: center bottom;
-        opacity: 0.8;
-      }
-      .hero-copy { max-width: 680px; }
-
-      .founders, .two-col, .closing, .success-row, .commit-join {
+      .hero-inner, .closing, .commit-join {
         grid-template-columns: 1fr;
       }
-      .image-panel img, .closing-photo img { min-height: 340px; }
+      .hero-inner { width: min(680px, 100%); }
+      .closing-photo img { min-height: 340px; }
       .values-grid, .belief-grid { grid-template-columns: 1fr; }
       .serve-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .commit-card { border-right: 0; padding-right: 0; }
       .join-panel { padding-left: 0; padding-top: 1.5rem; }
       .footer-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 740px) {
+      .about-intro { grid-template-columns: 1fr; }
     }
 
     @media (max-width: 620px) {
@@ -935,13 +794,12 @@
       .brand-mark { width: 38px; height: 38px; }
       .brand-mark img { width: 34px; height: 34px; }
       
-      .hero-inner { padding: 2rem 1.25rem 1rem; min-height: 0; }
-      .hero-art { height: 280px; width: 100%; background-size: contain; opacity: 0.7; }
-      .hero-copy h1 { font-size: clamp(3rem, 15vw, 5rem); }
+      .hero-inner { padding: 2.5rem 1.25rem; }
+      .hero-copy h1 { font-size: clamp(2.85rem, 12vw, 4.5rem); }
       
       .section { padding: 2.2rem 1rem; }
       .serve-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .success-photo { min-height: 220px; }
+      .success-list ul { grid-template-columns: 1fr; }
       .closing-actions { display: grid; }
       .footer-grid { grid-template-columns: 1fr; }
       .footer-bottom { display: grid; }
@@ -957,60 +815,35 @@
 <body>
   <main class="page">
     <section class="hero">
-      <div class="hero-art" aria-hidden="true"></div>
       <div class="hero-inner">
         <div class="hero-copy">
           <div class="kicker"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M8 7h8"/><path d="M6 12h12"/><path d="M8 16l8 2"/></svg>About AGAPAY</div>
-          <h1>CEMENTING ORTHODOXY</h1>
-          <h2>Into the American land.</h2>
-          <p>AGAPAY wasn't born in a boardroom to capture a market. It was built from within the Tradition - to help Orthodox parishes thrive, and to leave our children an inheritance of faithful stewardship.</p>
+          <h1>Technology in service of the Kingdom.</h1>
+          <h2>For this generation and the next.</h2>
+          <p>AGAPAY helps Orthodox communities care for their people, sustain their ministries, and pass on the faith.</p>
+          <a class="btn-primary" href="/give">Explore AGAPAY</a>
         </div>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="section-inner founders">
-        <aside class="founder-card">
-          <img src="/joel.jpg" alt="Joel and Stephanie Dunn" />
-          <div class="founder-card-body">
-            <div class="kicker">The founders</div>
-            <h2>Joel &amp; Stephanie Dunn</h2>
-            <div class="role">Founders</div>
-            <div class="detail-list">
-              <p><strong>Vocations</strong>Attorney, Tonsured Reader (ROCOR) / Classical Homeschool Mom</p>
-              <p><strong>Family</strong>Married 19+ years / Ten children, two dogs</p>
-              <p><strong>Off the clock</strong>Attempting to diligently manage the joyful chaos of a 12-person household.</p>
-            </div>
-            <p class="founder-contact">We'd love to hear from you. <a href="mailto:hello@agapay.app">hello@agapay.app</a></p>
-          </div>
-        </aside>
-        <div class="story-copy">
-          <div class="story-block">
-            <div class="kicker"><svg viewBox="0 0 24 24"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 16v-5"/><path d="M12 16V8"/><path d="M16 16v-9"/></svg>The story</div>
-            <h2>A legacy beyond the courtroom.</h2>
-            <p>As an attorney, I've spent well over a decade in the service of justice - thousands of hours in courtrooms and at the desk, arguing cases and doing honorable work. But I've come to see that this work will not outlive me.</p>
-            <p>As Holy Orthodoxy continues to grow in the American land, there is a growing need for the faithful to build the infrastructure the Church uniquely requires. If Orthodoxy is to take root here for the long term, each of us has an active part to play in its growth.</p>
-            <p>That is why we built AGAPAY.</p>
-          </div>
-          <div class="quote-inner" style="text-align:left;">
-            <p style="color:var(--night);">"I wanted to create something that carries the faith forward - a meaningful contribution to the missionary work of spreading the Ancient Christian faith in the West." - <strong>Rdr. Joel Dunn</strong></p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="section-inner two-col">
-        <div class="copy-stack">
-          <div class="kicker"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>The need</div>
-          <h2>Love how you give.</h2>
-          <p>AGAPAY is the Orthodox tithing app and custom-built Orthodox church management software platform. <a href="/give">Explore our Orthodox church management software</a> for giving, stewardship, households, ministries, sacraments, and parish accounting.</p>
-          <p>When I looked at the platforms our parishes were using - tools like Tithe.ly and Pushpay - I saw capable software built for a different theology. They serve their purpose, but they weren't shaped by the fronema of the Ancient Church, its liturgical cycle, or its understanding of charity as a virtue.</p>
-          <p>As a tonsured Reader, I know what it means to serve the Church. AGAPAY is built from the inside out; every feature and design choice reflects the lived experience of the Orthodox Tradition. That is our foundation and our purpose.</p>
-        </div>
-        <figure class="image-panel">
-          <img src="/images/vision/icon-hands.jpg" alt="Orthodox icon held in hands" />
+        <figure class="hero-image">
+          <img src="/images/about/church-dome.webp" width="1440" height="958" alt="Christ Pantocrator surrounded by saints in a painted church dome" fetchpriority="high" />
         </figure>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-inner about-intro">
+        <article class="about-intro-panel" aria-labelledby="about-story-title">
+          <div class="kicker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 16v-5"/><path d="M12 16V8"/><path d="M16 16v-9"/></svg>The story</div>
+          <h2 id="about-story-title">Why we built AGAPAY</h2>
+          <p>We built AGAPAY from within the Orthodox Tradition because our parishes needed tools shaped by the life of the Church. We wanted to give them the practical support to sustain their ministries, strengthen stewardship, and carry the faith forward.</p>
+          <p>Giving, parish life, and administration come together in one place so clergy, parish leaders, and volunteers can spend more time serving their communities.</p>
+        </article>
+        <article class="about-intro-panel about-intro-panel--giving" aria-labelledby="about-giving-title">
+          <div class="kicker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>The platform</div>
+          <h2 id="about-giving-title">Love how you give.</h2>
+          <p>AGAPAY brings giving, stewardship, households, ministries, sacraments, and parish accounting together in one platform.</p>
+          <p>It’s designed around Orthodox parish life, the liturgical calendar, and the Church’s understanding of charity and stewardship.</p>
+          <a class="about-intro-link" href="/give">Explore parish tools <span aria-hidden="true">→</span></a>
+        </article>
       </div>
     </section>
 
@@ -1083,26 +916,21 @@
           </article>
         </div>
 
-        <div class="success-row" style="margin-top:1.7rem;">
+        <div class="success-row">
           <div class="success-list">
-            <h2>What Success Looks Like</h2>
+            <h2>Stewardship in practice</h2>
             <ul>
-              <li>Success is not measured by transaction volume.</li>
-              <li>Success is a mission parish receiving support.</li>
-              <li>A monastery sustaining its work.</li>
-              <li>A family discovering an Orthodox business.</li>
-              <li>A ministry finding new donors.</li>
-              <li>A parish growing stronger because the tools finally fit the life it already lives.</li>
+              <li>A mission parish receives the support it needs to grow.</li>
+              <li>A monastery sustains its life of prayer and hospitality.</li>
+              <li>A parish ministry connects with people who want to give or volunteer.</li>
+              <li>A parish treasurer shows the community how its offerings are used.</li>
             </ul>
           </div>
-          <figure class="success-photo">
-            <img src="/images/vision/church-exterior.jpg" alt="Orthodox parish life" />
-          </figure>
         </div>
 
         <div class="commit-join">
           <div class="commit-card">
-            <h2>Founder Commitment</h2>
+            <h2>Our Commitment</h2>
             <ul>
               <li>AGAPAY will never be built around advertising.</li>
               <li>It will never sell donor data.</li>
